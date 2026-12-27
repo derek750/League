@@ -3,11 +3,12 @@ from fastapi.testclient import TestClient
 
 from ghostline.api.app import create_app
 from ghostline.api.library import Library
+from ghostline.api.scenes import SceneStore
 
 
 @pytest.fixture
-def client(demo_games):
-    return TestClient(create_app(Library("demo")), base_url="http://127.0.0.1")
+def client(demo_games, tmp_path):
+    return TestClient(create_app(Library("demo"), SceneStore(tmp_path)), base_url="http://127.0.0.1")
 
 
 def test_a_game_can_be_found_and_opened(client):
@@ -27,3 +28,13 @@ def test_unknown_games_and_calls_say_so(client):
 
 def test_other_host_names_are_refused(client):
     assert client.get("/api/games", headers={"host": "evil.example"}).status_code == 400
+
+
+def test_a_scene_can_be_saved_changed_and_deleted(client):
+    made = client.post("/api/scenes", json={"name": "Dive", "notes": "Wait for the wave"}).json()
+    url = f"/api/scenes/{made['id']}"
+    assert client.get(url).json()["notes"] == "Wait for the wave"
+    client.put(url, json={"name": "Better dive"})
+    assert [s["name"] for s in client.get("/api/scenes").json()] == ["Better dive"]
+    assert client.delete(url).status_code == 204
+    assert client.get(url).status_code == 404 and client.get("/api/scenes").json() == []

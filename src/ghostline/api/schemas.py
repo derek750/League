@@ -130,3 +130,71 @@ class Clip(BaseModel):
     buildings: list[Building]
     countdowns: list[Countdown]
     minions: MinionRules | None
+
+
+class Keyframe(BaseModel):
+    t: float = Field(ge=0, description="Seconds from the start of the scene")
+    u: float = Unit
+    v: float = Unit
+
+
+class ScenePlayer(BaseModel):
+    id: str
+    team: Team
+    role: Role | None = None
+    champion: str = ""
+    hidden: bool = Field(False, description="Hidden players are left out of the search")
+    path: list[Keyframe] = Field(min_length=1)
+
+
+class Ward(BaseModel):
+    id: str
+    team: Team
+    kind: Literal["sight", "control"] = "sight"
+    u: float = Unit
+    v: float = Unit
+
+
+class Mark(BaseModel):
+    """Coaching ink. Never searched."""
+
+    id: str
+    kind: Literal["ink", "arrow", "circle", "text"]
+    points: list[tuple[float, float]] = Field(min_length=1)
+    text: str = ""
+    start: float = 0
+    end: float | None = Field(None, description="None shows it until the end")
+
+
+class Origin(BaseModel):
+    """The real moment a scene was copied from."""
+
+    game_id: str
+    start: int
+    view: Literal[0, 1]
+
+
+class SceneDraft(BaseModel):
+    """What the editor saves. "Us" always starts bottom-left."""
+
+    name: str = "Untitled scene"
+    seconds: float = Field(15, gt=0, le=90)
+    clock: tuple[int, int] | None = Field(None, description="Only find moments starting in these game seconds")
+    contains: list[str] = Field([], description="Only find moments with one of these events")
+    players: list[ScenePlayer] = []
+    wards: list[Ward] = []
+    marks: list[Mark] = []
+    buildings_down: list[str] = []
+    notes: str = ""
+    origin: Origin | None = None
+
+
+class Scene(SceneDraft):
+    id: str
+    saved_at: str
+
+
+class SceneSummary(BaseModel):
+    id: str
+    name: str
+    saved_at: str
