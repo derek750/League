@@ -20,6 +20,9 @@ def main() -> None:
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
+    trial = steps.add_parser("trial", help="train encoder versions and compare them on validation games")
+    trial.add_argument("versions", nargs="*", help="names from config.toml, or nothing for all that are missing")
+    trial.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
     find = steps.add_parser("search", help="find moments that look like a sketch")
     find.add_argument("sketch", type=Path, help="sketch JSON file")
     find.add_argument("-k", type=int, default=10, help="how many moments to show")
@@ -42,6 +45,10 @@ def main() -> None:
         from ghostline import search
 
         search.run(args.sketch, args.k, args.series)
+    elif args.step == "trial":
+        from ghostline import trials
+
+        trials.run(args.versions, args.series)
     elif args.step in ("train", "embed"):
         from ghostline import encoder
 

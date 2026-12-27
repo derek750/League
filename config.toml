@@ -69,9 +69,35 @@ steps = 6000
 learning_rate = 1e-3
 check_every = 500
 sample_steps = 400    # when training on a small --series sample
+# Techniques tried in docs/encoder_trials.md. Off here, so this is the first encoder.
+all_known = false     # read every known second of each player, instead of a few snapshots
+starts_s = [0]        # where in the window a sketched play may begin. The best one counts
+movement = false      # also read each player's speed and direction
+per_player = false    # one vector per player instead of one per window
+near_misses = 0.0     # share of each batch that is windows the search wrongly ranks high
+near_miss_top = 20    # ... picked at random from this many
+pool = 65536          # ... out of this many windows, refreshed every pool_steps
+pool_steps = 500
+teacher = 0.0         # how much to copy the simple search's ranking. 0 is not at all, 1 is only that
+teacher_softness = 0.015
 
 [evaluate]
 sketches = 1000       # simulated sketches for the recall test
 ks = [1, 10, 50]
 must_cover = 0.8      # a hit must cover this much of the sketched play
 grade_top = 10
+
+# Encoder versions to compare on validation games with `ghostline trial`. Each adds one
+# technique to the one before. The test games are not used here.
+[trials]
+sketches = 2000
+steps = 3000
+
+[trials.versions]
+1_first = {}
+2_all_known = { all_known = true }
+3_starts = { all_known = true, starts_s = [0, 5, 10, 15, 20] }
+4_near_misses = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5 }
+5_teacher = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5 }
+6_per_player = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5, per_player = true }
+7_movement = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5, per_player = true, movement = true }
