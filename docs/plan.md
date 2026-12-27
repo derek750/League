@@ -61,7 +61,7 @@ Ghostline lets a coach sketch a play on the minimap and get back similar moments
 
 Not built yet. It comes with the UI, after Phase 3.
 
-Coaches can mark any result as wrong or right, the same judgement as in the blind grading. Those marks keep improving the search.
+Coaches can mark any result as wrong or right, the same judgement as in the blind grading. For now the marks are only kept as data. Nothing retrains automatically.
 
 **What the coach sees**
 - Two buttons on every result: **Not this** and **Good match**. One tap, no form.
@@ -71,18 +71,20 @@ Coaches can mark any result as wrong or right, the same judgement as in the blin
 
 **What is saved:** the sketch, the moment shown, its place in the list, the search version, the mark and the team. An unmarked result counts as unknown, never as correct.
 
-**How the search learns**
-1. **At once, for that search:** the flagged moment is hidden for that sketch.
-2. **In batches, for everyone who shares the marks:** retrain on the new marks once enough have built up. "Not this" marks are real near misses, checked by a person. In the encoder trials we could only guess at those.
-3. **Only if it is better:** a new version replaces the old one only when it wins on marks kept out of training and does no worse on simulated sketches. The old version is kept, so the change can be reversed.
+**What a mark does for now**
+- It is saved as data, and nothing else reads it.
+- "Not this" also hides that moment for that sketch. The model and the ranking of every other search stay the same.
 
-The model is not updated after every tap. In a study of football scenes, people repeated their own similarity judgements only about half the time, so a few stray marks could make the search worse.
+**Retraining is a separate step that a person chooses to run.** No schedule or number of marks starts it. If we do retrain:
+- "Not this" marks are real near misses, checked by a person. In the encoder trials we could only guess at those.
+- Compare the new version with the old one on marks kept out of training and on simulated sketches. A person decides whether to switch, and the old version is kept.
+- Use many marks, not a few. In a study of football scenes, people repeated their own similarity judgements only about half the time.
 
 The first blind grading set is kept for checking new versions and never trained on.
 
 **To decide first**
-- **Who shares marks?** Sketches reveal what a team is preparing. The default is that each team's sketches and marks stay private to that team, and only improve its own search. Sharing would need the team's consent.
-- **How many marks are enough?** Unknown. Measure it with the first real marks.
+- **Who shares marks?** Sketches reveal what a team is preparing. The default is that each team's sketches and marks stay private to that team. Using them to train a model for other teams would need the team's consent.
+- **When is retraining worth it?** Unknown. Look at the first real marks before deciding.
 - **Which data?** Our licence ends with the hackathon, for the match data and for models trained on it. A finished product needs its own data licence.
 
 ## Data rules
