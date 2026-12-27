@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from ghostline import config, teacher
-from ghostline.encoder import Batches, Encoder, Pool, contrastive_loss, encode_sketches, match, not_negatives
+from ghostline.encoder import Batches, Encoder, Pool, contrastive_loss, encode_sketches, match, not_negatives, wrong_length
 from ghostline.geometry import mirror_uv
 from ghostline.search import Baseline, Index
 from ghostline.sketch import parse
@@ -204,3 +204,17 @@ def test_near_misses_are_ranked_high_and_never_the_same_moment():
     sketch, plays, _ = tok.simulate(batches.row[w], torch.zeros(8, dtype=torch.long), rng)
     wrong, views = pool.near_misses(encode_sketches(model, sketch, plays[:, 1] - plays[:, 0]), w, rng)
     assert len(wrong) == len(views) == 8 and (batches.game[wrong] != batches.game[w]).all()
+
+
+def test_a_wrong_length_changes_the_timing_but_not_the_places():
+    s = parse({"seconds": 20, "us": [{"path": [[0.2, 0.5], [0.4, 0.5]]}]})
+    t, seconds = from_sketch(s), torch.tensor([20.0])
+    lengths = set()
+    for seed in range(20):
+        wrong, new = wrong_length(t, seconds, 2.0, torch.Generator().manual_seed(seed))
+        factor = new.item() / 20
+        assert 0.5 <= factor <= 1.5 and torch.equal(wrong.uv, t.uv)
+        assert wrong.time[0].tolist() == pytest.approx([0, new.item()])
+        assert wrong.move[0, 0, 0].item() == pytest.approx(0.3 / factor)
+        lengths.add(round(factor, 3))
+    assert len(lengths) > 10

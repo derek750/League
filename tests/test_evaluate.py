@@ -1,8 +1,9 @@
 import numpy as np
 import polars as pl
 
-from ghostline.evaluate import _auc, precision, rank_of
+from ghostline.evaluate import _auc, precision, rank_of, with_length
 from ghostline.search import Hit, Index
+from ghostline.sketch import Drawn, Sketch
 
 INDEX = Index(pl.DataFrame({"row": [0, 5, 100], "start_s": [0, 5, 100], "game_id": ["a", "a", "b"], "contains": [[]] * 3}))
 ITEM = {"game": INDEX.game[0], "view": 0, "play": (10, 30)}
@@ -25,3 +26,11 @@ def test_precision_counts_shared_moments_for_both_and_missing_ones_as_wrong():
 def test_auc():
     truth = np.array([False, False, True, True])
     assert _auc(np.array([1, 2, 3, 4.0]), truth) == 1 and _auc(np.array([4, 3, 2, 1.0]), truth) == 0
+
+
+def test_a_sketch_of_the_wrong_length_keeps_its_places_and_fits_a_window():
+    item = {"sketch": Sketch("s", [Drawn(0, [(0, 0.1, 0.2), (24, 0.3, 0.4)])], 24), "view": 1}
+    half, long = with_length(item, 0.5), with_length(item, 1.5)
+    assert half["sketch"].seconds == 12 and half["sketch"].players[0].points[1] == (12, 0.3, 0.4) and half["view"] == 1
+    assert long["sketch"].seconds == 30 and long["sketch"].players[0].points[1][0] == 30
+    assert item["sketch"].seconds == 24

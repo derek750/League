@@ -23,6 +23,7 @@ def main() -> None:
     trial = steps.add_parser("trial", help="train encoder versions and compare them on validation games")
     trial.add_argument("versions", nargs="*", help="names from config.toml, or nothing for all that are missing")
     trial.add_argument("--mix", action="store_true", help="try adding one trained version to the simple search")
+    trial.add_argument("--lengths", action="store_true", help="score one trained version on sketches of the wrong length")
     trial.add_argument("--test", action="store_true", help="score one chosen version on the test games")
     trial.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
     progress = steps.add_parser("progress", help="watch the encoder trials as they run")
@@ -57,10 +58,10 @@ def main() -> None:
     elif args.step == "trial":
         from ghostline import trials
 
-        if args.mix or args.test:
+        if args.mix or args.lengths or args.test:
             if len(args.versions) != 1:
-                parser.error("--mix and --test need exactly one version")
-            (trials.mixes if args.mix else trials.final)(args.versions[0], args.series)
+                parser.error("--mix, --lengths and --test need exactly one version")
+            (trials.mixes if args.mix else trials.lengths if args.lengths else trials.final)(args.versions[0], args.series)
         else:
             trials.run(args.versions, args.series)
     elif args.step in ("train", "embed"):

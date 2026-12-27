@@ -4,6 +4,7 @@ import csv
 import json
 import random
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from itertools import product
 from pathlib import Path
 
@@ -53,6 +54,14 @@ def fake_sketches(timeline: Timeline, index: Index, count: int) -> list[dict]:
                 "players": len(s.players), "roles": s.players[0].role is not None,
             })  # fmt: skip
     return out
+
+
+def with_length(item: dict, factor: float) -> dict:
+    """The same sketch, drawn as if the play lasted this much longer or shorter. At most one window."""
+    s = item["sketch"]
+    f = min(factor, config.load()["windows"]["length_s"] / s.seconds)
+    players = [replace(p, points=[(t * f, u, v) for t, u, v in p.points]) for p in s.players]
+    return item | {"sketch": replace(s, players=players, seconds=s.seconds * f)}
 
 
 def rank_of(hits: list[Hit], index: Index, item: dict) -> int | None:

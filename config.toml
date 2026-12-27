@@ -74,6 +74,7 @@ all_known = false     # read every known second of each player, instead of a few
 starts_s = [0]        # where in the window a sketched play may begin. The best one counts
 movement = false      # also read each player's speed and direction
 per_player = false    # one vector per player instead of one per window
+wrong_length = 1.0    # train on sketches up to this many times too long or too short
 near_misses = 0.0     # share of each batch that is windows the search wrongly ranks high
 near_miss_top = 20    # ... picked at random from this many
 pool = 65536          # ... out of this many windows, refreshed every pool_steps
@@ -93,7 +94,8 @@ grade_top = 10
 sketches = 2000
 steps = 3000
 mix_weights = [0.0, 0.03, 0.1, 0.3, 1.0, 100.0]
-mix_weight = 0.1
+mix_weight = 0.3
+lengths = [0.5, 0.67, 1.5]  # also score sketches whose length is wrong by this much
 
 [trials.versions]
 1_first = {}
@@ -114,3 +116,6 @@ mix_weight = 0.1
 # Movement and several starts helped, so both together, then with more snapshots as well.
 14_player_movement_starts = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20] }
 15_player_more_snapshots = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20], snapshots = 10 }
+# Extra snapshots didn't help. All of these did badly when a sketch had the wrong length,
+# so train on wrong lengths too, and for longer.
+16_wrong_lengths_long = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20], wrong_length = 2.0, steps = 9000 }

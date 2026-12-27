@@ -3,7 +3,7 @@
 import json
 import math
 import time
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -220,6 +220,13 @@ class Pool:
         return self.w[chosen], self.views[chosen]
 
 
+def wrong_length(t: Tokens, seconds: torch.Tensor, most: float, rng: torch.Generator) -> tuple[Tokens, torch.Tensor]:
+    """The same sketches, as if the coach misjudged how long the play lasts. Never beyond a window."""
+    limit = config.load()["windows"]["length_s"] / seconds
+    factor = (2 * torch.rand(len(seconds), device=seconds.device, generator=rng) - 1).mul(math.log(most)).exp().minimum(limit)
+    return replace(t, time=t.time * factor[:, None], move=(t.move / factor[:, None, None]).clamp(-2, 2)), seconds * factor
+
+
 def train_step(model: Encoder, tok: Tokenizer, batches: Batches, rng: torch.Generator, pool: Pool | None = None) -> torch.Tensor:
     c = model.options
     games = round(c["batch_games"] * (1 - c["near_misses"]))
@@ -227,6 +234,8 @@ def train_step(model: Encoder, tok: Tokenizer, batches: Batches, rng: torch.Gene
     views = torch.randint(2, (len(w),), device=w.device, generator=rng)
     sketch, plays, usable = tok.simulate(batches.row[w], views, rng)
     seconds = plays[:, 1] - plays[:, 0]
+    if c["wrong_length"] > 1:
+        sketch, seconds = wrong_length(sketch, seconds, c["wrong_length"], rng)
     everything, sides = w, views
     if pool is not None:
         with torch.no_grad():
@@ -275,16 +284,6 @@ class Learned:
         q = encode_sketches(self.model, from_sketch(s).to(dev), torch.tensor([s.seconds], device=dev))
         q.z = q.z.to(self.embeddings.dtype)
         return np.stack([(1 - match(q, side)[0]).float().cpu().numpy() for side in self.embeddings])
-
-
-class Mixed:
-    """Both searches added together, the encoder's cost scaled by a weight."""
-
-    def __init__(self, simple, learned: Learned, weight: float) -> None:
-        self.simple, self.learned, self.weight = simple, learned, weight
-
-    def costs(self, s: Sketch) -> np.ndarray:
-        return self.simple.costs(s) + self.weight * self.learned.costs(s)
 
 
 def load_model(n: int | None) -> Encoder:
