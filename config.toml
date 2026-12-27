@@ -1,0 +1,33 @@
+# All tunable settings for Ghostline. The data location is set by STL_DATA_DIR.
+seed = 7
+workers = 6
+artifacts = "artifacts"
+
+[map]
+# One fixed square frame for every game. Never use a game's own map.bounds:
+# it comes in two versions while the towers stay in the same place.
+# Mirroring sends (x, y) to (mirror_sum - y, mirror_sum - x).
+mirror_sum = 14850
+margin = 250          # units kept outside the 0..mirror_sum square on each side
+
+[phases]              # game clock, seconds
+early_end = 840       # 14:00
+mid_end = 1500        # 25:00
+
+[profile]
+dive_sample = 50
+dive_before_s = 840   # only dives before 14:00
+dive_tower_s = 30     # tower or plate must fall within this many seconds of the kill
+near_kill_s = 5
+lead_in_s = 15
+
+[clean]
+max_gap_s = 5         # never interpolate across a longer gap
+jump_speed = 600      # units per second; faster than this is a recall, teleport or similar
+jump_slack = 1000     # extra units allowed per step, for dashes and Flash
+
+[roles]
+start_s = 120         # early-game evidence window
+end_s = 840
+pair_radius = 1600    # bot and support count as together within this distance
+prior_weight = 1.0    # weight of the same player's other games

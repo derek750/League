@@ -1,0 +1,65 @@
+# AGENT.md
+
+Guide for coding agents working on Ghostline.
+
+## What this is
+
+A coach sketches a League of Legends play on the minimap, and Ghostline finds similar moments from pro games. The user is a busy pro coach, so favour a few core features that are fast and obvious.
+
+Read `docs/plan.md` for the phases and design decisions. All development documents go in `docs/`.
+
+## Data rules
+
+The match data is licensed for this hackathon only. Breaking these rules can disqualify the team.
+
+- Never commit the data, anything derived from it, or trained weights. Write all of it to `artifacts/`.
+- Stage files by name, never with `git add -A`, and check `git diff --cached --name-only` before each commit.
+- Tests use made-up fixtures, never real excerpts.
+- Don't upload the data or derived tables anywhere.
+- Documents may contain totals and charts, but not extracts.
+
+## Setup
+
+The data lives in a separate clone of `stl-hackathon-2026-grid-starter`. Point to it in a `.env` file at the repo root:
+
+```
+STL_DATA_DIR=../hackathon/stl-hackathon-2026-grid-starter
+```
+
+```bash
+uv sync
+uv run pytest
+uv run ghostline profile --series 20
+uv run ghostline clean --series 20
+```
+
+Leave out `--series` to run on everything. Run on 20 series first.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `config.toml` | Every tunable setting |
+| `src/ghostline/feed.py` | Streaming, sessions, state merging, `!` reversals |
+| `src/ghostline/geometry.py` | The fixed map frame and side mirroring |
+| `src/ghostline/profile.py` | Phase 1: what the data contains |
+| `src/ghostline/clean.py` | Phase 2: Parquet tables, dropped rows, reconciliation |
+| `src/ghostline/positions.py` | Track segments and interpolation |
+| `src/ghostline/roles.py` | Role inference |
+| `artifacts/clean/` | Cleaned tables and `summary.json` (ignored by git) |
+
+## Easy mistakes
+
+- **Never normalise with a game's own `map.bounds`.** It comes in two versions. Use `geometry.to_uv`.
+- **Mirror with `geometry.mirror_uv`.** A 180 degree turn swaps the dragon and Baron pits.
+- **Order by game clock**, not by line order or `occurredAt`.
+- **Never join positions across segments.** Use `positions.position_at`, which returns nothing when a position isn't known. About half of player-time is unknown.
+- **Never feed champion, player, team or patch into the encoder.** They are filters only. Snapshot density also hints at the champion, so thin dense windows.
+- **Join on IDs**, never on names.
+- **Don't invent field names or fill gaps silently.** If the data disagrees with the plan, say so.
+
+## Working style
+
+- One CLI command per step, fixed seeds, settings in `config.toml`.
+- Small commits on a branch. Merge into `main` once the tests and a full run pass.
+- Add a short entry to `docs/ai_workflow.md` after each piece of work.
