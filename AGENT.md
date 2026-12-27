@@ -6,7 +6,7 @@ Guide for coding agents working on Ghostline.
 
 A coach sketches a League of Legends play on the minimap, and Ghostline finds similar moments from pro games. The user is a busy pro coach, so favour a few core features that are fast and obvious.
 
-Read `docs/plan.md` for the phases and design decisions. All development documents go in `docs/`.
+Read `docs/plan.md` for the phases and design decisions. All development documents go in `docs/`, except the viewer's plan in `viewer/AGENT.md`.
 
 ## Data rules
 
