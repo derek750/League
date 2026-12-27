@@ -1,24 +1,19 @@
-"""Compare the two searches: self-recovery, champion leaks, and a blind grading pack."""
+"""Compare the two searches: self-recovery and champion leaks."""
 
-import csv
 import json
-import random
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from itertools import product
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 import torch
 
-from ghostline import config, render, sketch as sk
+from ghostline import config, sketch as sk
 from ghostline.encoder import Batches, Encoder, Learned, embed_windows, load_model
 from ghostline.search import Baseline, Hit, Index, device
 from ghostline.tokens import Tokenizer, to_sketches
 from ghostline.windows import Timeline, folder
-
-METHODS = ("baseline", "encoder")
 
 
 def load_part(n: int | None, split: str | None) -> tuple[Timeline, Index]:
@@ -186,16 +181,23 @@ def leaks(n: int | None, model: Encoder | None = None) -> dict:
     return out
 
 
-def champion_lift(n: int | None) -> dict:
-    """Do results favour games with busy champions? 1.0 means no more than chance."""
+def champion_lift(n: int | None, choose=None) -> dict:
+    """Do results favour games with busy champions? 1.0 means no more than chance.
+
+    choose turns the timeline and index into the searches to check. By default, the two in use.
+    """
     sketches = [sk.load(p) for p in sorted((config.ROOT / "sketches").glob("*.json"))]
     players, busy, _ = _champions(n)
     games = set(players.filter(pl.col("champion").is_in(busy))["game_id"])
     timeline, index = load_part(n, None)
     flag = index.table["game_id"].is_in(list(games)).to_numpy()
-    z = torch.from_numpy(np.load(folder(n, "encoder") / "embeddings.npy")).to(device())
+    if choose:
+        methods = choose(timeline, index)
+    else:
+        z = torch.from_numpy(np.load(folder(n, "encoder") / "embeddings.npy")).to(device())
+        methods = {"baseline": Baseline(timeline, index), "encoder": Learned(load_model(n), z)}
     out = {"champions": busy}
-    for name, method in (("baseline", Baseline(timeline, index)), ("encoder", Learned(load_model(n), z))):
+    for name, method in methods.items():
         got, expected = 0.0, 0.0
         for s in sketches:
             keep = index.allowed(s)
@@ -218,70 +220,3 @@ def run(n: int | None) -> None:
     print(json.dumps({k: v for k, v in result["recall"].items() if k != "table"}))
     print(json.dumps(result["champion_probe"]))
     print(json.dumps(result["busy_champion_lift"]))
-
-
-def export_grading(n: int | None) -> None:
-    """Top results of both searches on test games, mixed up and unlabelled, ready to grade."""
-    out, top = folder(n, "grading"), config.load()["evaluate"]["grade_top"]
-    if (out / "grades.csv").exists() and any(r["similar"].strip() for r in csv.DictReader(open(out / "grades.csv"))):
-        raise SystemExit(f"{out / 'grades.csv'} already has grades in it. Move it away first.")
-    timeline, index = load_part(n, "test")
-    model = load_model(n)
-    methods = {"baseline": Baseline(timeline, index), "encoder": learned_search(model, timeline, index)}
-    rng, length = random.Random(config.load()["seed"]), config.load()["windows"]["length_s"]
-    rows, key = [], []
-    for path in sorted((config.ROOT / "sketches").glob("*.json")):
-        s = sk.load(path)
-        moments: list[dict] = []
-        for name, method in methods.items():
-            for rank, h in enumerate(index.distinct(method.costs(s), index.allowed(s), top), 1):
-                # The same moment found by both searches is graded once.
-                same = next((m for m in moments if name not in m["found"] and m["view"] == h.view and index.game[m["window"]] == index.game[h.window] and abs(index.start[m["window"]] - index.start[h.window]) <= 10), None)  # fmt: skip
-                if same is None:
-                    moments.append({"window": h.window, "view": h.view, "found": {name: rank}})
-                else:
-                    same["found"][name] = rank
-        rng.shuffle(moments)
-        drawing, cards = render.caption(render.draw_sketch(s), s.name), []
-        for i, m in enumerate(moments, 1):
-            card = render.caption(render.draw_moment(timeline, int(index.row[m["window"]]), m["view"], length, s), f"{i}")
-            cards.append(card)
-            (out / path.stem).mkdir(exist_ok=True)
-            render.sheet([drawing, card], 2).save(out / path.stem / f"{i:02d}.png")
-            rows.append({"sketch": path.stem, "description": s.name, "image": i, "similar": ""})
-            key.append({"sketch": path.stem, "image": i, **m["found"]})
-        render.sheet([drawing, *cards], 5).save(out / f"{path.stem}.png")
-    with open(out / "grades.csv", "w", newline="") as f:
-        writer = csv.DictWriter(f, rows[0].keys())
-        writer.writeheader()
-        writer.writerows(rows)
-    (out / "answer_key.json").write_text(json.dumps(key))
-    print(f"{len(rows)} moments to grade over {len({r['sketch'] for r in rows})} sketches, in {out.relative_to(config.ROOT)}")
-
-
-def precision(grades: list[dict], key: list[dict], top: int) -> dict[str, dict[str, float]]:
-    """P@top per method and sketch. Missing results count as wrong."""
-    yes = {(g["sketch"], int(g["image"])) for g in grades if g["similar"].strip().lower() in ("1", "y", "yes")}
-    out = {m: dict.fromkeys(sorted({k["sketch"] for k in key}), 0.0) for m in METHODS}
-    for k in key:
-        for m in METHODS:
-            if k.get(m, top + 1) <= top and (k["sketch"], k["image"]) in yes:
-                out[m][k["sketch"]] += 1 / top
-    return out
-
-
-def grade(n: int | None) -> None:
-    out, top = folder(n, "grading"), config.load()["evaluate"]["grade_top"]
-    grades = list(csv.DictReader(open(out / "grades.csv", encoding="utf-8-sig")))
-    allowed = {"0", "1", "y", "n", "yes", "no"}
-    bad = [g for g in grades if g["similar"].strip().lower() not in allowed]
-    if bad:
-        raise SystemExit(f"{len(bad)} rows still need a 1 (similar) or 0 (not), starting with {bad[0]['sketch']} image {bad[0]['image']}.")
-    p = precision(grades, json.loads((out / "answer_key.json").read_text()), top)
-    a, b = (np.array(list(p[m].values())) for m in METHODS)
-    draws = np.random.default_rng(config.load()["seed"]).integers(0, len(a), (5000, len(a)))
-    low, high = np.quantile((b - a)[draws].mean(1), [0.025, 0.975])
-    for s in p["baseline"]:
-        print(f"{s:36s} baseline {p['baseline'][s]:.1f}   encoder {p['encoder'][s]:.1f}")
-    print(f"P@{top}: baseline {a.mean():.2f}, encoder {b.mean():.2f}, difference {(b - a).mean():+.2f} (95% interval {low:+.2f} to {high:+.2f})")
-    print("Use the encoder." if low > 0 else "Keep the simple search. The encoder did not clearly beat it.")

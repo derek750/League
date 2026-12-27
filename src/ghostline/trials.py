@@ -6,9 +6,9 @@ import time
 import numpy as np
 import polars as pl
 
-from ghostline import config
-from ghostline.encoder import Encoder, fit, load_model, read_model
-from ghostline.evaluate import fake_sketches, leaks, learned_search, load_part, rank_of, ranks, recall_table, with_length
+from ghostline import config, sketch as sk
+from ghostline.encoder import Encoder, Mixed, fit, load_model, read_model
+from ghostline.evaluate import champion_lift, fake_sketches, leaks, learned_search, load_part, rank_of, ranks, recall_table, with_length
 from ghostline.search import Baseline
 from ghostline.windows import folder
 
@@ -42,6 +42,29 @@ def run(names: list[str], n: int | None) -> None:
 
 def trained(name: str, n: int | None) -> Encoder:
     return read_model(folder(n, "trials") / name / "model.pt", versions()[name])
+
+
+def searches(name: str, n: int | None, timeline, index) -> dict:
+    """The simple search, one version, and the two mixed."""
+    simple, learned = Baseline(timeline, index), learned_search(trained(name, n), timeline, index)
+    return {SIMPLE: simple, "new": learned, "mixed": Mixed(simple, learned, config.load()["trials"]["mix_weight"])}
+
+
+def all_games(name: str, n: int | None) -> None:
+    """How long each search takes over every game, and whether it favours busy champions."""
+    def choose(timeline, index):
+        found, drawn = searches(name, n, timeline, index), [sk.load(p) for p in sorted((config.ROOT / "sketches").glob("*.json"))]
+        for key, search in found.items():
+            search.costs(drawn[0])  # the first search is slower while the graphics chip warms up
+            took = []
+            for s in drawn:
+                started = time.perf_counter()
+                index.distinct(search.costs(s), index.allowed(s), 10)
+                took.append(time.perf_counter() - started)
+            print(f"{key:<8} median {np.median(took):.2f} s, slowest {max(took):.2f} s over {len(index.row)} windows", flush=True)
+        return found
+
+    print(json.dumps({"busy_champion_lift": champion_lift(n, choose)}))
 
 
 def _together(name: str, n: int | None, split: str):

@@ -24,6 +24,7 @@ def main() -> None:
     trial.add_argument("versions", nargs="*", help="names from config.toml, or nothing for all that are missing")
     trial.add_argument("--mix", action="store_true", help="try adding one trained version to the simple search")
     trial.add_argument("--lengths", action="store_true", help="score one trained version on sketches of the wrong length")
+    trial.add_argument("--all-games", action="store_true", help="time one trained version over every game, and check it for champion bias")
     trial.add_argument("--test", action="store_true", help="score one chosen version on the test games")
     trial.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
     progress = steps.add_parser("progress", help="watch the encoder trials as they run")
@@ -58,18 +59,22 @@ def main() -> None:
     elif args.step == "trial":
         from ghostline import trials
 
-        if args.mix or args.lengths or args.test:
-            if len(args.versions) != 1:
-                parser.error("--mix, --lengths and --test need exactly one version")
-            (trials.mixes if args.mix else trials.lengths if args.lengths else trials.final)(args.versions[0], args.series)
+        checks = {"mix": trials.mixes, "lengths": trials.lengths, "all_games": trials.all_games, "test": trials.final}
+        if chosen := [run for flag, run in checks.items() if getattr(args, flag)]:
+            if len(args.versions) != 1 or len(chosen) != 1:
+                parser.error("a check needs exactly one version, and one check at a time")
+            chosen[0](args.versions[0], args.series)
         else:
             trials.run(args.versions, args.series)
     elif args.step in ("train", "embed"):
         from ghostline import encoder
 
         (encoder.train if args.step == "train" else encoder.embed)(args.series)
+    elif args.step in ("grading-pack", "grade"):
+        from ghostline import grading
+
+        (grading.pack if args.step == "grading-pack" else grading.grade)(args.series)
     else:
         from ghostline import evaluate
 
-        steps = {"tune": evaluate.tune, "evaluate": evaluate.run, "grading-pack": evaluate.export_grading, "grade": evaluate.grade}
-        steps[args.step](args.series)
+        (evaluate.tune if args.step == "tune" else evaluate.run)(args.series)

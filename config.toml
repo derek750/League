@@ -95,6 +95,7 @@ sketches = 2000
 steps = 3000
 mix_weights = [0.0, 0.03, 0.1, 0.3, 1.0, 100.0]
 mix_weight = 0.3
+chosen = "16_wrong_lengths_long"  # mixed with the simple search in the grading pack
 lengths = [0.5, 0.67, 1.5]  # also score sketches whose length is wrong by this much
 
 [trials.versions]

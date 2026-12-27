@@ -269,7 +269,14 @@ def embed_rows(model: Encoder, tok: Tokenizer, row: torch.Tensor, views: torch.T
 def embed_windows(model: Encoder, tok: Tokenizer, rows: np.ndarray) -> torch.Tensor:
     """Every window from both sides, shaped [2, windows, width] or [2, windows, players, width]."""
     row = torch.from_numpy(rows.astype(np.int64)).to(tok.device)
-    return torch.stack([embed_rows(model.eval(), tok, row, torch.full_like(row, view)) for view in (0, 1)])
+    out = None
+    for view in (0, 1):
+        for i in range(0, len(row), 65536):  # filled in place, as all games take several gigabytes
+            part = row[i : i + 65536]
+            z = embed_rows(model.eval(), tok, part, torch.full_like(part, view))
+            out = z.new_empty(2, len(row), *z.shape[1:]) if out is None else out
+            out[view, i : i + 65536] = z
+    return out
 
 
 class Learned:
@@ -284,6 +291,16 @@ class Learned:
         q = encode_sketches(self.model, from_sketch(s).to(dev), torch.tensor([s.seconds], device=dev))
         q.z = q.z.to(self.embeddings.dtype)
         return np.stack([(1 - match(q, side)[0]).float().cpu().numpy() for side in self.embeddings])
+
+
+class Mixed:
+    """Both searches together: the simple search's cost plus a share of the encoder's."""
+
+    def __init__(self, simple, learned: Learned, weight: float) -> None:
+        self.simple, self.learned, self.weight = simple, learned, weight
+
+    def costs(self, s: Sketch) -> np.ndarray:
+        return self.simple.costs(s) + self.weight * self.learned.costs(s)
 
 
 def load_model(n: int | None) -> Encoder:

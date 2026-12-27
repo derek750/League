@@ -61,7 +61,8 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/teacher.py` | The simple search's costs in bulk, for the encoder to copy |
 | `src/ghostline/trials.py` | Compares encoder versions |
 | `src/ghostline/progress.py` | Live view of the trials |
-| `src/ghostline/evaluate.py` | Comparison of the two searches, and blind grading |
+| `src/ghostline/evaluate.py` | Comparison of the first encoder and the simple search |
+| `src/ghostline/grading.py` | Blind grading of the simple search against the mix |
 | `src/ghostline/render.py` | Minimap pictures |
 | `sketches/` | 20 realistic sketches, written by hand |
 | `artifacts/clean/` | Cleaned tables and `summary.json` (ignored by git) |

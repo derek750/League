@@ -2,7 +2,9 @@
 
 Two ways to find moments that look like a sketch, compared on games neither had seen.
 
-**So far, use the simple search.** It finds the original moment more often than the encoder, answers in about a second or less, and needs no training. The final decision waits for blind grading, because finding the original is not the same as finding similar plays.
+**Update, 27 December 2026:** a later encoder, mixed with the simple search, now beats the simple search at finding the original moment. See `encoder_trials.md`. The blind grading below decides whether we switch.
+
+The rest of this report, apart from the grading section, is about the **first** encoder, which lost to the simple search.
 
 ## The two searches
 
@@ -36,7 +38,7 @@ At R@10 the encoder is 16 points behind (95% interval: 13 to 20), so this isn't 
 
 ## Test 2: similar plays, graded by a person
 
-This is the test that matters most, and it is not done yet. It uses 20 realistic sketches and the top 10 from each search. The results are mixed together with no sign of which search found them. There are 350 moments to grade, because 50 were found by both.
+This is the test that matters most, and it is not done yet. It compares the simple search with the mix of simple search and version 16, using 20 realistic sketches and the top 10 from each. The results are shuffled together with no sign of which search found them. There are 283 moments to grade, because 117 were found by both.
 
 1. Open `artifacts/grading/`. Each sketch has one picture, with the sketch first and its numbered results after it. Larger versions are in the folder of the same name.
 2. In `grades.csv`, put `1` under `similar` if a coach would call it the same kind of play, or `0` if not.

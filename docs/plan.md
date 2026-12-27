@@ -8,7 +8,7 @@ Ghostline lets a coach sketch a play on the minimap and get back similar moments
 |---|---|
 | 1. Profile the data | Done. See `data_profile.md` |
 | 2. Clean the data | Done. See `cleaning_report.md` |
-| 3. Windows, search and encoder | Built. Waiting for blind grading. See `search_report.md` |
+| 3. Windows, search and encoder | Built. Waiting for blind grading. See `search_report.md` and `encoder_trials.md` |
 
 ## Design decisions
 

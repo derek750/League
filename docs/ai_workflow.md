@@ -32,3 +32,19 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 **Checked along the way**
 - Two dragon sketches returned only red-side teams. The AI suspected a mirroring mistake, compared where junglers stand on each side, and found the mirror was correct.
 - Recalls were drawn as long lines across the map. Found by looking at the pictures, and fixed.
+
+## 27 December 2026: a better encoder
+
+**People decided**
+- To research ways to improve the encoder, then try all of them.
+- When to use the test games, and to replace the grading images with a new set.
+
+**AI did**
+- Read papers on trajectory and text search, and picked five techniques.
+- Trained and compared 16 versions on validation games, then scored the chosen one once on the test games.
+- Added a `progress` command so people could follow the training.
+
+**Checked along the way**
+- The AI expected the techniques to narrow the gap but not pass the simple search. That was wrong: one vector per player passed it.
+- The techniques it suggested trying first made the encoder worse. Testing each one alone on the best version showed which really helped.
+- The AI tested sketches with the wrong play length, which the usual score can't show. The leading versions lost their advantage there, so it trained the final one on wrong lengths too.
