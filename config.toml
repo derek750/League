@@ -111,3 +111,6 @@ mix_weight = 0.1
 11_player_starts = { per_player = true, starts_s = [0, 5, 10, 15, 20] }
 12_player_near_misses = { per_player = true, near_misses = 0.5 }
 13_player_teacher = { per_player = true, teacher = 0.5 }
+# Movement and several starts helped, so both together, then with more snapshots as well.
+14_player_movement_starts = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20] }
+15_player_more_snapshots = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20], snapshots = 10 }
