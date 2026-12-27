@@ -220,9 +220,9 @@ def export_grading(n: int | None) -> None:
                 else:
                     same["found"][name] = rank
         rng.shuffle(moments)
-        drawing, cards = render.caption(render.draw_sketch(s), "SKETCH"), []
+        drawing, cards = render.caption(render.draw_sketch(s), s.name), []
         for i, m in enumerate(moments, 1):
-            card = render.caption(render.draw_moment(timeline, int(index.row[m["window"]]), m["view"], length), f"{i}")
+            card = render.caption(render.draw_moment(timeline, int(index.row[m["window"]]), m["view"], length, s), f"{i}")
             cards.append(card)
             (out / path.stem).mkdir(exist_ok=True)
             render.sheet([drawing, card], 2).save(out / path.stem / f"{i:02d}.png")
