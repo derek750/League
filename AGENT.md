@@ -31,7 +31,11 @@ uv sync
 uv run pytest
 uv run ghostline profile --series 20
 uv run ghostline clean --series 20
+uv run ghostline windows --series 20
+uv run ghostline search sketches/01_bot_dive_4man.json --series 20
 ```
+
+The encoder steps are `train`, `embed`, `evaluate`, `grading-pack` and `grade`. A full `train` takes about 15 minutes on an M5 Mac.
 
 Leave out `--series` to run on everything. Run on 20 series first.
 
@@ -46,6 +50,15 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/clean.py` | Phase 2: Parquet tables, dropped rows, reconciliation |
 | `src/ghostline/positions.py` | Track segments and interpolation |
 | `src/ghostline/roles.py` | Role inference |
+| `src/ghostline/windows.py` | Phase 3: per-second timeline, overlapping windows, date splits |
+| `src/ghostline/sketch.py` | The sketch JSON format |
+| `src/ghostline/search.py` | The simple search, filters, and merging of overlapping hits |
+| `src/ghostline/distance.py` | Straight-line distance. Add walking distance here |
+| `src/ghostline/tokens.py` | Encoder inputs and simulated sketches |
+| `src/ghostline/encoder.py` | The learned search |
+| `src/ghostline/evaluate.py` | Comparison of the two searches, and blind grading |
+| `src/ghostline/render.py` | Minimap pictures |
+| `sketches/` | 20 realistic sketches, written by hand |
 | `artifacts/clean/` | Cleaned tables and `summary.json` (ignored by git) |
 
 ## Easy mistakes
@@ -54,6 +67,7 @@ Leave out `--series` to run on everything. Run on 20 series first.
 - **Mirror with `geometry.mirror_uv`.** A 180 degree turn swaps the dragon and Baron pits.
 - **Order by game clock**, not by line order or `occurredAt`.
 - **Never join positions across segments.** Use `positions.position_at`, which returns nothing when a position isn't known. About half of player-time is unknown.
+- **Tune and pick models on validation games only.** The test games are the newest ones.
 - **Never feed champion, player, team or patch into the encoder.** They are filters only. Snapshot density also hints at the champion, so thin dense windows.
 - **Join on IDs**, never on names.
 - **Don't invent field names or fill gaps silently.** If the data disagrees with the plan, say so.

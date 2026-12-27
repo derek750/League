@@ -3,6 +3,7 @@
 import csv
 import json
 import random
+from concurrent.futures import ProcessPoolExecutor
 from itertools import product
 from pathlib import Path
 
@@ -167,8 +168,9 @@ def leaks(n: int | None) -> dict:
     return out
 
 
-def champion_lift(n: int | None, sketches: list[sk.Sketch]) -> dict:
+def champion_lift(n: int | None) -> dict:
     """Do results favour games with busy champions? 1.0 means no more than chance."""
+    sketches = [sk.load(p) for p in sorted((config.ROOT / "sketches").glob("*.json"))]
     players, busy, _ = _champions(n)
     games = set(players.filter(pl.col("champion").is_in(busy))["game_id"])
     timeline, index = load_part(n, None)
@@ -188,8 +190,10 @@ def champion_lift(n: int | None, sketches: list[sk.Sketch]) -> dict:
 
 def run(n: int | None) -> None:
     out = folder(n, "evaluation")
-    sketches = [sk.load(p) for p in sorted((config.ROOT / "sketches").glob("*.json"))]
-    result = {"recall": recall(n), "champion_probe": leaks(n), "busy_champion_lift": champion_lift(n, sketches)}
+    parts = {"recall": recall, "champion_probe": leaks, "busy_champion_lift": champion_lift}
+    with ProcessPoolExecutor(len(parts)) as pool:
+        running = {name: pool.submit(part, n) for name, part in parts.items()}
+        result = {name: job.result() for name, job in running.items()}
     (out / "results.json").write_text(json.dumps(result, indent=1))
     with pl.Config(tbl_rows=20, tbl_cols=20, tbl_width_chars=200, tbl_hide_dataframe_shape=True, tbl_hide_column_data_types=True, fmt_str_lengths=40):
         print(pl.DataFrame(result["recall"]["table"]))

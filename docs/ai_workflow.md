@@ -17,3 +17,18 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 **Mistakes caught by checks**
 - A synthetic test showed players marked dead too early when a line arrived late. Fixed by working in game-clock order.
 - Six games had more assists than their final state. The AI first guessed teammates were killing each other. The data ruled that out. The feed was crediting the victim's own team.
+
+## 26 December 2026: windows, search and encoder
+
+**People decided**
+- To start Phase 3 on a new branch, beginning with the windows and the simple search.
+- Similar plays will be judged by a person, not by the AI.
+
+**AI did**
+- Built the overlapping windows, the simple search, the encoder, 20 sketches and the blind grading pack.
+- Stored every window from both sides, unlike the brief, so that failed plays can be found too.
+- Compared both searches on the newest games and reported that the simple one is ahead.
+
+**Checked along the way**
+- Two dragon sketches returned only red-side teams. The AI suspected a mirroring mistake, compared where junglers stand on each side, and found the mirror was correct.
+- Recalls were drawn as long lines across the map. Found by looking at the pictures, and fixed.

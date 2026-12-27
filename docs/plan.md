@@ -8,7 +8,7 @@ Ghostline lets a coach sketch a play on the minimap and get back similar moments
 |---|---|
 | 1. Profile the data | Done. See `data_profile.md` |
 | 2. Clean the data | Done. See `cleaning_report.md` |
-| 3. Windows, search and encoder | Not started. Waits for a review of phases 1 and 2 |
+| 3. Windows, search and encoder | Built. Waiting for blind grading. See `search_report.md` |
 
 ## Design decisions
 
@@ -20,7 +20,8 @@ Ghostline lets a coach sketch a play on the minimap and get back similar moments
 6. **Sketches can be loose.** Roles are optional, and timing can slide by up to 10 s, because a coach draws order rather than exact seconds.
 7. **Baseline first.** The distance-based search is a usable tool by itself. The encoder is recommended only if it beats the baseline.
 8. **Gaps are normal.** Only about half of player-time has a known or safely interpolated position. The search scores what was observed and treats the rest as missing.
-9. **No circular inputs.** Champion, player, team, patch and anything after the window are filters, never encoder inputs. What ended the window is also only a filter.
+9. **Both sides of every window.** The brief indexed both views only when no team was clearly acting. That would hide failed plays: when defenders win a dive, the window would only exist from their side. Every window is stored from both sides, and the acting team is a label.
+10. **No circular inputs.** Champion, player, team, patch and anything after the window are filters, never encoder inputs. What ended the window is also only a filter.
 
 ## Phase 1: profile
 
@@ -49,11 +50,11 @@ Ghostline lets a coach sketch a play on the minimap and get back similar moments
 
    | Set | Dates | Series |
    |---|---|---|
-   | Train | all of 2025 | 538 |
-   | Validation | January to 1 March 2026 | 100 |
-   | Test | 28 March 2026 onward | 107 |
+   | Train | all of 2025 | 526 |
+   | Validation | January to 1 March 2026 | 97 |
+   | Test | 28 March 2026 onward | 105 |
 
-   There are no LCK games in 2026, so results are also reported by league.
+   Counts are series with at least one valid game. There are no LCK games in 2026, so the test set covers only the LEC and LCS.
 6. Export the top 10 from each method, shuffled and unlabelled, for blind grading. Then compute P@10.
 
 ## Data rules
