@@ -1,0 +1,87 @@
+import { describe, expect, test } from "vitest";
+import type { Clip } from "./api";
+import { amend, begin, commit, redo, undo } from "./history";
+import { addMark, addPlayer, addWard, copyClip, emptyScene, erase, followLine, marksAt, placePlayer, positionAt, setSeconds, toggleBuilding } from "./scene";
+
+const withMid = () => addPlayer(emptyScene(), "us", "mid");
+
+describe("players", () => {
+  test("a team has one of each role", () => {
+    expect(addPlayer(withMid(), "us", "mid").players).toHaveLength(1);
+    expect(addPlayer(withMid(), "them", "mid").players).toHaveLength(2);
+  });
+  test("placing one later makes them walk there", () => {
+    let scene = withMid();
+    const id = scene.players[0].id;
+    scene = placePlayer(scene, id, 0, { u: 0.2, v: 0.2 });
+    scene = placePlayer(scene, id, 10, { u: 0.6, v: 0.4 });
+    expect(positionAt(scene.players[0].path, 5)).toEqual({ u: expect.closeTo(0.4), v: expect.closeTo(0.3) });
+    expect(positionAt(scene.players[0].path, 14)).toMatchObject({ u: 0.6, v: 0.4 });
+  });
+  test("placing one twice at the same moment keeps the last spot, inside the map", () => {
+    let scene = withMid();
+    const id = scene.players[0].id;
+    scene = placePlayer(placePlayer(scene, id, 0, { u: 0.2, v: 0.2 }), id, 0.1, { u: 1.4, v: -1 });
+    expect(scene.players[0].path).toEqual([{ t: 0.1, u: 1, v: 0 }]);
+  });
+  test("a drawn line is walked at a steady speed over the whole scene", () => {
+    const scene = withMid();
+    // Two uneven strokes: a short one, then one three times as long.
+    const walked = followLine(scene, scene.players[0].id, [{ u: 0, v: 0 }, { u: 0.1, v: 0 }, { u: 0.4, v: 0 }]);
+    const path = walked.players[0].path;
+    expect([path[0].t, path[path.length - 1].t]).toEqual([0, 15]);
+    expect(positionAt(path, 7.5).u).toBeCloseTo(0.2);
+  });
+  test("a longer scene keeps the same route", () => {
+    const scene = withMid();
+    const id = scene.players[0].id;
+    const longer = setSeconds(placePlayer(scene, id, 15, { u: 0.9, v: 0.9 }), 30);
+    expect(longer.players[0].path[1]).toEqual({ t: 30, u: 0.9, v: 0.9 });
+  });
+});
+
+test("the eraser takes marks and wards but never players", () => {
+  let scene = addWard(withMid(), "us", "control", { u: 0.5, v: 0.5 });
+  scene = addMark(scene, { kind: "ink", points: [[0, 0]], text: "", start: 5, end: null });
+  expect(marksAt(scene, 4)).toHaveLength(0);
+  expect(marksAt(scene, 6)).toHaveLength(1);
+  for (const id of [scene.wards[0].id, scene.marks[0].id, scene.players[0].id]) scene = erase(scene, id);
+  expect([scene.wards.length, scene.marks.length, scene.players.length]).toEqual([0, 0, 1]);
+});
+
+test("a building can be knocked down and put back", () => {
+  const down = toggleBuilding(emptyScene(), "red-tower-bot-outer");
+  expect(down.buildings_down).toEqual(["red-tower-bot-outer"]);
+  expect(toggleBuilding(down, "red-tower-bot-outer").buildings_down).toEqual([]);
+});
+
+describe("copying a real moment", () => {
+  const seconds = 12;
+  const all = <T,>(value: T) => Array.from({ length: seconds + 1 }, () => value);
+  const clip = {
+    view: 1, start: 0, us: { name: "A" }, them: { name: "B" }, game: { id: "g" },
+    players: [{ team: "us", role: "top", name: "x", champion: "Ahri" }, { team: "them", role: "top", name: "y", champion: "Jinx" }],
+    tracks: [
+      { u: all(0).map((_, t) => t / 100), v: all(0.5), source: all(1), alive: all(true), joins: all(true) },
+      { u: all(null), v: all(null), source: all(0), alive: all(null), joins: all(false) },
+    ],
+    buildings: [{ id: "red-tower-mid-outer", down: [{ start: 1, end: null }] }, { id: "blue-tower-mid-outer", down: [{ start: 9, end: null }] }],
+  } as unknown as Clip;
+  const scene = copyClip(clip, 2, 12);
+
+  test("keeps where people really were, and leaves out anyone unseen", () => {
+    expect(scene.players.map((p) => p.champion)).toEqual(["Ahri"]);
+    expect(scene.players[0].path.map((k) => [k.t, k.u])).toEqual([[0, 0.02], [5, 0.07], [10, 0.12]]);
+  });
+  test("remembers where it came from, and shows us as blue", () => {
+    expect(scene.origin).toEqual({ game_id: "g", start: 2, view: 1 });
+    expect(scene.buildings_down).toEqual(["blue-tower-mid-outer"]);
+  });
+});
+
+test("a whole drag is one undo step", () => {
+  const dragged = amend(amend(commit(begin("start"), "a"), "b"), "c");
+  expect(undo(dragged).now).toBe("start");
+  expect(redo(undo(dragged)).now).toBe("c");
+  expect(commit(undo(dragged), "new").future).toEqual([]);
+});
