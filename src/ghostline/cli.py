@@ -1,6 +1,7 @@
 """Command line: one command per pipeline step."""
 
 import argparse
+from pathlib import Path
 
 
 def main() -> None:
@@ -9,9 +10,14 @@ def main() -> None:
     for name, text in (
         ("profile", "measure what the feeds contain"),
         ("clean", "write the cleaned Parquet tables"),
+        ("windows", "cut the clean games into overlapping windows"),
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
+    find = steps.add_parser("search", help="find moments that look like a sketch")
+    find.add_argument("sketch", type=Path, help="sketch JSON file")
+    find.add_argument("-k", type=int, default=10, help="how many moments to show")
+    find.add_argument("--series", type=int, help="search the small sample with this many series")
     args = parser.parse_args()
 
     if args.step == "profile":
@@ -22,3 +28,11 @@ def main() -> None:
         from ghostline import clean
 
         clean.run(args.series)
+    elif args.step == "windows":
+        from ghostline import windows
+
+        windows.run(args.series)
+    elif args.step == "search":
+        from ghostline import search
+
+        search.run(args.sketch, args.k, args.series)

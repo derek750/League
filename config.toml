@@ -31,3 +31,28 @@ start_s = 120         # early-game evidence window
 end_s = 840
 pair_radius = 1600    # bot and support count as together within this distance
 prior_weight = 1.0    # weight of the same player's other games
+
+[windows]
+length_s = 30
+stride_s = 5
+pad_s = 90            # empty seconds after each game, so slices never reach the next one
+
+[splits]              # by scheduled start date, whole series only
+validation_from = "2026-01-01"
+test_from = "2026-03-15"
+
+[search]
+d_max = 0.25          # distances above this count the same; 0.25 is a quarter of the map
+missing_cost = 0.15   # the lambda in the score: cost of a sketched point nobody was seen at
+distance = "straight"
+time_slack_s = 3      # each point may match a few seconds early or late
+speeds = [0.67, 1.0, 1.5]  # a sketched play may really have run faster or slower
+default_seconds = 15  # how long a play lasts if the sketch doesn't say
+merge_s = 60          # hits from one game this close together are one moment
+
+[simulate]            # fake sketches made from real windows
+players = [2, 5]
+position_noise = 0.03
+time_noise_s = 2.0
+drop_roles = 0.5      # chance that a sketch has no role labels
+min_play_s = 10
