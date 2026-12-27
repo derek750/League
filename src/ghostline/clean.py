@@ -362,7 +362,7 @@ def run(n: int | None) -> None:
     for table in SCHEMAS:
         frame = pl.scan_parquet(parts / f"{table}-*.parquet")
         if table == "participants":
-            frame = frame.join(role_table.lazy(), on=["game_id", "player_id"], how="left")
+            frame = frame.join(role_table.lazy(), on=["game_id", "player_id"], how="left", maintain_order="left")
         frame.sink_parquet(out / f"{table}.parquet")
     shutil.rmtree(parts)
 
