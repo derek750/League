@@ -256,6 +256,11 @@ export interface components {
             demo: boolean;
             /** Games */
             games: number;
+            /**
+             * Art
+             * @description Whether Riot's pictures were fetched with `ghostline art`
+             */
+            art: boolean;
         };
         /**
          * HudState

@@ -21,6 +21,7 @@ def main() -> None:
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
     steps.add_parser("demo", help="write a few made-up games, to try the viewer without the real data")
+    steps.add_parser("art", help="fetch Riot's map and champion pictures for the viewer (optional)")
     serve = steps.add_parser("serve", help="open the games in the viewer, on this computer only")
     serve.add_argument("--port", type=int, default=8000)
     which = serve.add_mutually_exclusive_group()
@@ -58,6 +59,10 @@ def main() -> None:
         from ghostline import demo
 
         demo.run()
+    elif args.step == "art":
+        from ghostline import art
+
+        art.run()
     elif args.step == "serve":
         from ghostline.api.app import serve as start
 

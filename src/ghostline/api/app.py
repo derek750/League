@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from ghostline import demo
+from ghostline import art, demo
 from ghostline.api.finder import Finder
 from ghostline.api.library import Library, UnknownGame, empty_map
 from ghostline.api.scenes import SceneStore, UnknownScene
@@ -23,6 +23,7 @@ BUILT = Path(__file__).resolve().parents[3] / "viewer" / "dist"
 class Health(BaseModel):
     demo: bool
     games: int
+    art: bool = Field(description="Whether Riot's pictures were fetched with `ghostline art`")
 
 
 class SearchRequest(BaseModel):
@@ -32,6 +33,7 @@ class SearchRequest(BaseModel):
 
 def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
     app = FastAPI(title="Ghostline viewer")
+    pictures = art.folder() / "map.png"
     # A web page elsewhere can't reach the data by pointing its own domain name at this computer.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])
 
@@ -45,7 +47,7 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> Health:
-        return Health(demo=library.n == demo.NAME, games=library.games.height)
+        return Health(demo=library.n == demo.NAME, games=library.games.height, art=pictures.exists())
 
     @app.get("/api/games")
     def games(text: str = "", limit: int = 100) -> list[GameSummary]:
@@ -90,6 +92,7 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
     def no_such_call(rest: str) -> None:
         raise HTTPException(404, f"No such call: {rest}")
 
+    app.mount("/art", StaticFiles(directory=pictures.parent))
     if BUILT.exists():
         app.mount("/", StaticFiles(directory=BUILT, html=True))
     return app

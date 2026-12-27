@@ -77,3 +77,12 @@ def test_search_says_what_is_wrong(client):
 def test_an_empty_map_has_every_building_standing(client):
     buildings = client.get("/api/map").json()
     assert len(buildings) == 30 and not any(b["down"] for b in buildings)  # 11 towers, 3 inhibitors and a nexus each
+
+
+def test_pictures_are_optional(client, demo_games):
+    assert client.get("/api/health").json()["art"] is False
+    picture = demo_games / "artifacts" / "assets" / "map.png"
+    picture.write_bytes(b"made up")
+    assert client.get("/api/health").json()["art"] is True
+    assert client.get("/art/map.png").content == b"made up"
+    picture.unlink()
