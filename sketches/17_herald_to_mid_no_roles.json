@@ -1,0 +1,10 @@
+{
+  "name": "Two of us walk from the Herald pit to mid",
+  "clock": ["14:00", "22:00"],
+  "seconds": 25,
+  "us": [
+    {"path": [[0.34, 0.69], [0.55, 0.54]]},
+    {"path": [[0.36, 0.67], [0.54, 0.53]]}
+  ],
+  "them": []
+}

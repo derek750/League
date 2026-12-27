@@ -1,0 +1,13 @@
+{
+  "name": "Five of us set up around dragon",
+  "clock": ["8:00", "25:00"],
+  "seconds": 20,
+  "us": [
+    {"role": "top", "path": [[0.56, 0.36], [0.62, 0.33]]},
+    {"role": "jungle", "path": [[0.58, 0.28], [0.65, 0.29]]},
+    {"role": "mid", "path": [[0.52, 0.42], [0.61, 0.38]]},
+    {"role": "bot", "path": [[0.62, 0.22], [0.66, 0.26]]},
+    {"role": "support", "path": [[0.6, 0.3], [0.69, 0.31]]}
+  ],
+  "them": []
+}

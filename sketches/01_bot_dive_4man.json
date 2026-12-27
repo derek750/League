@@ -1,0 +1,14 @@
+{
+  "name": "Four-man bot dive with the jungler from river",
+  "clock": ["5:00", "14:00"],
+  "seconds": 15,
+  "us": [
+    {"role": "jungle", "path": [[0.68, 0.30], [0.86, 0.26]]},
+    {"role": "mid", "path": [[0.62, 0.40], [0.87, 0.30]]},
+    {"role": "bot", "path": [[0.80, 0.12], [0.88, 0.22]]},
+    {"role": "support", "path": [[0.83, 0.14], [0.90, 0.24]]}
+  ],
+  "them": [
+    {"role": "bot", "path": [[0.91, 0.29]]}
+  ]
+}

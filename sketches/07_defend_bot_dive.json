@@ -1,0 +1,16 @@
+{
+  "name": "We collapse on a dive at our own bot tower",
+  "clock": ["4:00", "14:00"],
+  "seconds": 15,
+  "us": [
+    {"role": "jungle", "path": [[0.54, 0.22], [0.69, 0.11]]},
+    {"role": "mid", "path": [[0.52, 0.38], [0.68, 0.13]]},
+    {"role": "bot", "path": [[0.69, 0.07]]},
+    {"role": "support", "path": [[0.68, 0.08]]}
+  ],
+  "them": [
+    {"role": "bot", "path": [[0.8, 0.1], [0.72, 0.09]]},
+    {"role": "support", "path": [[0.79, 0.11], [0.71, 0.1]]},
+    {"role": "jungle", "path": [[0.74, 0.22], [0.71, 0.12]]}
+  ]
+}

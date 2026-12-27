@@ -1,0 +1,12 @@
+{
+  "name": "Herald taken, then walked to the top tower",
+  "clock": ["14:00", "22:00"],
+  "seconds": 30,
+  "us": [
+    {"role": "jungle", "path": [[0.34, 0.69], [0.27, 0.89]]},
+    {"role": "top", "path": [[0.24, 0.82], [0.28, 0.9]]}
+  ],
+  "them": [
+    {"role": "top", "path": [[0.32, 0.92], [0.38, 0.92]]}
+  ]
+}

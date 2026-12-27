@@ -1,0 +1,10 @@
+{
+  "name": "Two of us walk from bot lane to dragon",
+  "clock": ["5:00", "15:00"],
+  "seconds": 15,
+  "us": [
+    {"path": [[0.8, 0.13], [0.67, 0.28]]},
+    {"path": [[0.82, 0.14], [0.68, 0.29]]}
+  ],
+  "them": []
+}

@@ -1,0 +1,12 @@
+{
+  "name": "We hold the Baron area with four",
+  "clock": ["20:00", "40:00"],
+  "seconds": 20,
+  "us": [
+    {"role": "jungle", "path": [[0.32, 0.62], [0.35, 0.67]]},
+    {"role": "support", "path": [[0.36, 0.62], [0.38, 0.68]]},
+    {"role": "top", "path": [[0.3, 0.66], [0.33, 0.69]]},
+    {"role": "mid", "path": [[0.42, 0.56], [0.4, 0.64]]}
+  ],
+  "them": []
+}

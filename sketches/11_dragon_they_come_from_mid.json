@@ -1,0 +1,15 @@
+{
+  "name": "We are on dragon and they walk in from mid",
+  "clock": ["8:00", "28:00"],
+  "seconds": 15,
+  "us": [
+    {"role": "jungle", "path": [[0.66, 0.3]]},
+    {"role": "support", "path": [[0.63, 0.33], [0.62, 0.36]]},
+    {"role": "bot", "path": [[0.65, 0.26], [0.65, 0.28]]}
+  ],
+  "them": [
+    {"role": "mid", "path": [[0.6, 0.52], [0.61, 0.4]]},
+    {"role": "jungle", "path": [[0.66, 0.46], [0.64, 0.39]]},
+    {"role": "support", "path": [[0.63, 0.5], [0.63, 0.4]]}
+  ]
+}

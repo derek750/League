@@ -1,0 +1,15 @@
+{
+  "name": "Dragon fight with a flank through their jungle",
+  "clock": ["10:00", "30:00"],
+  "seconds": 20,
+  "us": [
+    {"role": "top", "path": [[0.8, 0.46], [0.7, 0.36]]},
+    {"role": "jungle", "path": [[0.6, 0.28], [0.65, 0.3]]},
+    {"role": "support", "path": [[0.62, 0.26], [0.66, 0.3]]},
+    {"role": "mid", "path": [[0.56, 0.38], [0.63, 0.34]]}
+  ],
+  "them": [
+    {"role": "bot", "path": [[0.76, 0.38], [0.7, 0.34]]},
+    {"role": "mid", "path": [[0.74, 0.4], [0.69, 0.35]]}
+  ]
+}

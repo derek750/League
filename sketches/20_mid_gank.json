@@ -1,0 +1,13 @@
+{
+  "name": "Jungler and support gank mid from both sides",
+  "clock": ["3:00", "12:00"],
+  "seconds": 12,
+  "us": [
+    {"role": "jungle", "path": [[0.42, 0.6], [0.54, 0.56]]},
+    {"role": "support", "path": [[0.62, 0.42], [0.56, 0.51]]},
+    {"role": "mid", "path": [[0.46, 0.48], [0.53, 0.52]]}
+  ],
+  "them": [
+    {"role": "mid", "path": [[0.56, 0.54], [0.58, 0.56]]}
+  ]
+}
