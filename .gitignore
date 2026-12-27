@@ -1,0 +1,22 @@
+# Licensed match data and anything derived from it. Must never be committed.
+artifacts/
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+*.pt
+*.safetensors
+
+# Local settings
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store
