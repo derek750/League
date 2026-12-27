@@ -66,7 +66,7 @@ A field with no data is left out. It is never shown as zero.
 
 ## Layers and toggles
 
-Each can be switched on or off, and the choice is remembered: champions, names, trails, last-seen markers, structures, objectives, minions (SIM), jungle camps (SIM), timers, ranges, grid, wards (user-placed), HUD panels.
+Each can be switched on or off, and the choice is remembered: champions, names, trails, last-seen markers, structures, objectives, minions (SIM), jungle camps (SIM), timers, ranges, grid, wards (user-placed), coaching marks, HUD panels, and each player or team.
 
 Two presets: **Spectate** (HUD on, editing off) and **Practice** (editing tools on).
 
@@ -75,8 +75,32 @@ Two presets: **Spectate** (HUD on, editing off) and **Practice** (editing tools 
 - Drag champions, and draw or record a path with timing.
 - Add, remove, or change the role or champion of a player. At most five a side, one of each role.
 - Place wards, dummies and notes, and set objective and tower states.
+- Draw, label and erase over the map (see the next section).
 - Undo and redo.
 - **Fork a clip:** open any real moment as an editable scene. The original never changes.
+
+## Borrowed from RiftKit
+
+Looked at on 27 December 2026 (`map.riftkit.net`, version 2.0.1w). It is a static planner: it showed no timeline or playback in what we looked at.
+
+| Feature | What we do with it | Phase |
+|---|---|---|
+| Freehand drawing | Coaching marks over any scene or clip. Ink is not searched, but a line can be turned into a player's path | 2 |
+| Shapes and text labels | Arrows, circles and labels on the map | 5 |
+| Eraser | Removes marks and placed objects, never recorded data | 2 |
+| One key per tool | `Space` or middle button pans, `Ctrl` moves, `t` text, `s` shapes, `w` wards, `e` eraser. Show the key in each tooltip | 2 |
+| Team lists with hide buttons | Hide one player or a whole team. A hidden player is left out of the search, and the UI says so | 2 |
+| Structures mini-map | Click towers and inhibitors on or off, with "all blue" and "all red". Replays set it from events | 5 |
+| Elemental rift | Switch the terrain by dragon type. Replays could set it from dragon events | 5 |
+| Ward list | Every placed ward, listed beside the map | 5 |
+| Notes per game | Notes attached to each scene and clip | 2 |
+| Save and load | Already covered by scenes | 2 |
+| Import from match history | Already covered by forking a clip | 5 |
+| Download map image | Export a picture to share with players. A picture of a real moment is derived data, so it stays on the machine unless the licence allows sharing | Later |
+
+Left out: live collaboration, accounts, Discord and adverts. The app is local only.
+
+Marks, shapes and notes are part of a scene. They are tied to a time range, so they appear and disappear during playback.
 
 ## Scenes and search
 
@@ -133,10 +157,10 @@ Each phase ends with something usable. Merge when tests and a run on 20 series p
 |---|---|---|
 | 0. Check the data | Inventory of raw feed fields, then the final HUD contents | Every "Check" row above is Recorded or Not recorded |
 | 1. Replay | API for games and clips, map, playback, top bar, champion panels | A coach can open a game and scrub it, with gaps shown honestly |
-| 2. Search | Scene editor for champion paths, search, result list | Draw, search and watch a result without leaving the page |
+| 2. Search | Scene editor for champion paths, search, result list, freehand marks, notes, hide buttons, tool keys | Draw, search and watch a result without leaving the page |
 | 3. Grade | Blind grading screen | Grades match what `ghostline grade` reads |
 | 4. Full HUD and layers | Scoreboard, feed, timers, toggles, fields found in phase 0 | Presets work |
-| 5. Practice tool | Forking, wards, dummies, SIM minions and camps, undo | A forked clip can be edited, saved and searched |
+| 5. Practice tool | Forking, wards, dummies, shapes and labels, structure and rift controls, SIM minions and camps, undo | A forked clip can be edited, saved and searched |
 | Later | "Not this" feedback, per-player match highlighting | |
 
 **The grading screen needs a change first.** `answer_key.json` holds only ranks, not which window each image shows. `grading-pack` must also write a `moments.json` (window and view), and list it in `OURS` in `grading.py`. Never regenerate a pack that already has grades. If grading is urgent, do it from the pictures now and don't wait for this.
