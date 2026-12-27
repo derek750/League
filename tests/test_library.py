@@ -40,6 +40,11 @@ def test_no_line_joins_a_death_to_the_life_after_it(library):
     assert not any(j and False in (a, b) for j, a, b in zip(track.joins, track.alive, track.alive[1:]))
 
 
+def test_a_track_says_when_its_player_respawned(library):
+    tracks = library.clip(GAME, 415, 470).tracks  # their bot laner dies at 424 and is back 25 s later
+    assert (tracks[RED_BOT].respawns, tracks[BLUE_BOT].respawns) == ([34], [])
+
+
 def test_the_score_already_counts_what_happened_before_the_clip(library):
     before, first, *_ = library.clip(GAME, 420, 430).hud
     assert (before.t, before.us.kills, before.us.dragons) == (420, 0, ["dragon"])

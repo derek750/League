@@ -20,7 +20,8 @@ export function SearchPanel({ scene, change, anyRole, setAnyRole, busy, onSearch
       <button className="main" disabled={!searched || busy} onClick={onSearch}>{busy ? "Searching…" : "Find similar moments"}</button>
       <p className="sub">
         {searched ? `Looks for the paths of ${searched} player${searched > 1 ? "s" : ""}. ` : "Add a player to search. "}
-        Champions, wards, buildings and drawings don't count.
+        {searched < scene.players.length && "Hidden players are left out. "}
+        Champions, minions, wards, buildings and drawings don't count.
       </p>
       <label><input type="checkbox" checked={anyRole} onChange={(e) => setAnyRole(e.target.checked)} /> Any role can play each part</label>
       <div className="row">

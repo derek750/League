@@ -31,7 +31,7 @@ export function ClipTeam({ clip, hud, second, team, hidden, onHide, art }: Props
             </span>
             <span className="score">
               {score.kills}/{score.deaths}/{score.assists}
-              <span className="sub">{STATUS[kind]}</span>
+              <span className="sub">{STATUS[kind] || (score.ultimates ? `${score.ultimates} ult${score.ultimates > 1 ? "s" : ""}` : "")}</span>
             </span>
             <button className="quiet" onClick={() => onHide([String(i)], !isHidden)} aria-label={`${isHidden ? "Show" : "Hide"} ${who.name}`}>
               {isHidden ? "Show" : "Hide"}

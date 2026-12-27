@@ -1,7 +1,6 @@
 """Every game the viewer can show, read from the cleaned tables and the timeline."""
 
 import re
-from typing import get_args
 
 import numpy as np
 import polars as pl
@@ -9,7 +8,7 @@ import polars as pl
 from ghostline import config
 from ghostline.api import rules
 from ghostline.api.schemas import (
-    Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Role, Team, TeamInfo, TeamState, Track,
+    Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track,
 )  # fmt: skip
 from ghostline.geometry import mirror_uv, to_uv
 from ghostline.roles import ROLES
@@ -76,7 +75,10 @@ class Library:
             game=self.summary(game_id), view=view, start=start, end=end,
             us=self._team(g, us), them=self._team(g, them),
             players=[Player(team="us" if p["side"] == us else "them", role=p["role"], name=p["player"], champion=p["champion"]) for p in roster],
-            tracks=[self._track(g["offset"], start, end, view, team, role) for team in (0, 1) for role in range(len(get_args(Role)))],
+            tracks=[
+                self._track(g["offset"], start, end, view, slot, [e.t - start for e in shown if e.kind == "respawn" and e.target == slot and start <= e.t <= end])
+                for slot in range(10)
+            ],
             events=[e for e in shown if start <= e.t <= end],
             hud=_hud(shown, start, end),
             buildings=_buildings(events, us, view, rule),
@@ -95,8 +97,8 @@ class Library:
         )
         return TeamInfo(name=g[f"{side}_team"], side=side, series_wins=earlier.height)
 
-    def _track(self, offset: int, start: int, end: int, view: int, team: int, role: int) -> Track:
-        part, j = slice(offset + start, offset + end + 1), timeline_slot(view, team, role)
+    def _track(self, offset: int, start: int, end: int, view: int, slot: int, respawns: list[int]) -> Track:
+        part, j = slice(offset + start, offset + end + 1), timeline_slot(view, *divmod(slot, len(ROLES)))
         uv, source, alive = self.timeline.uv[part, j].astype(float), self.timeline.state[part, j], self.timeline.alive[part, j]
         known = source != MISSING
         c = config.load()["clean"]
@@ -106,7 +108,7 @@ class Library:
         spots = [(mirror_uv(*p) if view else tuple(p)) if k else (None, None) for p, k in zip(uv.tolist(), known)]
         return Track(
             u=[None if u is None else round(u, 4) for u, _ in spots], v=[None if v is None else round(v, 4) for _, v in spots],
-            source=source.tolist(), alive=[bool(a) if k else None for a, k in zip(alive, known)], joins=joins,
+            source=source.tolist(), alive=[bool(a) if k else None for a, k in zip(alive, known)], joins=joins, respawns=respawns,
         )  # fmt: skip
 
 

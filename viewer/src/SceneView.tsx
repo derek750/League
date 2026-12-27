@@ -8,7 +8,7 @@ import { scenePicture } from "./map/picture";
 import type { Spot } from "./playback";
 import { addMark, LONGEST_S, setSeconds } from "./scene";
 import { SceneTeam } from "./SceneTeam";
-import { playerAt, TOOLS, use, type Stroke, type Tool } from "./tools";
+import { DRAWS, endOf, playerAt, TOOLS, use, type Stroke, type Tool } from "./tools";
 import { useKeys } from "./useKeys";
 
 type Props = {
@@ -22,6 +22,7 @@ export function SceneView({ scene, buildings, layers, art, children, change, can
   const player = usePlayer(0, scene.seconds);
   const [tool, setTool] = useState<Tool>("move");
   const [team, setTeam] = useState<Team>("us");
+  const [stay, setStay] = useState<number | null>(null);
   const [writing, setWriting] = useState<Spot | null>(null);
   const stroke = useRef<(Stroke & { changed: boolean }) | null>(null);
   const shift = useRef(false);
@@ -51,7 +52,7 @@ export function SceneView({ scene, buildings, layers, art, children, change, can
     const now = stroke.current;
     if (!now) return;
     if (!g.end || !now.line.length) now.line.push(g.spot);
-    const next = use(tool, now, g, { t: player.t, buildings: layers.buildings ? buildings : [], team, control: shift.current });
+    const next = use(tool, now, g, { t: player.t, buildings: layers.buildings ? buildings : [], team, control: shift.current, stay, shown: layers });
     if (next !== now.before) {
       change(next, now.changed);
       now.changed = true;
@@ -73,6 +74,12 @@ export function SceneView({ scene, buildings, layers, art, children, change, can
       </header>
       <div className="help sub">
         {TOOLS[tool].help}.
+        {DRAWS.includes(tool) && (
+          <select aria-label="How long drawings stay" value={stay ?? ""} onChange={(e) => setStay(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Stays to the end</option>
+            {[2, 5, 10].map((s) => <option key={s} value={s}>Stays {s} s</option>)}
+          </select>
+        )}
         {tool === "ward" && (
           <select aria-label="Ward team" value={team} onChange={(e) => setTeam(e.target.value as Team)}>
             <option value="us">Our ward</option>
@@ -86,7 +93,7 @@ export function SceneView({ scene, buildings, layers, art, children, change, can
           onSubmit={(e) => {
             e.preventDefault();
             const text = String(new FormData(e.currentTarget).get("text")).trim();
-            if (text) change(addMark(scene, { kind: "text", points: [[writing.u, writing.v]], text, start: player.t, end: null }));
+            if (text) change(addMark(scene, { kind: "text", points: [[writing.u, writing.v]], text, start: player.t, end: endOf(player.t, stay) }));
             setWriting(null);
           }}
         >

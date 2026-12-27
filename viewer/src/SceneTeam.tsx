@@ -1,5 +1,5 @@
 import type { Role, Scene, Team } from "./api";
-import { addPlayer, removePlayer, ROLES, setChampion, setHidden } from "./scene";
+import { addPlayer, removePlayer, ROLES, setChampion, setHidden, setRole } from "./scene";
 
 type Props = { scene: Scene; team: Team; change: (scene: Scene) => void };
 
@@ -23,7 +23,9 @@ export function SceneTeam({ scene, team, change }: Props) {
         }
         return (
           <div key={role} className={`editable ${p.hidden ? "hidden" : ""}`}>
-            <span className="role">{role}</span>
+            <select className="role" value={role} aria-label={`${role} role`} onChange={(e) => change(setRole(scene, p.id, e.target.value as Role))}>
+              {ROLES.map((r) => <option key={r}>{r}</option>)}
+            </select>
             <input value={p.champion} placeholder="Champion" aria-label={`${role} champion`} onChange={(e) => change(setChampion(scene, p.id, e.target.value))} />
             <button className="quiet" onClick={() => change(setHidden(scene, [p.id], !p.hidden))}>{p.hidden ? "Show" : "Hide"}</button>
             <button className="quiet" onClick={() => change(removePlayer(scene, p.id))} aria-label={`Remove ${role}`}>✕</button>

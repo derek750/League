@@ -1,6 +1,6 @@
 /** Draws a Picture onto a canvas. Positions are shares of the map, with (0, 0) at our base, bottom-left. */
 import type { Mark, Role, Team } from "../api";
-import { clock, type Spot } from "../playback";
+import { clock, TIMER_NAME, type Spot } from "../playback";
 import { picture, portrait } from "./art";
 import type { Body, Picture } from "./picture";
 
@@ -16,7 +16,6 @@ export const bodySize = (size: number): number => Math.min(16, Math.max(9, size 
 // Shares of the map: (map units + 250) / 15350.
 const PITS: Record<"dragon" | "baron", Spot> = { dragon: { u: 0.659, v: 0.304 }, baron: { u: 0.343, v: 0.699 } };
 const PIT_OF: Record<string, keyof typeof PITS> = { dragon: "dragon", elder: "dragon", baron: "baron", herald: "baron", grub: "baron" };
-const TIMER_NAME: Record<string, string> = { dragon: "Dragon", elder: "Elder", baron: "Baron", herald: "Herald", grub: "Grubs", atakhan: "Atakhan" };
 // Riot's map picture covers slightly less than our square frame.
 const ART = { left: (-120 + 250) / 15350, right: (14870 + 250) / 15350, bottom: (-120 + 250) / 15350, top: (14980 + 250) / 15350 };
 

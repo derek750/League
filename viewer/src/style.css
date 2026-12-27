@@ -77,6 +77,10 @@ time, .score, .kills, .taken b { font-variant-numeric: tabular-nums; }
 .feed .them button { border-left-color: var(--them); }
 .feed time { color: var(--soft); }
 
+.timers { background: var(--panel); border-radius: 6px; padding: 8px; }
+.timers li { display: flex; justify-content: space-between; }
+.timers time { color: var(--gold); }
+
 .timeline { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 10px; }
 .play { width: 38px; }
 .track { flex: 1; position: relative; padding-top: 14px; }
@@ -126,6 +130,6 @@ input[type="number"] { appearance: textfield; }
 .notes textarea { width: 100%; resize: vertical; }
 .add { text-align: left; }
 .editable { display: grid; grid-template-columns: 1fr auto auto; gap: 0 2px; align-items: center; }
-.editable .role { grid-column: 1 / -1; font-size: 12px; color: var(--soft); }
+.editable .role { grid-column: 1 / -1; justify-self: start; font-size: 12px; color: var(--soft); background: none; border-color: transparent; padding: 0; }
 .editable input { min-width: 0; padding: 3px 6px; }
 .editable.hidden > :not(button) { opacity: 0.4; }

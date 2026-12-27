@@ -5,7 +5,7 @@ type Props = { moments: Moment[] | null; open: Moment | null; onOpen: (m: Moment
 
 export function MomentList({ moments, open, onOpen }: Props) {
   if (!moments) return <p className="empty">Build a scene in Practice, then find similar moments.</p>;
-  if (!moments.length) return <p className="empty">Nothing matched. Try fewer players or wider filters.</p>;
+  if (!moments.length) return <p className="empty">No moments fit those filters. Try a wider time range or another event.</p>;
   return (
     <ol className="list">
       {moments.map((m) => (

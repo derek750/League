@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Clip } from "./api";
 import { amend, begin, commit, redo, undo } from "./history";
-import { addMark, addPlayer, addWard, copyClip, emptyScene, erase, followLine, marksAt, placePlayer, positionAt, setSeconds, toggleBuilding } from "./scene";
+import { addMark, addPlayer, addWard, copyClip, emptyScene, erase, followLine, inGap, marksAt, placePlayer, positionAt, setRole, setSeconds, stretches, toggleBuilding } from "./scene";
 
 const withMid = () => addPlayer(emptyScene(), "us", "mid");
 
@@ -22,7 +22,7 @@ describe("players", () => {
     let scene = withMid();
     const id = scene.players[0].id;
     scene = placePlayer(placePlayer(scene, id, 0, { u: 0.2, v: 0.2 }), id, 0.1, { u: 1.4, v: -1 });
-    expect(scene.players[0].path).toEqual([{ t: 0.1, u: 1, v: 0 }]);
+    expect(scene.players[0].path).toEqual([{ t: 0.1, u: 1, v: 0, gap: false }]);
   });
   test("a drawn line is walked at a steady speed over the whole scene", () => {
     const scene = withMid();
@@ -36,7 +36,17 @@ describe("players", () => {
     const scene = withMid();
     const id = scene.players[0].id;
     const longer = setSeconds(placePlayer(scene, id, 15, { u: 0.9, v: 0.9 }), 30);
-    expect(longer.players[0].path[1]).toEqual({ t: 30, u: 0.9, v: 0.9 });
+    expect(longer.players[0].path[1]).toMatchObject({ t: 30, u: 0.9, v: 0.9 });
+  });
+  test("no point ends up after the end, which would drop it from the search", () => {
+    const scene = withMid();
+    const odd = setSeconds(placePlayer(scene, scene.players[0].id, 15, { u: 0.9, v: 0.9 }), 31); // 15 * (31 / 15) is just over 31
+    expect(odd.players[0].path[1].t).toBeLessThanOrEqual(31);
+  });
+  test("taking a teammate's role swaps the two", () => {
+    const scene = addPlayer(addPlayer(withMid(), "us", "top"), "them", "top");
+    const swapped = setRole(scene, scene.players[0].id, "top");
+    expect(swapped.players.map((p) => [p.team, p.role])).toEqual([["us", "top"], ["us", "mid"], ["them", "top"]]);
   });
 });
 
@@ -72,6 +82,18 @@ describe("copying a real moment", () => {
   test("keeps where people really were, and leaves out anyone unseen", () => {
     expect(scene.players.map((p) => p.champion)).toEqual(["Ahri"]);
     expect(scene.players[0].path.map((k) => [k.t, k.u])).toEqual([[0, 0.02], [5, 0.07], [10, 0.12]]);
+  });
+  test("never walks anyone across a gap", () => {
+    // Seen until 4 s, then nowhere until they turn up across the map at 9 s.
+    const seen = (t: number) => t <= 4 || t >= 9;
+    const track = {
+      u: all(0).map((_, t) => (!seen(t) ? null : t <= 4 ? 0.1 : 0.9)), v: all(0).map((_, t) => (seen(t) ? 0.5 : null)),
+      source: all(0).map((_, t) => (seen(t) ? 1 : 0)), alive: all(0).map((_, t) => (seen(t) ? true : null)), joins: all(0).map((_, t) => t < 4 || t >= 9),
+    };
+    const [{ path }] = copyClip({ ...clip, tracks: [track, clip.tracks[1]] } as Clip, 0, 12).players;
+    expect([3, 4, 6, 8.9, 9].map((t) => positionAt(path, t).u)).toEqual([0.1, 0.1, 0.1, 0.1, 0.9]);
+    expect([3, 6, 10].map((t) => inGap(path, t))).toEqual([false, true, false]);
+    expect(stretches(path).map((part) => [part[0].t, part[part.length - 1].t])).toEqual([[0, 4], [9, 12]]);
   });
   test("remembers where it came from, and shows us as blue", () => {
     expect(scene.origin).toEqual({ game_id: "g", start: 2, view: 1 });

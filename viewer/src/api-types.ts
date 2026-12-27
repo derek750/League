@@ -285,6 +285,12 @@ export interface components {
             u: number;
             /** V */
             v: number;
+            /**
+             * Gap
+             * @description Nobody saw how they got here from the point before
+             * @default false
+             */
+            gap: boolean;
         };
         /**
          * Mark
@@ -679,6 +685,11 @@ export interface components {
              * @description Whether a line may be drawn to the next second
              */
             joins: boolean[];
+            /**
+             * Respawns
+             * @description Seconds into the clip at which they came back to life
+             */
+            respawns: number[];
         };
         /** ValidationError */
         ValidationError: {

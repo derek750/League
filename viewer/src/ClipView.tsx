@@ -3,6 +3,7 @@ import type { Clip, Scene } from "./api";
 import { ClipTeam } from "./hud/ClipTeam";
 import { Feed } from "./hud/Feed";
 import { Timeline } from "./hud/Timeline";
+import { Timers } from "./hud/Timers";
 import { TopBar } from "./hud/TopBar";
 import { usePlayer } from "./hud/usePlayer";
 import type { Layers } from "./map/layers";
@@ -52,6 +53,7 @@ export function ClipView({ clip, range, layers, art, compare, actions }: Props) 
         <MapView picture={picture} art={art} panning={false} cursor="default" />
         <aside>
           <ClipTeam {...team} team="them" />
+          {layers.objectives && <Timers clip={clip} second={second} />}
           {layers.feed && <Feed clip={clip} second={second} onSeek={player.seek} />}
         </aside>
       </div>

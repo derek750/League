@@ -14,7 +14,9 @@ import { SearchPanel } from "./SearchPanel";
 const TABS = { games: "Games", scenes: "Scenes", results: "Results" };
 const COPY_S = 30;
 
-type Watching = { clip: Clip; range: Range; moment: Moment | null };
+/** A search result, with the scene that found it. */
+type Found = { moment: Moment; scene: Scene };
+type Watching = { clip: Clip; range: Range; found: Found | null };
 /** The scene as last saved or opened, to tell whether there is anything to lose. */
 type Saved = { id: string | null; scene: Scene };
 
@@ -28,7 +30,7 @@ export function App() {
   const [saved, setSaved] = useState<Saved>(() => ({ id: null, scene: history.now }));
   const [opened, setOpened] = useState(0); // counts scenes opened, so each starts with a fresh clock
   const [scenes, setScenes] = useState<SceneSummary[]>([]);
-  const [moments, setMoments] = useState<Moment[] | null>(null);
+  const [results, setResults] = useState<{ moments: Moment[]; scene: Scene } | null>(null);
   const [anyRole, setAnyRole] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -53,9 +55,9 @@ export function App() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
-  const watch = (id: string, view: View, range: Range, moment: Moment | null) =>
+  const watch = (id: string, view: View, range: Range, found: Found | null) =>
     api.game(id, view).then((clip) => {
-      setWatching({ clip, range, moment });
+      setWatching({ clip, range, found });
       setMode("watch");
     }, onProblem);
 
@@ -87,8 +89,8 @@ export function App() {
     const wanted = anyRole ? { ...scene, players: scene.players.map((p) => ({ ...p, role: null })) } : scene;
     setBusy(true);
     api.search(wanted)
-      .then((found) => {
-        setMoments(found);
+      .then((moments) => {
+        setResults({ moments, scene });
         setTab("results");
       }, onProblem)
       .finally(() => setBusy(false));
@@ -116,7 +118,14 @@ export function App() {
           />
         )}
         {tab === "results" && (
-          <MomentList moments={moments} open={watching?.moment ?? null} onOpen={(m) => watch(m.game.id, m.view, { start: m.start, end: m.end }, m)} />
+          <MomentList
+            moments={results?.moments ?? null} open={watching?.found?.moment ?? null}
+            onOpen={(moment) => {
+              // Windows are 30 s, but a longer scene was matched over its whole length.
+              const end = Math.min(moment.game.duration_s, Math.max(moment.end, moment.start + Math.ceil(results!.scene.seconds)));
+              watch(moment.game.id, moment.view, { start: moment.start, end }, { moment, scene: results!.scene });
+            }}
+          />
         )}
         <LayerMenu layers={layers} toggle={toggleLayer} />
         {art && <p className="legal">Map and champion pictures belong to Riot Games. Ghostline isn't endorsed by Riot Games.</p>}
@@ -139,7 +148,7 @@ export function App() {
         </SceneView>
       ) : watching ? (
         <ClipView
-          clip={watching.clip} range={watching.range} layers={layers} art={art} compare={watching.moment && scene}
+          clip={watching.clip} range={watching.range} layers={layers} art={art} compare={watching.found?.moment.view === watching.clip.view ? watching.found.scene : null}
           actions={(t) => (
             <div className="actions">
               <button
@@ -150,7 +159,7 @@ export function App() {
               >
                 {watching.range ? "Edit a copy of this moment" : `Edit a copy of the next ${COPY_S} s`}
               </button>
-              <button onClick={() => watch(watching.clip.game.id, watching.clip.view ? 0 : 1, watching.range, watching.moment)}>
+              <button onClick={() => watch(watching.clip.game.id, watching.clip.view ? 0 : 1, watching.range, watching.found)}>
                 {watching.clip.view ? "Show the real sides" : "See it as red"}
               </button>
               {watching.clip.view === 1 && <p className="sub">The map is mirrored, so red starts bottom-left.</p>}

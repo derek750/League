@@ -36,11 +36,25 @@ export function fromSaved({ id: _id, saved_at: _savedAt, ...saved }: SavedScene)
 
 const clampSpot = ({ u, v }: Spot): Spot => ({ u: Math.min(1, Math.max(0, u)), v: Math.min(1, Math.max(0, v)) });
 
-export function positionAt(path: Keyframe[], t: number): Spot {
+/** Whether this moment falls where nobody saw them, so the position is only the nearest known one. */
+export const inGap = (path: Keyframe[], t: number): boolean => path.find((k) => k.t > t)?.gap ?? false;
+
+/** The parts of a path that were really walked or drawn, split at every gap. */
+export function stretches(path: Keyframe[]): Keyframe[][] {
+  const parts: Keyframe[][] = [];
+  for (const k of path) {
+    if (k.gap || !parts.length) parts.push([k]);
+    else parts[parts.length - 1].push(k);
+  }
+  return parts;
+}
+
+export function positionAt(path: Pick<Keyframe, "t" | "u" | "v" | "gap">[], t: number): Spot {
   const after = path.findIndex((k) => k.t >= t);
   if (after === -1) return path[path.length - 1];
   if (after === 0) return path[0];
   const [a, b] = [path[after - 1], path[after]];
+  if (b.gap && t < b.t) return a; // they wait here, because nobody saw the way
   const share = (t - a.t) / (b.t - a.t);
   return { u: a.u + share * (b.u - a.u), v: a.v + share * (b.v - a.v) };
 }
@@ -52,13 +66,24 @@ const changePlayer = (scene: Scene, id: string, change: (p: ScenePlayer) => Scen
 
 export function addPlayer(scene: Scene, team: Team, role: Role): Scene {
   if (scene.players.some((p) => p.team === team && p.role === role)) return scene;
-  const player: ScenePlayer = { id: newId(), team, role, champion: "", hidden: false, path: [{ t: 0, ...START[team][role] }] };
+  const player: ScenePlayer = { id: newId(), team, role, champion: "", hidden: false, path: [{ t: 0, ...START[team][role], gap: false }] };
   return { ...scene, players: [...scene.players, player] };
 }
 
 export const removePlayer = (scene: Scene, id: string): Scene => ({ ...scene, players: scene.players.filter((p) => p.id !== id) });
 
 export const setChampion = (scene: Scene, id: string, champion: string): Scene => changePlayer(scene, id, (p) => ({ ...p, champion }));
+
+/** Give a player another role. Whoever had it takes theirs. */
+export function setRole(scene: Scene, id: string, role: Role): Scene {
+  const chosen = scene.players.find((p) => p.id === id)!;
+  return {
+    ...scene,
+    players: scene.players.map((p) =>
+      p.id === id ? { ...p, role } : p.team === chosen.team && p.role === role ? { ...p, role: chosen.role } : p,
+    ),
+  };
+}
 
 export const setHidden = (scene: Scene, ids: string[], hidden: boolean): Scene => ({
   ...scene,
@@ -69,7 +94,7 @@ export const setHidden = (scene: Scene, ids: string[], hidden: boolean): Scene =
 export function placePlayer(scene: Scene, id: string, t: number, spot: Spot): Scene {
   return changePlayer(scene, id, (p) => {
     const rest = p.path.filter((k) => Math.abs(k.t - t) > SAME_MOMENT_S);
-    return { ...p, path: [...rest, { t, ...clampSpot(spot) }].sort((a, b) => a.t - b.t) };
+    return { ...p, path: [...rest, { t, ...clampSpot(spot), gap: false }].sort((a, b) => a.t - b.t) };
   });
 }
 
@@ -79,10 +104,10 @@ export function followLine(scene: Scene, id: string, line: Spot[]): Scene {
   const total = steps.reduce((a, b) => a + b, 0);
   if (total === 0) return scene;
   let walked = 0;
-  const timed = line.map((p, i) => ({ t: (walked += i ? steps[i - 1] : 0) / total, ...p }));
+  const timed: Keyframe[] = line.map((p, i) => ({ t: (walked += i ? steps[i - 1] : 0) / total, ...p, gap: false }));
   const path = Array.from({ length: LINE_POINTS }, (_, i) => {
     const share = i / (LINE_POINTS - 1);
-    return { t: share * scene.seconds, ...clampSpot(positionAt(timed, share)) };
+    return { t: share * scene.seconds, ...clampSpot(positionAt(timed, share)), gap: false };
   });
   return changePlayer(scene, id, (p) => ({ ...p, path }));
 }
@@ -94,7 +119,7 @@ export function setSeconds(scene: Scene, seconds: number): Scene {
   return {
     ...scene,
     seconds: length,
-    players: scene.players.map((p) => ({ ...p, path: p.path.map((k) => ({ ...k, t: k.t * scale })) })),
+    players: scene.players.map((p) => ({ ...p, path: p.path.map((k) => ({ ...k, t: Math.min(length, k.t * scale) })) })),
     marks: scene.marks.map((m) => ({ ...m, start: m.start * scale, end: m.end === null ? null : m.end * scale })),
   };
 }
@@ -130,15 +155,22 @@ export function copyClip(clip: Clip, from: number, to: number): Scene {
   const start = Math.floor(from) - clip.start;
   const players = clip.players.flatMap((who, slot): ScenePlayer[] => {
     const track = clip.tracks[slot];
-    const known = Array.from({ length: seconds + 1 }, (_, t) => t).filter((t) => track.alive[start + t]);
+    const path: Keyframe[] = [];
+    let walking = false; // whether the last second leads into this one
     let next = 0;
-    const kept = known.filter((t, i) => {
-      if (t < next && i !== known.length - 1) return false;
-      next = t + COPY_EVERY_S;
-      return true;
-    });
-    if (!kept.length) return [];
-    const path = kept.map((t) => ({ t, u: track.u[start + t]!, v: track.v[start + t]! }));
+    for (let t = 0; t <= seconds; t++) {
+      const i = start + t;
+      const joins = track.joins[i] && t < seconds;
+      if (track.alive[i]) {
+        // Both ends of every stretch are kept, and a few points along it.
+        if (!walking || !joins || t >= next) {
+          path.push({ t, u: track.u[i]!, v: track.v[i]!, gap: !walking && t > 0 });
+          next = t + COPY_EVERY_S;
+        }
+      }
+      walking = joins;
+    }
+    if (!path.length) return [];
     return [{ id: newId(), team: who.team, role: who.role, champion: who.champion, hidden: false, path }];
   });
   return {

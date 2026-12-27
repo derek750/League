@@ -27,7 +27,8 @@ export function seenAt(track: Track, seconds: number): Seen {
   }
   for (let j = i - 1; j >= Math.max(0, i - LAST_SEEN_S); j--) {
     if (track.source[j] !== 0) {
-      return track.alive[j] ? { kind: "lost", lastSeen: { ...spotAt(track, j), ago: i - j } } : { kind: "dead" };
+      if (track.alive[j]) return { kind: "lost", lastSeen: { ...spotAt(track, j), ago: i - j } };
+      return track.respawns.some((at) => j < at && at <= i) ? { kind: "lost", lastSeen: null } : { kind: "dead" };
     }
   }
   return { kind: "lost", lastSeen: null };
@@ -61,6 +62,8 @@ export function hudAt(hud: HudState[], t: number): HudState {
 }
 
 export type Timer = { kind: string; left: number };
+
+export const TIMER_NAME: Record<string, string> = { dragon: "Dragon", elder: "Elder", baron: "Baron", herald: "Herald", grub: "Grubs", atakhan: "Atakhan" };
 
 /** Objectives still to come, soonest first. One that is up or already taken has no timer. */
 export function timersAt(clip: Clip, t: number): Timer[] {

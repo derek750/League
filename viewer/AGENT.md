@@ -10,7 +10,7 @@ Read the root `AGENT.md` first. Its data rules apply here too. This file is both
 |---|---|
 | 0. Check the data | Not started. It needs the dataset |
 | 1. Replay | Built, on made-up games. Not yet run on real ones |
-| 2. Search | Built, on made-up games. Not yet run on real ones |
+| 2. Search | Built, on made-up games. Not yet run on real ones. Drawings and notes belong to scenes, so copy a clip to mark it |
 | 3. Grade | Not started |
 | 4. Full HUD and layers | Partly built: kill feed, pit timers and toggles. No bottom scoreboard, because gold, items and CS wait for phase 0 |
 | 5. Practice tool | Partly built: copying a moment, wards, shapes, text, buildings, undo, simulated minions in replays. No dummies, jungle camps, elemental terrain or ward list |
@@ -61,7 +61,7 @@ Everything on screen has a source, and the UI shows it.
 | Simulated | Made from game rules, such as minions | Marked SIM, separate toggle |
 | User | Placed or edited by the coach | Marked as edited |
 
-Only about half of player-time is known. Never glide a champion across a gap, death, recall or teleport.
+Only about half of player-time is known. Never glide a champion across a gap, death, recall or teleport. This holds in copies of clips too: those path points are marked `gap`.
 
 ## What we can show
 
@@ -119,7 +119,7 @@ Looked at on 27 December 2026 (`map.riftkit.net`, version 2.0.1w). It is a stati
 
 | Feature | What we do with it | Phase |
 |---|---|---|
-| Freehand drawing | Coaching marks over any scene or clip. Ink is not searched, but a line can be turned into a player's path | 2 |
+| Freehand drawing | Coaching marks over a scene, or a copy of a clip. Ink is not searched. The path tool draws a player's route | 2 |
 | Shapes and text labels | Arrows, circles and labels on the map | 5 |
 | Eraser | Removes marks and placed objects, never recorded data | 2 |
 | One key per tool | `m` move, `p` path, `d` draw, `a` arrow, `c` circle, `t` text, `w` ward, `e` erase, `h` or the middle button pans. `Space` plays, because this is a replay tool | 2 |
@@ -127,7 +127,7 @@ Looked at on 27 December 2026 (`map.riftkit.net`, version 2.0.1w). It is a stati
 | Structures mini-map | Click towers and inhibitors on or off, with "all blue" and "all red". Replays set it from events | 5 |
 | Elemental rift | Switch the terrain by dragon type. Replays could set it from dragon events | 5 |
 | Ward list | Every placed ward, listed beside the map | 5 |
-| Notes per game | Notes attached to each scene and clip | 2 |
+| Notes per game | Notes attached to each scene | 2 |
 | Save and load | Already covered by scenes | 2 |
 | Import from match history | Already covered by forking a clip | 5 |
 | Download map image | Export a picture to share with players. A picture of a real moment is derived data, so it stays on the machine unless the licence allows sharing | Later |

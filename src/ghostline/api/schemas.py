@@ -46,6 +46,7 @@ class Track(BaseModel):
     source: list[int] = Field(description="0 unknown, 1 observed, 2 interpolated")
     alive: list[bool | None] = Field(description="None where the position is unknown")
     joins: list[bool] = Field(description="Whether a line may be drawn to the next second")
+    respawns: list[int] = Field(description="Seconds into the clip at which they came back to life")
 
 
 class ClipEvent(BaseModel):
@@ -136,6 +137,7 @@ class Keyframe(BaseModel):
     t: float = Field(ge=0, description="Seconds from the start of the scene")
     u: float = Unit
     v: float = Unit
+    gap: bool = Field(False, description="Nobody saw how they got here from the point before")
 
 
 class ScenePlayer(BaseModel):

@@ -38,10 +38,14 @@ function toLine(spot: Spot, a: Spot, b: Spot): number {
   return far(spot, { u: a.u + share * (b.u - a.u), v: a.v + share * (b.v - a.v) });
 }
 
+/** Which kinds of thing are switched on, because only what is visible can be rubbed out. */
+type Shown = { marks: boolean; wards: boolean };
+
 /** The drawing or ward under the pointer, newest first. */
-export function drawnAt(scene: Scene, t: number, spot: Spot, reach: number): string | null {
-  const ward = [...scene.wards].reverse().find((w) => far(w, spot) <= reach);
+export function drawnAt(scene: Scene, t: number, spot: Spot, reach: number, shown: Shown): string | null {
+  const ward = shown.wards && [...scene.wards].reverse().find((w) => far(w, spot) <= reach);
   if (ward) return ward.id;
+  if (!shown.marks) return null;
   const mark = [...marksAt(scene, t)].reverse().find((m) => {
     const points = m.points.map(([u, v]) => ({ u, v }));
     if (m.kind === "circle") return Math.abs(far(points[0], spot) - far(points[0], points[points.length - 1])) <= reach;
@@ -51,10 +55,14 @@ export function drawnAt(scene: Scene, t: number, spot: Spot, reach: number): str
   return mark?.id ?? null;
 }
 
-type Options = { t: number; buildings: Building[]; team: Team; control: boolean };
+/** stay is how many seconds a drawing lasts, or null for the rest of the scene. */
+type Options = { t: number; buildings: Building[]; team: Team; control: boolean; stay: number | null; shown: Shown };
+
+export const DRAWS: Tool[] = ["ink", "arrow", "circle", "text"];
+export const endOf = (t: number, stay: number | null): number | null => (stay === null ? null : t + stay);
 
 /** The scene after this part of a stroke. The same scene means nothing changed. */
-export function use(tool: Tool, stroke: Stroke, g: Gesture, { t, buildings, team, control }: Options): Scene {
+export function use(tool: Tool, stroke: Stroke, g: Gesture, { t, buildings, team, control, stay, shown }: Options): Scene {
   const scene = stroke.before;
   const [from, to] = [stroke.line[0], g.spot];
   switch (tool) {
@@ -67,14 +75,14 @@ export function use(tool: Tool, stroke: Stroke, g: Gesture, { t, buildings, team
     case "path":
       return stroke.player ? followLine(scene, stroke.player, stroke.line) : scene;
     case "ink":
-      return stroke.line.length > 1 ? addMark(scene, { kind: "ink", points: stroke.line.map((p) => [p.u, p.v]), text: "", start: t, end: null }) : scene;
+      return stroke.line.length > 1 ? addMark(scene, { kind: "ink", points: stroke.line.map((p) => [p.u, p.v]), text: "", start: t, end: endOf(t, stay) }) : scene;
     case "arrow":
     case "circle":
-      return far(from, to) > g.reach / 2 ? addMark(scene, { kind: tool, points: [[from.u, from.v], [to.u, to.v]], text: "", start: t, end: null }) : scene;
+      return far(from, to) > g.reach / 2 ? addMark(scene, { kind: tool, points: [[from.u, from.v], [to.u, to.v]], text: "", start: t, end: endOf(t, stay) }) : scene;
     case "ward":
       return g.end ? addWard(scene, team, control ? "control" : "sight", to) : scene;
     case "erase": {
-      const hit = g.start ? drawnAt(scene, t, to, g.reach) : null;
+      const hit = g.start ? drawnAt(scene, t, to, g.reach, shown) : null;
       return hit ? erase(scene, hit) : scene;
     }
     default:

@@ -9,6 +9,7 @@ const track: Track = {
   source: [1, 1, 2, 0, 0, 1, 1, 0],
   alive: [true, true, true, null, null, true, false, null],
   joins: [true, true, false, false, false, false, false, false],
+  respawns: [],
 };
 
 describe("where a player is", () => {
@@ -24,9 +25,10 @@ describe("where a player is", () => {
   test("stays put rather than gliding towards a gap", () => {
     expect(seenAt(track, 2.9)).toMatchObject({ spot: { u: 0.3 } });
   });
-  test("is dead until seen alive again", () => {
+  test("is dead until they respawn, and then unknown until somebody sees them", () => {
     expect(seenAt(track, 6)).toEqual({ kind: "dead" });
     expect(seenAt(track, 7)).toEqual({ kind: "dead" });
+    expect(seenAt({ ...track, respawns: [7] }, 7)).toEqual({ kind: "lost", lastSeen: null });
   });
 });
 
