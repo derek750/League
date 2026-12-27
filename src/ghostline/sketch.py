@@ -60,7 +60,7 @@ def parse(raw: dict) -> Sketch:
 
 
 def load(path: Path) -> Sketch:
-    return parse(json.loads(path.read_text()))
+    return parse(json.loads(path.read_text(encoding="utf-8")))
 
 
 def slot(view: int, team: int, role: int) -> int:

@@ -1,10 +1,13 @@
 """Command line: one command per pipeline step."""
 
 import argparse
+import sys
 from pathlib import Path
 
 
 def main() -> None:
+    # Tables and bars are drawn with characters a Windows console can't encode by default.
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="ghostline", description=__doc__)
     steps = parser.add_subparsers(dest="step", required=True)
     for name, text in (

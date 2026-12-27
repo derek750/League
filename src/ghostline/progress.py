@@ -40,7 +40,7 @@ def lines(folder: Path, running: bool, now: float) -> list[str]:
     share = lambda name: f"{(np.load(folder / f'{name}.npy') <= 10).mean():.1%}" if (folder / f"{name}.npy").exists() else ""
     checks, quiet = {}, {}
     for log in sorted(folder.glob("run_*.txt"), key=lambda p: p.stat().st_mtime):
-        for name, passed in parse(log.read_text()).items():
+        for name, passed in parse(log.read_text(encoding="utf-8", errors="replace")).items():
             checks[name], quiet[name] = passed, now - log.stat().st_mtime
 
     out, done = [], 0
