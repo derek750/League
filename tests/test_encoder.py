@@ -105,3 +105,20 @@ def test_a_sketch_survives_the_trip_to_tokens_and_back():
         again = from_sketch(s)
         assert torch.allclose(again.uv[0], tokens.uv[i][tokens.real[i]])
         assert again.role[0].tolist() == tokens.role[i][tokens.real[i]].tolist()
+
+
+def test_training_never_draws_from_another_split():
+    import polars as pl
+
+    from ghostline.encoder import Batches
+    from ghostline.search import Index
+
+    split = ["train"] * 6 + ["test"] * 6
+    windows = pl.DataFrame({
+        "row": range(12), "start_s": range(12), "split": split,
+        "game_id": [f"g{i // 3}" for i in range(12)], "contains": [[]] * 12,
+    })  # fmt: skip
+    index = Index(windows)
+    drawn = Batches(index, (windows["split"] == "train").to_numpy(), CPU).draw(50, 8, torch.Generator().manual_seed(0))
+    assert set(drawn.tolist()) == set(range(6))
+    assert windows.group_by("game_id").agg(pl.col("split").n_unique())["split"].max() == 1

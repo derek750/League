@@ -13,6 +13,10 @@ def main() -> None:
         ("windows", "cut the clean games into overlapping windows"),
         ("train", "train the encoder on simulated sketches"),
         ("embed", "turn every window into a vector with the trained encoder"),
+        ("tune", "try settings for the simple search on validation games"),
+        ("evaluate", "compare the two searches on simulated sketches"),
+        ("grading-pack", "export mixed, unlabelled results to grade by eye"),
+        ("grade", "score your grades and say which search is better"),
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
@@ -42,3 +46,8 @@ def main() -> None:
         from ghostline import encoder
 
         (encoder.train if args.step == "train" else encoder.embed)(args.series)
+    else:
+        from ghostline import evaluate
+
+        steps = {"tune": evaluate.tune, "evaluate": evaluate.run, "grading-pack": evaluate.export_grading, "grade": evaluate.grade}
+        steps[args.step](args.series)

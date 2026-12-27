@@ -69,3 +69,9 @@ steps = 6000
 learning_rate = 1e-3
 check_every = 500
 sample_steps = 400    # when training on a small --series sample
+
+[evaluate]
+sketches = 1000       # simulated sketches for the recall test
+ks = [1, 10, 50]
+must_cover = 0.8      # a hit must cover this much of the sketched play
+grade_top = 10
