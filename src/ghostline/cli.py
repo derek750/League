@@ -20,6 +20,7 @@ def main() -> None:
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
+    steps.add_parser("demo", help="write a few made-up games, to try the viewer without the real data")
     trial = steps.add_parser("trial", help="train encoder versions and compare them on validation games")
     trial.add_argument("versions", nargs="*", help="names from config.toml, or nothing for all that are missing")
     trial.add_argument("--mix", action="store_true", help="try adding one trained version to the simple search")
@@ -48,6 +49,10 @@ def main() -> None:
         from ghostline import windows
 
         windows.run(args.series)
+    elif args.step == "demo":
+        from ghostline import demo
+
+        demo.run()
     elif args.step == "search":
         from ghostline import search
 
