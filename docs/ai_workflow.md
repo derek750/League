@@ -48,3 +48,16 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - The AI expected the techniques to narrow the gap but not pass the simple search. That was wrong: one vector per player passed it.
 - The techniques it suggested trying first made the encoder worse. Testing each one alone on the best version showed which really helped.
 - The AI tested sketches with the wrong play length, which the usual score can't show. The leading versions lost their advantage there, so it trained the final one on wrong lengths too.
+
+## 27 December 2026: game-state search proposal
+
+**People decided**
+- The purpose: search by the situation as well as the movement.
+- To build it in steps, without settling every detail first.
+
+**AI did**
+- Reviewed the proposal against the code and the data, then reorganised it into four steps.
+
+**Checked along the way**
+- The proposal assumed spawn timers had to be worked out for each patch. The feed already has them.
+- The AI first reviewed the proposal as if it were a final specification. People pointed out that open questions can wait for the step they affect.
