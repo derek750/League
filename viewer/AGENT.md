@@ -2,7 +2,41 @@
 
 The frontend for Ghostline: a local web app to draw and edit scenes, search for similar pro moments and replay them like a spectator client.
 
-Read the root `AGENT.md` first. Its data rules apply here too. This file is a plan: **no viewer code exists yet**.
+Read the root `AGENT.md` first. Its data rules apply here too. This file is both the plan and the guide to what is built.
+
+## Status
+
+| Phase | State |
+|---|---|
+| 0. Check the data | Not started. It needs the dataset |
+| 1. Replay | Built, on made-up games. Not yet run on real ones |
+| 2. Search | Built, on made-up games. Not yet run on real ones |
+| 3. Grade | Not started |
+| 4. Full HUD and layers | Partly built: kill feed, pit timers and toggles. No bottom scoreboard, because gold, items and CS wait for phase 0 |
+| 5. Practice tool | Partly built: copying a moment, wards, shapes, text, buildings, undo, simulated minions in replays. No dummies, jungle camps, elemental terrain or ward list |
+
+## Run it
+
+```bash
+uv run ghostline demo                              # made-up games, no dataset needed
+(cd viewer && npm install && npm run build)
+uv run ghostline serve --demo                      # then open http://127.0.0.1:8000
+```
+
+For real games run `clean` and `windows` first, then `serve` with no flag, or `serve --series 20`. `uv run ghostline art` fetches Riot's map and champion pictures (optional, see the asset rules below).
+
+While working on the viewer, run `npm run dev` next to `serve`. After changing `schemas.py`, run `npm run types`. Check with `npm run check`, `npm test` and `uv run pytest`.
+
+| Path | Purpose |
+|---|---|
+| `src/ghostline/demo.py` | The made-up games |
+| `src/ghostline/api/library.py` | Games and clips: positions with their source, the running score, buildings, timers |
+| `src/ghostline/api/finder.py` | Search from a scene |
+| `src/ghostline/api/scenes.py` | Saved scenes, and turning one into a sketch |
+| `src/ghostline/api/rules.toml` | Spawn times and minion waves by patch |
+| `viewer/src/playback.ts` | What a clip shows at one moment. The honesty rules live here |
+| `viewer/src/scene.ts`, `tools.ts` | Every edit to a scene, as plain functions |
+| `viewer/src/map/paint.ts` | Drawing the map |
 
 ## Goals
 
@@ -68,7 +102,7 @@ A field with no data is left out. It is never shown as zero.
 
 Each can be switched on or off, and the choice is remembered: champions, names, trails, last-seen markers, structures, objectives, minions (SIM), jungle camps (SIM), timers, ranges, grid, wards (user-placed), coaching marks, HUD panels, and each player or team.
 
-Two presets: **Spectate** (HUD on, editing off) and **Practice** (editing tools on).
+Two modes: **Watch** (scoreboard on, editing off) and **Practice** (editing tools on).
 
 ## Editing
 
@@ -88,7 +122,7 @@ Looked at on 27 December 2026 (`map.riftkit.net`, version 2.0.1w). It is a stati
 | Freehand drawing | Coaching marks over any scene or clip. Ink is not searched, but a line can be turned into a player's path | 2 |
 | Shapes and text labels | Arrows, circles and labels on the map | 5 |
 | Eraser | Removes marks and placed objects, never recorded data | 2 |
-| One key per tool | `Space` or middle button pans, `Ctrl` moves, `t` text, `s` shapes, `w` wards, `e` eraser. Show the key in each tooltip | 2 |
+| One key per tool | `m` move, `p` path, `d` draw, `a` arrow, `c` circle, `t` text, `w` ward, `e` erase, `h` or the middle button pans. `Space` plays, because this is a replay tool | 2 |
 | Team lists with hide buttons | Hide one player or a whole team. A hidden player is left out of the search, and the UI says so | 2 |
 | Structures mini-map | Click towers and inhibitors on or off, with "all blue" and "all red". Replays set it from events | 5 |
 | Elemental rift | Switch the terrain by dragon type. Replays could set it from dragon events | 5 |
@@ -104,11 +138,11 @@ Marks, shapes and notes are part of a scene. They are tied to a time range, so t
 
 ## Scenes and search
 
-A **scene** is what the editor saves: entities, timed keyframes, map state and notes. A **sketch** is the smaller format search already reads (`src/ghostline/sketch.py`). The viewer converts a scene to a sketch.
+A **scene** is what the editor saves: entities, timed keyframes, map state and notes. A **sketch** is the smaller format search already reads (`src/ghostline/sketch.py`). The server converts a scene to a sketch.
 
 - Sketch coordinates are `u, v` from 0 to 1, with (0, 0) at the blue base. Screen y is flipped.
 - "Us" always starts bottom-left.
-- Path points are spread evenly over `seconds`. So resample keyframes evenly, or extend `parse` to accept times.
+- Path points are spread evenly over `seconds`, unless a player has `times`. Scenes always send times.
 - Only champion paths and roles are searched, plus the `clock` and `contains` filters. The UI must say that wards, minions and champion choice don't affect results.
 - A result with `view = 1` has red as "us". Show it mirrored with `geometry.mirror_uv`, so it lines up with the sketch. Offer a toggle to the real sides.
 
@@ -122,22 +156,22 @@ viewer/ (Vite, React, TypeScript)  ->  HTTP on 127.0.0.1  ->  src/ghostline/api/
 - **Playback:** the API sends a clip once. The browser animates it, so scrubbing makes no requests.
 - **Python stays the source of truth** for geometry, sketch rules and search. Don't reimplement search in TypeScript.
 - **Startup:** load the timeline and windows once.
-- One new command: `uv run ghostline serve`.
+- New commands: `serve`, `demo` and `art`.
 
 ## API
 
 | Method and path | Does |
 |---|---|
 | `GET /api/health` | What is loaded |
-| `GET /api/games` | List and filter by league, team, date, patch |
-| `GET /api/games/{game_id}` | Teams, players, roles, champions, draft, result |
-| `GET /api/games/{game_id}/clip?from=&to=&view=` | Per-second positions with their source, events, HUD state |
+| `GET /api/games?text=` | List and filter by league, team, date, patch |
+| `GET /api/map` | Every building, for an empty scene |
+| `GET /api/games/{game_id}/clip?start=&end=&view=` | Per-second positions with their source, events, HUD state |
 | `POST /api/search` | Scene, k and filters. Returns moments with score, coverage and events |
 | `GET`, `POST /api/scenes` | List and create scenes |
 | `GET`, `PUT`, `DELETE /api/scenes/{id}` | Read, save and delete one |
-| `POST /api/feedback`, `DELETE /api/feedback/{id}` | Mark a result, or undo |
-| `GET /api/grading` | Blind items: sketch and moment, never which search found it |
-| `PUT /api/grading/{sketch}/{image}` | Save 1 or 0 into `grades.csv` |
+| `POST /api/feedback`, `DELETE /api/feedback/{id}` | Not built. Mark a result, or undo |
+| `GET /api/grading` | Not built. Blind items: sketch and moment, never which search found it |
+| `PUT /api/grading/{sketch}/{image}` | Not built. Save 1 or 0 into `grades.csv` |
 
 Define request and response types once with Pydantic and generate the TypeScript types from the OpenAPI schema.
 
@@ -169,5 +203,5 @@ Each phase ends with something usable. Merge when tests and a run on 20 series p
 
 1. Is phase 3 worth building, or will grading be finished from the pictures first?
 2. Do the hackathon rules allow Riot art?
-3. Who has the dataset and trained models? This plan was written without either.
+3. Who has the dataset and trained models? The viewer was built without either.
 4. Is one coach on one laptop enough? The plan assumes yes.

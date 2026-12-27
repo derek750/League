@@ -39,6 +39,8 @@ The encoder steps are `train`, `embed`, `evaluate`, `grading-pack` and `grade`. 
 
 `ghostline trial` compares encoder versions from `config.toml` on validation games. Send its output to `artifacts/trials/run_<name>.txt`, and `uv run ghostline progress` shows how far it is.
 
+`uv run ghostline serve` opens the viewer. `viewer/AGENT.md` has its setup, and made-up games to try it without the data.
+
 Leave out `--series` to run on everything. Run on 20 series first.
 
 ## Layout
@@ -64,6 +66,7 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/evaluate.py` | Comparison of the first encoder and the simple search |
 | `src/ghostline/grading.py` | Blind grading of the simple search against the mix |
 | `src/ghostline/render.py` | Minimap pictures |
+| `src/ghostline/api/`, `viewer/` | The viewer's server and web app. See `viewer/AGENT.md` |
 | `sketches/` | 20 realistic sketches, written by hand |
 | `artifacts/clean/` | Cleaned tables and `summary.json` (ignored by git) |
 
