@@ -1,0 +1,79 @@
+import pytest
+
+from ghostline.api import rules
+from ghostline.api.library import Library, UnknownGame
+
+GAME = "demo-game-0"
+BLUE_BOT, RED_BOT = 3, 8  # slots when blue is us
+
+
+@pytest.fixture
+def library(demo_games):
+    return Library("demo")
+
+
+def test_games_are_newest_first_and_can_be_searched(library):
+    assert [g.id for g in library.summaries()] == ["demo-game-1", "demo-game-0"]
+    assert [g.id for g in library.summaries("demo blue 2026-04-01")] == [GAME]
+    assert library.summaries("nobody") == []
+
+
+def test_a_clip_covers_exactly_the_seconds_asked_for(library):
+    clip = library.clip(GAME, 415, 445)
+    assert (clip.start, clip.end) == (415, 445)
+    assert {len(t.u) for t in clip.tracks} == {31}
+    assert [(e.t, e.kind) for e in clip.events] == [(424, "kill"), (428, "kill"), (445, "tower")]
+
+
+def test_an_unknown_position_is_never_filled_in(library):
+    clip = library.clip(GAME, 170, 205)  # the demo games are blind from 180 to 194
+    for track in clip.tracks:
+        assert 0 in track.source
+        for u, source, alive, joins in zip(track.u, track.source, track.alive, track.joins):
+            assert (u is None) == (source == 0) == (alive is None)
+            assert not (joins and source == 0)
+
+
+def test_no_line_joins_a_death_to_the_life_after_it(library):
+    track = library.clip(GAME, 415, 470).tracks[RED_BOT]
+    assert False in track.alive
+    assert not any(j and False in (a, b) for j, a, b in zip(track.joins, track.alive, track.alive[1:]))
+
+
+def test_the_score_already_counts_what_happened_before_the_clip(library):
+    before, first, *_ = library.clip(GAME, 420, 430).hud
+    assert (before.t, before.us.kills, before.us.dragons) == (420, 0, ["dragon"])
+    assert (first.t, first.us.kills, first.players[BLUE_BOT].kills, first.players[RED_BOT].deaths) == (424, 1, 1, 1)
+
+
+def test_red_as_us_swaps_the_teams_and_mirrors_the_map(library):
+    blue, red = library.clip(GAME, 415, 445), library.clip(GAME, 415, 445, view=1)
+    assert (red.us.name, red.us.side, red.them.name) == ("Demo Red", "red", "Demo Blue")
+    assert red.players[0].team == "us" and red.players[0].name == blue.players[5].name
+    u, v = blue.tracks[BLUE_BOT].u[9], blue.tracks[BLUE_BOT].v[9]
+    assert (red.tracks[8].u[9], red.tracks[8].v[9]) == pytest.approx((1 - v, 1 - u), abs=1e-3)
+    assert (red.events[0].team, red.hud[-1].them.kills) == ("them", 2)
+
+
+def test_a_destroyed_tower_stays_down_and_an_inhibitor_comes_back(library):
+    down = {b.id: [(o.start, o.end) for o in b.down] for b in library.clip(GAME).buildings}
+    assert down["red-tower-bot-outer"] == [(445, None)]
+    assert down["red-inhibitor-mid"] == [(1400, 1700)]
+    assert down["blue-tower-mid-outer"] == []
+
+
+def test_countdowns_follow_the_rules_and_the_kills(library):
+    found = {(c.kind, c.start, c.spawns) for c in library.clip(GAME).countdowns}
+    assert {("dragon", 0, 300), ("dragon", 310, 610), ("baron", 0, 1200), ("baron", 1210, 1570), ("herald", 0, 900)} <= found
+
+
+def test_rules_depend_on_the_patch():
+    assert rules.for_patch("15.3")["first"]["grub"] == 360
+    assert rules.for_patch("25.10")["first"]["grub"] == 480
+    assert rules.for_patch("26.2")["first"]["baron"] == rules.for_patch("16.2")["first"]["baron"] == 1200
+    assert rules.for_patch("14.1") is None and rules.for_patch(None) is None
+
+
+def test_an_unknown_game_is_an_error(library):
+    with pytest.raises(UnknownGame):
+        library.clip("nope")

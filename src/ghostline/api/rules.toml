@@ -1,0 +1,25 @@
+# Game rules the feed doesn't record, by patch. Used for timers and simulated minions only.
+# A game uses the last entry whose patch is not newer than its own. Times are game seconds.
+# Sources, read on 27 December 2026: the wiki's V25.09 page and Riot's 25.09 notes for grubs
+# and Herald; third-party guides for the rest. Check against Riot's notes before relying on them.
+
+[[patch]]
+from = [15, 1]
+first = { dragon = 300, grub = 360, herald = 960, atakhan = 1200, baron = 1500 }
+again = { dragon = 300, elder = 360, baron = 360 }
+inhibitor_down_s = 300
+minions = { first_wave = 65, every = [[0, 30]], speed = 325 }
+
+[[patch]]
+from = [15, 9]
+first = { dragon = 300, grub = 480, herald = 900, atakhan = 1200, baron = 1500 }
+again = { dragon = 300, elder = 360, baron = 360 }
+inhibitor_down_s = 300
+minions = { first_wave = 65, every = [[0, 30]], speed = 325 }
+
+[[patch]]
+from = [16, 1]
+first = { dragon = 300, grub = 480, herald = 900, baron = 1200 }
+again = { dragon = 300, elder = 360, baron = 360 }
+inhibitor_down_s = 300
+minions = { first_wave = 30, every = [[0, 30], [840, 25], [1800, 20]], speed = 350 }

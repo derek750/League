@@ -1,0 +1,132 @@
+"""What the server sends and accepts. The viewer's TypeScript types are generated from these."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Side = Literal["blue", "red"]
+Team = Literal["us", "them"]
+Role = Literal["top", "jungle", "mid", "bot", "support"]
+Unit = Field(ge=0, le=1)
+
+
+class GameSummary(BaseModel):
+    id: str
+    event: str
+    league: str
+    date: str
+    patch: str | None
+    game_number: int
+    duration_s: int
+    blue: str
+    red: str
+    winner_side: Side | None
+
+
+class TeamInfo(BaseModel):
+    name: str
+    side: Side
+    series_wins: int = Field(description="Games won earlier in this series")
+
+
+class Player(BaseModel):
+    """Players come in slot order: us 0-4, them 5-9, each in role order."""
+
+    team: Team
+    role: Role
+    name: str
+    champion: str
+
+
+class Track(BaseModel):
+    """One player's position at every second of the clip."""
+
+    u: list[float | None]
+    v: list[float | None]
+    source: list[int] = Field(description="0 unknown, 1 observed, 2 interpolated")
+    alive: list[bool | None] = Field(description="None where the position is unknown")
+    joins: list[bool] = Field(description="Whether a line may be drawn to the next second")
+
+
+class ClipEvent(BaseModel):
+    t: int
+    kind: str
+    team: Team | None
+    actor: int | None = Field(description="Slot of the player who did it")
+    target: int | None = Field(description="Slot of the player it happened to")
+    assists: list[int]
+    detail: str | None = Field(description="The type of dragon")
+    u: float | None
+    v: float | None
+
+
+class TeamState(BaseModel):
+    kills: int = 0
+    towers: int = 0
+    plates: int = 0
+    inhibitors: int = 0
+    dragons: list[str] = []
+    grubs: int = 0
+    heralds: int = 0
+    atakhans: int = 0
+    barons: int = 0
+
+
+class PlayerState(BaseModel):
+    kills: int = 0
+    deaths: int = 0
+    assists: int = 0
+    ultimates: int = 0
+
+
+class HudState(BaseModel):
+    """The score from this second until the next entry."""
+
+    t: int
+    us: TeamState
+    them: TeamState
+    players: list[PlayerState]
+
+
+class Outage(BaseModel):
+    start: int
+    end: int | None
+
+
+class Building(BaseModel):
+    id: str
+    kind: Literal["tower", "inhibitor", "nexus"]
+    team: Team
+    u: float
+    v: float
+    down: list[Outage]
+
+
+class Countdown(BaseModel):
+    """An objective's next spawn, worked out from events and the patch's rules."""
+
+    kind: str
+    start: int
+    spawns: int
+
+
+class MinionRules(BaseModel):
+    first_wave: int
+    every: list[tuple[int, int]] = Field(description="From this second on, this many seconds between waves")
+    speed: float = Field(description="Share of the map's width per second")
+
+
+class Clip(BaseModel):
+    game: GameSummary
+    view: Literal[0, 1] = Field(description="0 if blue is us, 1 if red is us and the map is mirrored")
+    start: int
+    end: int
+    us: TeamInfo
+    them: TeamInfo
+    players: list[Player]
+    tracks: list[Track]
+    events: list[ClipEvent]
+    hud: list[HudState]
+    buildings: list[Building]
+    countdowns: list[Countdown]
+    minions: MinionRules | None
