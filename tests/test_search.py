@@ -91,13 +91,3 @@ def test_sketch_files_are_checked():
     for bad in ({}, {"us": [one, one]}, {"us": [{"path": [[5, 0]]}]}):
         with pytest.raises(ValueError):
             sk.parse(bad)
-
-
-def test_simulated_sketches_only_use_what_was_seen(world):
-    timeline, _ = world
-    timeline.state[:, :7] = MISSING
-    made = [sk.simulate(timeline, 100, v, np.random.default_rng(i)) for i in range(40) for v in (0, 1)]
-    real = [m for m in made if m]
-    assert real and all(2 <= len(s.players) <= 3 for s, _ in real)
-    assert all(100 <= a < b <= 130 for _, (a, b) in real)
-    assert {p.team for s, _ in real for p in s.players} == {0, 1}

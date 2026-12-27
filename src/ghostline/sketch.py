@@ -1,4 +1,4 @@
-"""Sketches: what a coach draws, read from JSON or simulated from a real window."""
+"""Sketches: what a coach draws, read from JSON."""
 
 import json
 from dataclasses import dataclass, field
@@ -7,9 +7,8 @@ from pathlib import Path
 import numpy as np
 
 from ghostline import config
-from ghostline.geometry import mirror_uv
 from ghostline.roles import ROLES
-from ghostline.windows import MISSING, OBSERVED, Timeline
+from ghostline.windows import MISSING, Timeline
 
 
 @dataclass
@@ -67,38 +66,6 @@ def load(path: Path) -> Sketch:
 def slot(view: int, team: int, role: int) -> int:
     """Timeline slot of a player. View 0 has blue as us, view 1 has red as us."""
     return role + 5 * (view ^ team)
-
-
-def simulate(timeline: Timeline, row: int, view: int, rng: np.random.Generator) -> tuple[Sketch, tuple[int, int]] | None:
-    """Fake a coach's sketch of one real window. Returns it with the rows the play covers.
-
-    Keeps 2-5 players, cuts each path to a start and an end, adds noise, and sometimes
-    drops the role labels. Returns None if too few players were seen.
-    """
-    s, length = config.load()["simulate"], config.load()["windows"]["length_s"]
-    seconds = int(rng.integers(s["min_play_s"], length + 1)) if rng.random() < 0.5 else length
-    first = row + int(rng.integers(0, length - seconds + 1))
-    part = slice(first, first + seconds + 1)
-    usable = (timeline.state[part] == OBSERVED) & timeline.alive[part]
-    seen = np.flatnonzero(usable.sum(0) >= 2)
-    want = int(rng.integers(s["players"][0], s["players"][1] + 1))
-    if len(seen) < want:
-        return None
-    labelled = rng.random() >= s["drop_roles"]
-    players = []
-    for j in rng.permutation(seen)[:want]:
-        times = np.flatnonzero(usable[:, j])[[0, -1]]
-        points = []
-        for t in times:
-            u, v = timeline.uv[first + t, j].astype(float)
-            if view:
-                u, v = mirror_uv(u, v)
-            u, v = np.clip(np.array([u, v]) + rng.normal(0, s["position_noise"], 2), 0, 1)
-            points.append((float(np.clip(t + rng.normal(0, s["time_noise_s"]), 0, seconds)), float(u), float(v)))
-        if points[0][0] > points[1][0]:
-            points = [(points[1][0], *points[0][1:]), (points[0][0], *points[1][1:])]
-        players.append(Drawn(int(j >= 5) ^ view, points, int(j % 5) if labelled else None))
-    return Sketch("simulated", players, seconds), (first, first + seconds)
 
 
 def is_missing(timeline: Timeline) -> np.ndarray:

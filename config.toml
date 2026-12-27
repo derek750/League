@@ -56,3 +56,16 @@ position_noise = 0.03
 time_noise_s = 2.0
 drop_roles = 0.5      # chance that a sketch has no role labels
 min_play_s = 10
+
+[encoder]
+snapshots = 6         # every window shows this many, so snapshot density can't hint at a champion
+width = 128
+layers = 4
+heads = 4
+temperature = 0.05
+batch_games = 64      # each batch takes several windows from each of many games
+windows_per_game = 8
+steps = 6000
+learning_rate = 1e-3
+check_every = 500
+sample_steps = 400    # when training on a small --series sample

@@ -11,6 +11,8 @@ def main() -> None:
         ("profile", "measure what the feeds contain"),
         ("clean", "write the cleaned Parquet tables"),
         ("windows", "cut the clean games into overlapping windows"),
+        ("train", "train the encoder on simulated sketches"),
+        ("embed", "turn every window into a vector with the trained encoder"),
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
@@ -36,3 +38,7 @@ def main() -> None:
         from ghostline import search
 
         search.run(args.sketch, args.k, args.series)
+    elif args.step in ("train", "embed"):
+        from ghostline import encoder
+
+        (encoder.train if args.step == "train" else encoder.embed)(args.series)
