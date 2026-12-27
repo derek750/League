@@ -1,34 +1,165 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Clip, type Health } from "./api";
-import { ClipView } from "./ClipView";
+import { api, type Building, type Clip, type Health, type Moment, type Scene, type SceneSummary, type View } from "./api";
+import { ClipView, type Range } from "./ClipView";
 import { GameList } from "./GameList";
+import { amend, begin, commit, redo, undo } from "./history";
 import { LayerMenu } from "./LayerMenu";
 import { useLayers } from "./map/layers";
-import { emptyScene } from "./scene";
+import { MomentList } from "./MomentList";
+import { copyClip, emptyScene, fromSaved } from "./scene";
+import { SceneList } from "./SceneList";
+import { SceneView } from "./SceneView";
+import { SearchPanel } from "./SearchPanel";
 
-const NOTHING = emptyScene();
+const TABS = { games: "Games", scenes: "Scenes", results: "Results" };
+const COPY_S = 30;
+
+type Watching = { clip: Clip; range: Range; moment: Moment | null };
+/** The scene as last saved or opened, to tell whether there is anything to lose. */
+type Saved = { id: string | null; scene: Scene };
 
 export function App() {
   const [health, setHealth] = useState<Health | null>(null);
-  const [clip, setClip] = useState<Clip | null>(null);
+  const [buildings, setBuildings] = useState<Building[]>([]);
+  const [tab, setTab] = useState<keyof typeof TABS>("games");
+  const [mode, setMode] = useState<"watch" | "practice">("watch");
+  const [watching, setWatching] = useState<Watching | null>(null);
+  const [history, setHistory] = useState(() => begin(emptyScene()));
+  const [saved, setSaved] = useState<Saved>(() => ({ id: null, scene: history.now }));
+  const [opened, setOpened] = useState(0); // counts scenes opened, so each starts with a fresh clock
+  const [scenes, setScenes] = useState<SceneSummary[]>([]);
+  const [moments, setMoments] = useState<Moment[] | null>(null);
+  const [anyRole, setAnyRole] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [layers, toggleLayer] = useLayers();
-  const onProblem = useCallback((e: unknown) => setProblem(e instanceof Error ? e.message : String(e)), []);
+  const scene = history.now;
+  const unsaved = scene !== saved.scene;
+  const art = health?.art ?? false;
 
-  useEffect(() => void api.health().then(setHealth, onProblem), [onProblem]);
+  const onProblem = useCallback((e: unknown) => setProblem(e instanceof Error ? e.message : String(e)), []);
+  const listScenes = useCallback(() => api.scenes().then(setScenes, onProblem), [onProblem]);
+
+  useEffect(() => {
+    api.health().then(setHealth, onProblem);
+    api.map().then(setBuildings, onProblem);
+    listScenes();
+  }, [onProblem, listScenes]);
+
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
+
+  const watch = (id: string, view: View, range: Range, moment: Moment | null) =>
+    api.game(id, view).then((clip) => {
+      setWatching({ clip, range, moment });
+      setMode("watch");
+    }, onProblem);
+
+  const change = useCallback((next: Scene, again = false) => setHistory((h) => (again ? amend(h, next) : commit(h, next))), []);
+
+  const edit = (next: Scene, id: string | null) => {
+    if (unsaved && !window.confirm("This scene has changes that aren't saved. Leave them?")) return;
+    setHistory(begin(next));
+    setOpened((n) => n + 1);
+    setSaved({ id, scene: next });
+    setMode("practice");
+  };
+
+  const save = () =>
+    api.saveScene(scene, saved.id).then((s) => {
+      setSaved({ id: s.id, scene });
+      listScenes();
+    }, onProblem);
+
+  const remove = (s: SceneSummary) => {
+    if (!window.confirm(`Delete "${s.name}"?`)) return;
+    api.deleteScene(s.id).then(() => {
+      if (s.id === saved.id) setSaved({ id: null, scene: emptyScene() }); // still open, but no longer saved
+      listScenes();
+    }, onProblem);
+  };
+
+  const search = () => {
+    const wanted = anyRole ? { ...scene, players: scene.players.map((p) => ({ ...p, role: null })) } : scene;
+    setBusy(true);
+    api.search(wanted)
+      .then((found) => {
+        setMoments(found);
+        setTab("results");
+      }, onProblem)
+      .finally(() => setBusy(false));
+  };
 
   return (
     <div className="app">
       <nav className="sidebar">
         <h1>Ghostline</h1>
         {health?.demo && <p className="notice">Made-up games, not real matches</p>}
-        <GameList openId={clip?.game.id ?? null} onOpen={(id) => api.game(id, 0).then(setClip, onProblem)} onProblem={onProblem} />
+        <div className="switch" role="group" aria-label="Mode">
+          <button aria-pressed={mode === "watch"} onClick={() => setMode("watch")}>Watch</button>
+          <button aria-pressed={mode === "practice"} onClick={() => setMode("practice")}>Practice</button>
+        </div>
+        <div className="tabs" role="tablist">
+          {(Object.keys(TABS) as (keyof typeof TABS)[]).map((name) => (
+            <button key={name} role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>{TABS[name]}</button>
+          ))}
+        </div>
+        {tab === "games" && <GameList openId={watching?.clip.game.id ?? null} onOpen={(id) => watch(id, 0, null, null)} onProblem={onProblem} />}
+        {tab === "scenes" && (
+          <SceneList
+            scenes={scenes} openId={saved.id} onNew={() => edit(emptyScene(), null)} onDelete={remove}
+            onOpen={(id) => api.scene(id).then((s) => edit(fromSaved(s), s.id), onProblem)}
+          />
+        )}
+        {tab === "results" && (
+          <MomentList moments={moments} open={watching?.moment ?? null} onOpen={(m) => watch(m.game.id, m.view, { start: m.start, end: m.end }, m)} />
+        )}
         <LayerMenu layers={layers} toggle={toggleLayer} />
+        {art && <p className="legal">Map and champion pictures belong to Riot Games. Ghostline isn't endorsed by Riot Games.</p>}
       </nav>
-      {clip ? (
-        <ClipView clip={clip} range={null} layers={layers} art={health?.art ?? false} scene={NOTHING} actions={() => null} />
+      {mode === "practice" ? (
+        <SceneView
+          key={opened} scene={scene} buildings={buildings} layers={layers} art={art} change={change}
+          canUndo={history.past.length > 0} canRedo={history.future.length > 0}
+          onUndo={() => setHistory(undo)} onRedo={() => setHistory(redo)}
+        >
+          <div className="naming">
+            <input aria-label="Scene name" value={scene.name} onChange={(e) => change({ ...scene, name: e.target.value })} />
+            <button onClick={save} disabled={!unsaved && saved.id !== null}>{!unsaved && saved.id ? "Saved" : "Save"}</button>
+          </div>
+          {scene.origin && <p className="notice">Edited copy of a moment, not what happened</p>}
+          <SearchPanel
+            scene={scene} change={change}
+            anyRole={anyRole} setAnyRole={setAnyRole} busy={busy} onSearch={search}
+          />
+        </SceneView>
+      ) : watching ? (
+        <ClipView
+          clip={watching.clip} range={watching.range} layers={layers} art={art} compare={watching.moment && scene}
+          actions={(t) => (
+            <div className="actions">
+              <button
+                onClick={() => {
+                  const [from, to] = watching.range ? [watching.range.start, watching.range.end] : [t, Math.min(t + COPY_S, watching.clip.end)];
+                  edit(copyClip(watching.clip, from, to), null);
+                }}
+              >
+                {watching.range ? "Edit a copy of this moment" : `Edit a copy of the next ${COPY_S} s`}
+              </button>
+              <button onClick={() => watch(watching.clip.game.id, watching.clip.view ? 0 : 1, watching.range, watching.moment)}>
+                {watching.clip.view ? "Show the real sides" : "See it as red"}
+              </button>
+              {watching.clip.view === 1 && <p className="sub">The map is mirrored, so red starts bottom-left.</p>}
+              {layers.minions && <p className="notice">Minions are simulated from game rules</p>}
+            </div>
+          )}
+        />
       ) : (
-        <main className="stage blank"><p>Choose a game to watch it.</p></main>
+        <main className="stage blank"><p>Choose a game to watch, or build a scene in Practice.</p></main>
       )}
       {problem && <div className="problem" role="alert">{problem} <button onClick={() => setProblem(null)}>Close</button></div>}
     </div>

@@ -14,9 +14,13 @@ import { useKeys } from "./useKeys";
 /** The part of a game being watched, or null for all of it. */
 export type Range = { start: number; end: number } | null;
 
-type Props = { clip: Clip; range: Range; layers: Layers; art: boolean; scene: Scene; actions: (t: number) => ReactNode };
+type Props = {
+  clip: Clip; range: Range; layers: Layers; art: boolean; actions: (t: number) => ReactNode;
+  /** The scene that found this moment, to draw over it. */
+  compare: Scene | null;
+};
 
-export function ClipView({ clip, range, layers, art, scene, actions }: Props) {
+export function ClipView({ clip, range, layers, art, compare, actions }: Props) {
   const [whole, setWhole] = useState(false);
   const part = whole || !range ? clip : range;
   const player = usePlayer(part.start, part.end);
@@ -28,12 +32,11 @@ export function ClipView({ clip, range, layers, art, scene, actions }: Props) {
     setHidden(new Set());
     player.seek(range?.start ?? clip.start);
     // Only when another moment is opened, not every time the clock moves.
-    // eslint-disable-next-line
   }, [clip, range]);
 
   const hud = hudAt(clip.hud, player.t);
   const second = Math.floor(player.t);
-  const picture = useMemo(() => clipPicture(clip, player.t, layers, hidden, scene), [clip, player.t, layers, hidden, scene]);
+  const picture = useMemo(() => clipPicture(clip, player.t, layers, hidden, compare), [clip, player.t, layers, hidden, compare]);
   const onHide = (slots: string[], hide: boolean) =>
     setHidden((old) => new Set(hide ? [...old, ...slots] : [...old].filter((s) => !slots.includes(s))));
   const team = { clip, hud, second, hidden, onHide, art };

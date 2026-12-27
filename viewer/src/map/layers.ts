@@ -11,7 +11,7 @@ export const LAYERS = {
   feed: "Kill feed",
   marks: "Drawings",
   wards: "Wards",
-  sketch: "My scene over clips",
+  sketch: "My scene over results",
   minions: "Minions (simulated)",
   grid: "Grid",
 } as const;
@@ -22,7 +22,7 @@ export type Layers = Record<Layer, boolean>;
 const KEY = "ghostline.layers";
 const DEFAULT: Layers = {
   hud: true, names: true, trails: true, lastSeen: true, buildings: true, objectives: true,
-  feed: true, marks: true, wards: true, sketch: false, minions: false, grid: false,
+  feed: true, marks: true, wards: true, sketch: true, minions: false, grid: false,
 };
 
 export function useLayers(): [Layers, (layer: Layer) => void] {

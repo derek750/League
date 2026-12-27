@@ -39,6 +39,7 @@ time, .score, .kills, .taken b { font-variant-numeric: tabular-nums; }
 .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px 12px; gap: 10px; }
 .blank { place-items: center; justify-content: center; color: var(--soft); }
 .arena { flex: 1; display: grid; grid-template-columns: 235px minmax(0, 1fr) 235px; gap: 12px; min-height: 0; }
+.arena aside > * { flex: none; }
 .arena aside { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
 .map { min-width: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .map canvas { border-radius: 6px; touch-action: none; display: block; }
@@ -97,5 +98,34 @@ time, .score, .kills, .taken b { font-variant-numeric: tabular-nums; }
   .player .about .sub { display: none; }
   .player > button { grid-column: 3; grid-row: 1; }
   .topbar { grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr); }
+  .search .row { flex-wrap: wrap; }
   .side { gap: 10px; padding: 6px 10px; }
 }
+
+.switch, .tabs { display: flex; }
+.switch button { flex: 1; border-radius: 0; }
+.switch button:first-child { border-radius: 4px 0 0 4px; }
+.switch button:last-child { border-radius: 0 4px 4px 0; }
+[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #17130a; }
+.tabs { gap: 2px; border-bottom: 1px solid var(--edge); }
+.tabs button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 5px 2px; color: var(--soft); }
+.tabs [aria-selected="true"] { color: var(--ink); border-color: var(--gold); }
+.saved { display: flex; align-items: center; }
+.legal { font-size: 11px; color: var(--soft); }
+
+.tools { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.tools .gap { flex: 1; }
+.help { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+kbd { font: inherit; font-size: 11px; opacity: 0.6; }
+.writing, .naming, .row { display: flex; gap: 6px; align-items: center; }
+.writing input, .naming input { flex: 1; min-width: 0; }
+.row input { flex: 1; min-width: 0; max-width: 70px; }
+input[type="number"] { appearance: textfield; }
+.row select { flex: 1; min-width: 0; }
+.search, .actions, .notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.notes textarea { width: 100%; resize: vertical; }
+.add { text-align: left; }
+.editable { display: grid; grid-template-columns: 1fr auto auto; gap: 0 2px; align-items: center; }
+.editable .role { grid-column: 1 / -1; font-size: 12px; color: var(--soft); }
+.editable input { min-width: 0; padding: 3px 6px; }
+.editable.hidden > :not(button) { opacity: 0.4; }

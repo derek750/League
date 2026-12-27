@@ -23,7 +23,7 @@ export type Picture = {
 const routesOf = (scene: Scene): Route[] =>
   scene.players.filter((p) => !p.hidden && p.path.length > 1).map((p) => ({ team: p.team, points: p.path }));
 
-export function clipPicture(clip: Clip, t: number, layers: Layers, hidden: Set<string>, scene: Scene): Picture {
+export function clipPicture(clip: Clip, t: number, layers: Layers, hidden: Set<string>, compare: Scene | null): Picture {
   const seconds = t - clip.start;
   const bodies = clip.players.flatMap((who, slot): Body[] => {
     if (hidden.has(String(slot))) return [];
@@ -33,7 +33,7 @@ export function clipPicture(clip: Clip, t: number, layers: Layers, hidden: Set<s
   });
   return {
     bodies,
-    routes: layers.sketch ? routesOf(scene) : [],
+    routes: layers.sketch && compare ? routesOf(compare) : [],
     buildings: layers.buildings ? clip.buildings.map((b) => ({ ...b, spot: { u: b.u, v: b.v }, down: isDown(b.down, t) })) : [],
     timers: layers.objectives ? timersAt(clip, t) : [],
     waves: layers.minions && clip.minions ? wavesAt(clip.minions, t) : [],
