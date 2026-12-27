@@ -60,15 +60,15 @@ def lines(folder: Path, running: bool, now: float) -> list[str]:
         if checks.get(name):
             quick = f"{max(x['top10'] for x in checks[name]):.1%}"
         bar = "█" * round(WIDTH * step / total)
-        out.append(f"  {name:<16}{bar:░<{WIDTH}} {step:>6}/{total:<6} {quick:>7} {score:>8}   {note}")
+        out.append(f"  {name:<26}{bar:░<{WIDTH}} {step:>6}/{total:<6} {quick:>7} {score:>8}   {note}")
     head = [
         f"Encoder trials: {done} of {len(names)} done        {time.strftime('%H:%M:%S', time.localtime(now))}", "",
-        f"  {'version':<16}{'':<{WIDTH}} {'steps':>9}     {'quick':>7} {'score':>8}",
+        f"  {'version':<26}{'':<{WIDTH}} {'steps':>9}     {'quick':>7} {'score':>8}",
     ]  # fmt: skip
     simple = share("simple")
     return [
         *head, *out, "",
-        f"  {'simple search':<16}{'':<{WIDTH}} {'':>13} {'':>7} {simple:>8}   the one to beat" if simple else "  The simple search is still being scored.", "",
+        f"  {'simple search':<26}{'':<{WIDTH}} {'':>13} {'':>7} {simple:>8}   the one to beat" if simple else "  The simple search is still being scored.", "",
         "  score  how often the right moment is in the top 10, over all validation games",
         "  quick  the same on a small, easier set, checked during training. Don't compare it with score",
     ]  # fmt: skip

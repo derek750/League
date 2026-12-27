@@ -92,7 +92,7 @@ grade_top = 10
 [trials]
 sketches = 2000
 steps = 3000
-mix_weights = [0.03, 0.1, 0.3, 1.0]
+mix_weights = [0.0, 0.03, 0.1, 0.3, 1.0, 100.0]
 mix_weight = 0.1
 
 [trials.versions]
@@ -103,3 +103,11 @@ mix_weight = 0.1
 5_teacher = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5 }
 6_per_player = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5, per_player = true }
 7_movement = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5, per_player = true, movement = true }
+# One vector per player is what helped, so what else does it need?
+8_player_only = { per_player = true }
+9_player_no_teacher = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, per_player = true }
+# The simplest one won, so add each technique to it alone.
+10_player_movement = { per_player = true, movement = true }
+11_player_starts = { per_player = true, starts_s = [0, 5, 10, 15, 20] }
+12_player_near_misses = { per_player = true, near_misses = 0.5 }
+13_player_teacher = { per_player = true, teacher = 0.5 }

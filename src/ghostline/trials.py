@@ -8,7 +8,7 @@ import polars as pl
 
 from ghostline import config
 from ghostline.encoder import Encoder, Mixed, fit, load_model, read_model
-from ghostline.evaluate import fake_sketches, leaks, learned_search, load_part, ranks, recall_table
+from ghostline.evaluate import fake_sketches, leaks, learned_search, load_part, rank_of, ranks, recall_table
 from ghostline.search import Baseline
 from ghostline.windows import folder
 
@@ -49,9 +49,14 @@ def mixes(name: str, n: int | None) -> None:
     timeline, index = load_part(n, "validation")
     items = fake_sketches(timeline, index, 500)
     simple, learned = Baseline(timeline, index), learned_search(trained(name, n), timeline, index)
-    for weight in config.load()["trials"]["mix_weights"]:
-        r = ranks(Mixed(simple, learned, weight), index, items)
-        print(f"weight {weight}: " + "  ".join(f"R@{k} {(r <= k).mean():.3f}" for k in config.load()["evaluate"]["ks"]), flush=True)
+    ks, weights = config.load()["evaluate"]["ks"], config.load()["trials"]["mix_weights"]
+    everything, found = np.ones(len(index.row), bool), {w: [] for w in weights}
+    for i in items:
+        a, b = simple.costs(i["sketch"]), learned.costs(i["sketch"])
+        for w in weights:
+            found[w].append(rank_of(index.distinct(a + w * b, everything, max(ks)), index, i) or 10**6)
+    for w, r in found.items():
+        print(f"weight {w}: " + "  ".join(f"R@{k} {np.mean(np.array(r) <= k):.3f}" for k in ks), flush=True)
 
 
 def final(name: str, n: int | None) -> None:
