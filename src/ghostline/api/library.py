@@ -110,6 +110,11 @@ class Library:
         )  # fmt: skip
 
 
+def empty_map() -> list[Building]:
+    """Every building standing, with blue as us, for scenes that start from nothing."""
+    return _buildings([], "blue", 0, None)
+
+
 def _event(e: dict, team_of: dict[str, Team], slots: dict[str, int], view: int) -> ClipEvent:
     u, v = e["u"], e["v"]
     if view and u is not None:

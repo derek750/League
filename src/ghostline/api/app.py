@@ -6,13 +6,14 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ghostline import demo
-from ghostline.api.library import Library, UnknownGame
+from ghostline.api.finder import Finder
+from ghostline.api.library import Library, UnknownGame, empty_map
 from ghostline.api.scenes import SceneStore, UnknownScene
-from ghostline.api.schemas import Clip, GameSummary, Scene, SceneDraft, SceneSummary
+from ghostline.api.schemas import Building, Clip, GameSummary, Moment, Scene, SceneDraft, SceneSummary
 from ghostline.windows import folder
 
 HOST = "127.0.0.1"
@@ -24,7 +25,12 @@ class Health(BaseModel):
     games: int
 
 
-def create_app(library: Library, scenes: SceneStore) -> FastAPI:
+class SearchRequest(BaseModel):
+    scene: SceneDraft
+    k: int = Field(10, ge=1, le=50)
+
+
+def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
     app = FastAPI(title="Ghostline viewer")
     # A web page elsewhere can't reach the data by pointing its own domain name at this computer.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])
@@ -48,6 +54,17 @@ def create_app(library: Library, scenes: SceneStore) -> FastAPI:
     @app.get("/api/games/{game_id}/clip")
     def clip(game_id: str, start: int = 0, end: int | None = None, view: Literal["0", "1"] = "0") -> Clip:
         return library.clip(game_id, start, end, int(view))
+
+    @app.get("/api/map")
+    def buildings() -> list[Building]:
+        return empty_map()
+
+    @app.post("/api/search")
+    def search(request: SearchRequest) -> list[Moment]:
+        try:
+            return finder.find(request.scene, request.k)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.get("/api/scenes")
     def saved_scenes() -> list[SceneSummary]:
@@ -86,6 +103,7 @@ def serve(n: int | str | None, port: int) -> None:
         raise SystemExit(f"No games to show yet. Run `uv run ghostline {step}` first.")
     if not BUILT.exists():
         print("The viewer isn't built. Run `npm install && npm run build` in viewer/, or use `npm run dev`.")
-    app = create_app(Library(n), SceneStore())
+    library = Library(n)
+    app = create_app(library, Finder(library), SceneStore())
     print(f"Open http://{HOST}:{port}")
     uvicorn.run(app, host=HOST, port=port, log_level="warning")

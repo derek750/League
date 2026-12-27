@@ -2,13 +2,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ghostline.api.app import create_app
+from ghostline.api.finder import Finder
 from ghostline.api.library import Library
 from ghostline.api.scenes import SceneStore
 
 
 @pytest.fixture
 def client(demo_games, tmp_path):
-    return TestClient(create_app(Library("demo"), SceneStore(tmp_path)), base_url="http://127.0.0.1")
+    library = Library("demo")
+    return TestClient(create_app(library, Finder(library), SceneStore(tmp_path)), base_url="http://127.0.0.1")
 
 
 def test_a_game_can_be_found_and_opened(client):
@@ -38,3 +40,40 @@ def test_a_scene_can_be_saved_changed_and_deleted(client):
     assert [s["name"] for s in client.get("/api/scenes").json()] == ["Better dive"]
     assert client.delete(url).status_code == 204
     assert client.get(url).status_code == 404 and client.get("/api/scenes").json() == []
+
+
+def drawn(clip, slots):
+    """A scene that follows some of a clip's players exactly, from their first to last known spot."""
+    players = []
+    for i in slots:
+        track, who = clip["tracks"][i], clip["players"][i]
+        known = [t for t, u in enumerate(track["u"]) if u is not None]
+        path = [{"t": t, "u": track["u"][t], "v": track["v"][t]} for t in (known[0], known[-1])]
+        players.append({"id": str(i), "team": who["team"], "role": who["role"], "path": path})
+    return {"name": "Copy", "seconds": 30, "players": players}
+
+
+@pytest.mark.parametrize("view", [0, 1])
+def test_a_scene_copied_from_a_moment_finds_that_moment(client, view):
+    clip = client.get("/api/games/demo-game-0/clip", params={"start": 400, "end": 430, "view": view}).json()
+    found = client.post("/api/search", json={"scene": drawn(clip, range(10)), "k": 3}).json()
+    best = found[0]
+    assert (best["game"]["id"], best["view"]) == ("demo-game-0", view)
+    assert abs(best["start"] - 400) <= 6  # covers 80% of the play, which is what config.toml counts as a hit
+    assert best["us"] == clip["us"]["name"]
+
+
+def test_search_filters_by_time_and_event(client):
+    clip = client.get("/api/games/demo-game-0/clip", params={"start": 400, "end": 430}).json()
+    scene = drawn(clip, [2, 3]) | {"clock": [600, 1300], "contains": ["baron"]}
+    found = client.post("/api/search", json={"scene": scene}).json()
+    assert found and all(600 <= m["start"] <= 1300 and "baron" in m["contains"] for m in found)
+
+
+def test_search_says_what_is_wrong(client):
+    assert "at least one player" in client.post("/api/search", json={"scene": {}}).json()["detail"]
+
+
+def test_an_empty_map_has_every_building_standing(client):
+    buildings = client.get("/api/map").json()
+    assert len(buildings) == 30 and not any(b["down"] for b in buildings)  # 11 towers, 3 inhibitors and a nexus each

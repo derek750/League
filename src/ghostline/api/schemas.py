@@ -198,3 +198,18 @@ class SceneSummary(BaseModel):
     id: str
     name: str
     saved_at: str
+
+
+class Moment(BaseModel):
+    """A search result."""
+
+    rank: int
+    game: GameSummary
+    view: Literal[0, 1]
+    start: int
+    end: int
+    us: str
+    them: str
+    contains: list[str]
+    coverage: float = Field(description="Share of player-time with a known position")
+    score: float = Field(description="Lower is closer")
