@@ -92,6 +92,8 @@ grade_top = 10
 [trials]
 sketches = 2000
 steps = 3000
+mix_weights = [0.03, 0.1, 0.3, 1.0]
+mix_weight = 0.1
 
 [trials.versions]
 1_first = {}

@@ -37,6 +37,8 @@ uv run ghostline search sketches/01_bot_dive_4man.json --series 20
 
 The encoder steps are `train`, `embed`, `evaluate`, `grading-pack` and `grade`. A full `train` takes about 15 minutes on an M5 Mac.
 
+`ghostline trial` compares encoder versions from `config.toml` on validation games. Send its output to `artifacts/trials/run_<name>.txt`, and `uv run ghostline progress` shows how far it is.
+
 Leave out `--series` to run on everything. Run on 20 series first.
 
 ## Layout
@@ -56,6 +58,9 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/distance.py` | Straight-line distance. Add walking distance here |
 | `src/ghostline/tokens.py` | Encoder inputs and simulated sketches |
 | `src/ghostline/encoder.py` | The learned search |
+| `src/ghostline/teacher.py` | The simple search's costs in bulk, for the encoder to copy |
+| `src/ghostline/trials.py` | Compares encoder versions |
+| `src/ghostline/progress.py` | Live view of the trials |
 | `src/ghostline/evaluate.py` | Comparison of the two searches, and blind grading |
 | `src/ghostline/render.py` | Minimap pictures |
 | `sketches/` | 20 realistic sketches, written by hand |

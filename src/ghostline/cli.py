@@ -22,7 +22,12 @@ def main() -> None:
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
     trial = steps.add_parser("trial", help="train encoder versions and compare them on validation games")
     trial.add_argument("versions", nargs="*", help="names from config.toml, or nothing for all that are missing")
+    trial.add_argument("--mix", action="store_true", help="try adding one trained version to the simple search")
+    trial.add_argument("--test", action="store_true", help="score one chosen version on the test games")
     trial.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
+    progress = steps.add_parser("progress", help="watch the encoder trials as they run")
+    progress.add_argument("--once", action="store_true", help="print it once instead of updating")
+    progress.add_argument("--series", type=int, help="watch the trials on the small sample")
     find = steps.add_parser("search", help="find moments that look like a sketch")
     find.add_argument("sketch", type=Path, help="sketch JSON file")
     find.add_argument("-k", type=int, default=10, help="how many moments to show")
@@ -45,10 +50,19 @@ def main() -> None:
         from ghostline import search
 
         search.run(args.sketch, args.k, args.series)
+    elif args.step == "progress":
+        from ghostline import progress as view
+
+        view.run(args.series, args.once)
     elif args.step == "trial":
         from ghostline import trials
 
-        trials.run(args.versions, args.series)
+        if args.mix or args.test:
+            if len(args.versions) != 1:
+                parser.error("--mix and --test need exactly one version")
+            (trials.mixes if args.mix else trials.final)(args.versions[0], args.series)
+        else:
+            trials.run(args.versions, args.series)
     elif args.step in ("train", "embed"):
         from ghostline import encoder
 

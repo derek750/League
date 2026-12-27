@@ -7,10 +7,9 @@ import numpy as np
 import polars as pl
 
 from ghostline import config
-from ghostline.encoder import Learned, embed_windows, fit, read_model
-from ghostline.evaluate import fake_sketches, load_part, ranks
-from ghostline.search import Baseline, device
-from ghostline.tokens import Tokenizer
+from ghostline.encoder import Encoder, Mixed, fit, load_model, read_model
+from ghostline.evaluate import fake_sketches, leaks, learned_search, load_part, ranks, recall_table
+from ghostline.search import Baseline
 from ghostline.windows import folder
 
 SIMPLE = "simple"
@@ -36,11 +35,36 @@ def run(names: list[str], n: int | None) -> None:
         print(f"{name}: training", flush=True)
         fit(o, n, out / name, o["steps"] if n is None else o["sample_steps"])
         minutes = (time.time() - started) / 60
-        model = read_model(out / name / "model.pt", o)
-        learned = Learned(model, embed_windows(model, Tokenizer(timeline, device(), o), index.row))
-        np.save(out / f"{name}.npy", ranks(learned, index, items))
+        np.save(out / f"{name}.npy", ranks(learned_search(trained(name, n), timeline, index), index, items))
         (out / name / "options.json").write_text(json.dumps(o | {"minutes": round(minutes, 1)}, indent=1))
         report(n)
+
+
+def trained(name: str, n: int | None) -> Encoder:
+    return read_model(folder(n, "trials") / name / "model.pt", versions()[name])
+
+
+def mixes(name: str, n: int | None) -> None:
+    """How much of the encoder to add to the simple search, on validation games."""
+    timeline, index = load_part(n, "validation")
+    items = fake_sketches(timeline, index, 500)
+    simple, learned = Baseline(timeline, index), learned_search(trained(name, n), timeline, index)
+    for weight in config.load()["trials"]["mix_weights"]:
+        r = ranks(Mixed(simple, learned, weight), index, items)
+        print(f"weight {weight}: " + "  ".join(f"R@{k} {(r <= k).mean():.3f}" for k in config.load()["evaluate"]["ks"]), flush=True)
+
+
+def final(name: str, n: int | None) -> None:
+    """The one look at the test games, for the version chosen on validation games."""
+    timeline, index = load_part(n, "test")
+    items, model = fake_sketches(timeline, index, config.load()["evaluate"]["sketches"]), trained(name, n)
+    simple, learned = Baseline(timeline, index), learned_search(model, timeline, index)
+    methods = {"simple": simple, "first": learned_search(load_model(n), timeline, index), "new": learned, "mixed": Mixed(simple, learned, config.load()["trials"]["mix_weight"])}  # fmt: skip
+    result = recall_table({m: ranks(search, index, items) for m, search in methods.items()}, index, items) | {"champion_probe": leaks(n, model)}
+    (folder(n, "trials") / f"final_{name}.json").write_text(json.dumps(result, indent=1))
+    with pl.Config(tbl_rows=20, tbl_cols=20, tbl_width_chars=220, tbl_hide_dataframe_shape=True, tbl_hide_column_data_types=True):
+        print(pl.DataFrame(result.pop("table")))
+    print(json.dumps(result, indent=1))
 
 
 def report(n: int | None) -> None:

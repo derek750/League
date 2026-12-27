@@ -277,6 +277,16 @@ class Learned:
         return np.stack([(1 - match(q, side)[0]).float().cpu().numpy() for side in self.embeddings])
 
 
+class Mixed:
+    """Both searches added together, the encoder's cost scaled by a weight."""
+
+    def __init__(self, simple, learned: Learned, weight: float) -> None:
+        self.simple, self.learned, self.weight = simple, learned, weight
+
+    def costs(self, s: Sketch) -> np.ndarray:
+        return self.simple.costs(s) + self.weight * self.learned.costs(s)
+
+
 def load_model(n: int | None) -> Encoder:
     return read_model(folder(n, "encoder") / "model.pt", config.load()["encoder"])
 

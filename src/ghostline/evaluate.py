@@ -12,7 +12,7 @@ import polars as pl
 import torch
 
 from ghostline import config, render, sketch as sk
-from ghostline.encoder import Batches, Learned, embed_windows, load_model
+from ghostline.encoder import Batches, Encoder, Learned, embed_windows, load_model
 from ghostline.search import Baseline, Hit, Index, device
 from ghostline.tokens import Tokenizer, to_sketches
 from ghostline.windows import Timeline, folder
@@ -88,13 +88,19 @@ def tune(n: int | None) -> None:
         print(table.head(8))
 
 
+def learned_search(model: Encoder, timeline: Timeline, index: Index) -> Learned:
+    return Learned(model, embed_windows(model, Tokenizer(timeline, device(), model.options), index.row))
+
+
 def recall(n: int | None) -> dict:
     timeline, index = load_part(n, "test")
     items = fake_sketches(timeline, index, config.load()["evaluate"]["sketches"])
-    model = load_model(n)
-    learned = Learned(model, embed_windows(model, Tokenizer(timeline, device()), index.row))
-    found = {"baseline": ranks(Baseline(timeline, index), index, items), "encoder": ranks(learned, index, items)}
+    learned = learned_search(load_model(n), timeline, index)
+    return recall_table({"baseline": ranks(Baseline(timeline, index), index, items), "encoder": ranks(learned, index, items)}, index, items)
 
+
+def recall_table(found: dict[str, np.ndarray], index: Index, items: list[dict]) -> dict:
+    """Recall per group of sketches, and how far every other search is from the first."""
     ks, rng = config.load()["evaluate"]["ks"], np.random.default_rng(config.load()["seed"])
     groups = {"all": np.ones(len(items), bool)}
     coverage, players = np.array([i["coverage"] for i in items]), np.array([i["players"] for i in items])
@@ -103,15 +109,18 @@ def recall(n: int | None) -> dict:
     groups |= {f"{p} players drawn": players == p for p in range(2, 6)}
     groups |= {"roles given": roles, "no roles": ~roles}
     rows = [
-        {"group": name, "sketches": int(g.sum()), **{f"{m} R@{k}": round(float((found[m][g] <= k).mean()), 3) for k in ks for m in METHODS}}
+        {"group": name, "sketches": int(g.sum()), **{f"{m} R@{k}": round(float((found[m][g] <= k).mean()), 3) for k in ks for m in found}}
         for name, g in groups.items() if g.any()
     ]  # fmt: skip
     draws = rng.integers(0, len(items), (2000, len(items)))
-    gap = {}
-    for k in ks:
-        diff = (found["encoder"] <= k).astype(float) - (found["baseline"] <= k)
-        gap[f"R@{k}"] = [round(float(x), 3) for x in (diff.mean(), *np.quantile(diff[draws].mean(1), [0.025, 0.975]))]
-    return {"windows_searched": len(index.row), "table": rows, "encoder_minus_baseline_with_95pct_interval": gap}
+    (first, base), *others = found.items()
+    gaps = {}
+    for name, r in others:
+        gap = gaps[f"{name}_minus_{first}_with_95pct_interval"] = {}
+        for k in ks:
+            diff = (r <= k).astype(float) - (base <= k)
+            gap[f"R@{k}"] = [round(float(x), 3) for x in (diff.mean(), *np.quantile(diff[draws].mean(1), [0.025, 0.975]))]
+    return {"windows_searched": len(index.row), "table": rows, **gaps}
 
 
 def _champions(n: int | None) -> tuple[pl.DataFrame, list[str], list[str]]:
@@ -134,14 +143,14 @@ def _auc(score: np.ndarray, truth: np.ndarray) -> float:
     return float((order[truth].sum() - pos * (pos + 1) / 2) / (pos * (len(truth) - pos)))
 
 
-def leaks(n: int | None) -> dict:
+def leaks(n: int | None, model: Encoder | None = None) -> dict:
     """Can a simple classifier read "our" champions from the vectors? 0.5 means it can't at all."""
     players, busy, usual = _champions(n)
-    model, rng, data = load_model(n), np.random.default_rng(config.load()["seed"]), {}
+    model, rng, data = model or load_model(n), np.random.default_rng(config.load()["seed"]), {}
     for split in ("train", "test"):
         timeline, index = load_part(n, split)
         pick = np.sort(rng.choice(len(index.row), min(20000, len(index.row)), replace=False))
-        z = embed_windows(model, Tokenizer(timeline, device()), index.row[pick])[0].float().cpu()
+        z = embed_windows(model, Tokenizer(timeline, device(), model.options), index.row[pick])[0].flatten(1).float().cpu()
         games = index.table[pick]["game_id"]
         blue = players.filter(pl.col("side") == "blue").group_by("game_id").agg("champion")
         has = dict(blue.iter_rows())
@@ -209,7 +218,7 @@ def export_grading(n: int | None) -> None:
         raise SystemExit(f"{out / 'grades.csv'} already has grades in it. Move it away first.")
     timeline, index = load_part(n, "test")
     model = load_model(n)
-    methods = {"baseline": Baseline(timeline, index), "encoder": Learned(model, embed_windows(model, Tokenizer(timeline, device()), index.row))}
+    methods = {"baseline": Baseline(timeline, index), "encoder": learned_search(model, timeline, index)}
     rng, length = random.Random(config.load()["seed"]), config.load()["windows"]["length_s"]
     rows, key = [], []
     for path in sorted((config.ROOT / "sketches").glob("*.json")):
