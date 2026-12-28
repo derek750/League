@@ -33,6 +33,7 @@ uv run ghostline profile --series 20
 uv run ghostline clean --series 20
 uv run ghostline windows --series 20
 uv run ghostline search sketches/01_bot_dive_4man.json --series 20
+uv run ghostline scoreboard
 ```
 
 The encoder steps are `train`, `embed`, `evaluate`, `grading-pack` and `grade`. A full `train` takes about 15 minutes on an M5 Mac.
@@ -55,6 +56,9 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/windows.py` | Phase 3: per-second timeline, overlapping windows, date splits |
 | `src/ghostline/sketch.py` | The sketch JSON format |
 | `src/ghostline/search.py` | The simple search, filters, and merging of overlapping hits |
+| `src/ghostline/gamestate.py` | The situation at every second, from cleaned events only |
+| `src/ghostline/situation.py` | Which seconds are in the situation a sketch asks for |
+| `src/ghostline/scoreboard.py` | Grades the game state and the search by situation |
 | `src/ghostline/distance.py` | Straight-line distance. Add walking distance here |
 | `src/ghostline/tokens.py` | Encoder inputs and simulated sketches |
 | `src/ghostline/encoder.py` | The learned search |
@@ -76,6 +80,8 @@ Leave out `--series` to run on everything. Run on 20 series first.
 - **Tune and pick models on validation games only.** The test games are the newest ones.
 - **Never feed champion, player, team or patch into the encoder.** They are filters only. Snapshot density also hints at the champion, so thin dense windows.
 - **Join on IDs**, never on names.
+- **Keep the answer key apart.** Only `scoreboard.py` reads the feed's full-state snapshots. The code that builds game state must never read them.
+- **A countdown can be set before 0:00.** It counts from 0:00, not from the clock it was set at.
 - **Don't invent field names or fill gaps silently.** If the data disagrees with the plan, say so.
 
 ## Working style

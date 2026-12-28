@@ -61,3 +61,19 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 **Checked along the way**
 - The proposal assumed spawn timers had to be worked out for each patch. The feed already has them.
 - The AI first reviewed the proposal as if it were a final specification. People pointed out that open questions can wait for the step they affect.
+
+## 27 December 2026: game-state search, steps 1 to 3
+
+**People decided**
+- To build steps 1 and 2 unsupervised, and step 3 only if both passed. Step 4 waits for coaches.
+- The pass marks, and that the game state must not read the snapshots used to grade it.
+
+**AI did**
+- Built the scoreboard first, then the game state, the situation line, the filters, situation-only search and preferences.
+- Made the choices listed in `game_state_search.md`, each with its reason.
+
+**Checked along the way**
+- The snapshot listed benched substitutes as alive. The answer key now counts the ten players in the game.
+- The feed sets a new countdown one line before the kill. A snapshot between them still shows the monster alive, so a kill now counts when its own line arrives.
+- Countdowns set before the game run a few seconds ahead in snapshots. The AI first read this as its own error.
+- With no situation asked, the 20 sketches give the same 200 results and scores as before.

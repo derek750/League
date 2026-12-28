@@ -200,7 +200,93 @@ Measured on a sample of 20 series.
 
 One vector per team could help find similar formations. Try it only if movement search misses matches that look obvious to a coach. A coach often draws two or three players, and one vector would sum up all five. The first encoder had a similar problem with one vector for all ten players: it found the original moment in the top 10 for 60% of test sketches, against 85% for v16. See `encoder_trials.md`.
 
-@RESULTS@
+## Results
+
+`ghostline scoreboard` on all train and validation games. The test games were not used.
+
+### Facts right
+
+Compared with 13,327 full-state snapshots that the feed sent during play, in 1,409 games. The code that builds the game state never reads them.
+
+| Fact | Before | Now | Wrong | Unknown |
+|---|---|---|---|---|
+| Elemental drakes per side | 0% (all unknown) | 100% | 0 | 0 |
+| Players alive per side | 0% | 100% | 0 | 0 |
+| Towers down per side | 0% | 100% | 0 | 0 |
+| Dragon: on the map or not | 0% | 99.62% | 51 | 0 |
+| Baron: on the map or not | 0% | 99.05% | 126 | 0 |
+| Herald: on the map or not | 0% | 99.97% | 4 | 0 |
+| Spawn time, within 2 s of the spawn event plus its offset (10,249 spawns) | 0% | 99.04% | 1 | 97 |
+
+- **All 181 status mismatches are the definition of "spawned".** They fall between a monster's spawn event and the end of its countdown. The snapshot already calls it alive and we still say it is seconds away.
+- **The 97 unknown timers are elemental drakes with no countdown** (1.5% of elemental drake spawns). All appear exactly 5:00 after a kill. We show "timer unknown" until the spawn event.
+- **Baron status and spawn times pass by little.** A change that loses a few hundred of them would fail.
+- **Snapshot countdowns:** those started after a kill agree with ours within 2 s every time. Those started before the game (first dragon, Baron and Herald) run about 5 to 8 s ahead of ours. The spawn events agree with ours, so we take the snapshots' countdown to start before 0:00. This is not part of the pass.
+- **Checked by hand:** eight random moments from validation games, read straight from the raw feed lines. Every drake count, timer, death and tower agreed.
+
+### Play found and play kept
+
+2,000 simulated sketches of validation games, each searched without and with a situation: the dragon (status, and the timer give or take 10 s) and the enemy's elemental drakes, read at the hidden play's true start.
+
+Before the situation existed, movement alone scored 80.4% on the same sketches.
+
+| | Top 10 |
+|---|---|
+| Movement alone | 80.4% |
+| Movement and situation | 89.6% |
+| Gain | +9.2 points (95% interval +7.8 to +10.6) |
+
+The filter kept the hidden play for 2,000 of 2,000 sketches. **Read that narrowly:** the situation is taken from the hidden play itself, so this shows the filter reads it at the right second. It does not show what happens when a coach misremembers the timer by more than 10 s or the drake count.
+
+### What this does not show
+
+Whether coaches find the situation helpful, or the other results similar. Only people can judge that.
+
+## Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Does "spawned" mean the spawn event or the end of the countdown? | End of the countdown | Countdowns end at the game's published spawn times (dragon 5:00, grubs 6:00, Baron 20:00 or 25:00). Spawn events come 3 to 20 s earlier. Not checked against video. |
+| Countdown set before 0:00 | Counts from 0:00 | One series sets them at -198, and normal games at about -5. From 0:00 both give the published times. |
+| Drake with no countdown | Upcoming, timer unknown, until its spawn event | Show "unknown" rather than apply a rule of our own. |
+| Unkilled Herald | Gone 15 s before Baron's first spawn | It leaves with no event. This is the game's rule, using Baron's time from the feed. |
+| Kill and countdown in the same second | The monster is dead once its kill line arrives | The feed sets the countdown one line before the kill. |
+| `elemental_drakes: 2` | Exactly two. `[2, 4]` for a range | Two and three drakes are different situations. A range covers "at least". |
+| Grubs, and any `taken_by` | `us` means we took at least one, whatever they did | Both sides often take grubs. Asking for both `us` and `them` finds the split. |
+| "Neither" took it | Nobody took one during the play | |
+| Events at the edges of a play | Taken at the start second: already part of the situation. At the last second: counts | Otherwise one kill would be both "before" and "during". |
+| Elder | Shares the dragon pit, not counted as an elemental drake | |
+| Status of dragon and Baron | `alive` or `upcoming`. Only Herald can be `gone` | |
+| Nothing drawn | One result for each stretch where the situation holds, at its first second, newest games first | Otherwise one long stretch fills the top 10. Hits from one game within 60 s still merge. |
+| `clock` and `contains` with a situation | Unchanged: they apply to the window | No change to existing sketches. |
+| Preferred counts and timers | One away scores a half, two away a third. A timer scores nothing 60 s outside the range | Simple enough to explain. Not tuned. |
+| Situation line | Baron and Herald only when up or within 60 s. Towers lost as us-them | Keep it to one line. |
+| Which search | The simple search | Version 16's weights are not on the machine this was built on. The filters act on the simple search's cost, so a mix would filter the same way. It would still need to report the simple search's matched start. |
+
+## Try it
+
+```bash
+uv run ghostline clean
+uv run ghostline windows       # also works out the situation for every second
+uv run ghostline search my_sketch.json
+uv run ghostline scoreboard    # the three scores above
+```
+
+A sketch can leave out `us` and `them` and ask only for a situation:
+
+```json
+{"state": {"dragon": {"status": "upcoming", "spawn_in_s": [0, 30]}, "them": {"elemental_drakes": 3}}}
+```
+
+Misspelt fields are refused. `state` and `prefer` take `dragon`, `baron`, `herald` (`status`, `spawn_in_s`) and `us`, `them` (`elemental_drakes`, `players_alive`, `towers_down`). `prefer` takes no `status`. `outcomes` take `kind` (`dragon`, `baron`, `herald`, `grub`, `atakhan`, `tower`, `inhibitor`, `kill`) and `taken_by`.
+
+## Still needs a person
+
+- **Coaches** to say whether the line helps them judge a result, and whether filtered and preferred results are what they meant.
+- **A check of spawn times against video.**
+- **Step 4**, which needs coaches' examples of each behaviour.
+- **The mix with encoder v16**, on a machine that has its weights. It should keep the simple search's matched start.
+
 ## Data rules
 
 Tests use made-up games. State timelines and any trained weights stay in `artifacts/`.
