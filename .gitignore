@@ -24,3 +24,7 @@ __pycache__/
 
 # working files
 /tasks
+
+# Viewer
+node_modules/
+viewer/dist/

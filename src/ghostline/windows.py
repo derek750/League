@@ -16,7 +16,7 @@ ENDINGS = ("kill", "tower", *EPIC)  # events that get a window ending on them
 SCORING = (*ENDINGS, "plate", "inhibitor")  # events that show which team is acting
 
 
-def folder(n: int | None, step: str) -> Path:
+def folder(n: int | str | None, step: str) -> Path:
     return config.artifacts(step if n is None else f"{step}_{n}")
 
 
@@ -108,7 +108,7 @@ def build_windows(games: pl.DataFrame, events: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def run(n: int | None) -> None:
+def run(n: int | str | None) -> None:
     clean, out = folder(n, "clean"), folder(n, "windows")
     read = lambda t: pl.read_parquet(clean / f"{t}.parquet")
     w = config.load()["windows"]

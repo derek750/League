@@ -95,3 +95,16 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - The plan named `netWorth` for gold. It falls when items are used up, so gold earned is used instead.
 - The scoreboard's saved answer key was from before these facts. It now rebuilds itself when a fact is missing.
 - The 20 saved sketches give the same top 50 results and scores as before.
+## 27 December 2026: viewer
+
+**People decided**
+- To build a frontend to replay, edit and search scenes, with a spectator-style HUD and practice-tool toggles, and to plan it before building.
+
+- To start building it, one commit per feature.
+
+**AI did**
+- Wrote the plan in `viewer/AGENT.md`: what the data can show, the API, and the phases.
+- Built replay, the scene editor and search from a scene, tested on made-up games because the dataset wasn't on that computer.
+
+**Mistakes caught by checks**
+- The encoder's search crashed on an M1 Mac, whose graphics chip lacks one operation. Rewritten with the same result.

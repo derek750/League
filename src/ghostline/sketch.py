@@ -126,7 +126,11 @@ def parse(raw: dict) -> Sketch:
             path = p["path"] if len(p["path"]) > 1 else p["path"] * 2  # one point means standing still
             if not all(0 <= c <= 1 for point in path for c in point):
                 raise ValueError(f"{raw.get('name')}: path points must be between 0 and 1")
-            times = np.linspace(0, seconds, len(path))
+            times = p.get("times")
+            if times is None or len(p["path"]) == 1:
+                times = np.linspace(0, seconds, len(path))
+            elif len(times) != len(path) or sorted(times) != list(times) or not 0 <= times[0] <= times[-1] <= seconds:
+                raise ValueError(f"{raw.get('name')}: times must rise from 0 to the length, one for each point")
             role = ROLES.index(p["role"]) if p.get("role") else None
             players.append(Drawn(team, [(float(t), *xy) for t, xy in zip(times, path)], role))
         labelled = [p.role for p in players if p.team == team and p.role is not None]
