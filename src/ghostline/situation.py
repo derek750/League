@@ -3,7 +3,7 @@
 import numpy as np
 
 from ghostline import config
-from ghostline.gamestate import ALIVE, MONSTERS, STATUS, TAKEN, UNKNOWN, UPCOMING, Situations
+from ghostline.gamestate import MONSTERS, STATUS, TAKEN, UNKNOWN, UPCOMING, Situations
 from ghostline.sketch import COUNTS, Sketch
 
 
@@ -26,7 +26,7 @@ def _conditions(states: Situations, asked: dict, view: int):
                 code = STATUS.index(wanted["status"])
                 yield status, status != UNKNOWN, code, code
             if "spawn_in_s" in wanted:
-                # A live monster is 0 s away, but a strict timer only means an upcoming one.
+                # A timer only ever means an upcoming monster. A live one doesn't match.
                 timer = states.timer[:, i]
                 yield timer, (timer != UNKNOWN) & (status == UPCOMING), *wanted["spawn_in_s"]
 
@@ -72,7 +72,7 @@ def closeness(states: Situations, s: Sketch, view: int) -> np.ndarray:
             if name == "spawn_in_s":
                 i = MONSTERS.index(key)
                 status, timer = states.status[:, i], states.timer[:, i]
-                known = (timer != UNKNOWN) & ((status == UPCOMING) | (status == ALIVE))
+                known = (timer != UNKNOWN) & (status == UPCOMING)  # a live monster scores nothing
                 values, low, high = timer, *wanted[name]
             else:
                 ((values, known, low, high),) = _conditions(states, one, view)

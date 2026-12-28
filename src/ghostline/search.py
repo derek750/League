@@ -50,7 +50,7 @@ class Index:
 
     def allowed(self, s: sk.Sketch, only: np.ndarray | None = None) -> np.ndarray:
         keep = np.ones(len(self.row), bool) if only is None else only.copy()
-        if s.clock:
+        if s.clock and (s.players or not s.asks_about_the_game):  # else it limits the play's start
             keep &= (self.start >= s.clock[0]) & (self.start <= s.clock[1])
         if s.contains:
             keep &= self.table["contains"].list.set_intersection(s.contains).list.len().to_numpy() > 0
@@ -177,6 +177,8 @@ class Baseline:
         """
         states, seconds = self.states, round(s.seconds)
         allowed = situation.fits(states, s, view) & situation.happened(states, s, view, seconds)
+        if s.clock:  # before looking for where a stretch begins, so one already running still counts
+            allowed &= (states.second >= s.clock[0]) & (states.second <= s.clock[1])
         began = allowed.copy()
         began[1:] &= ~allowed[:-1]  # padding between games never fits, so no run crosses games
         closeness = situation.closeness(states, s, view) if s.prefer else None

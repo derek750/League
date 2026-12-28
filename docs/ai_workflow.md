@@ -77,3 +77,8 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - The feed sets a new countdown one line before the kill. A snapshot between them still shows the monster alive, so a kill now counts when its own line arrives.
 - Countdowns set before the game run a few seconds ahead in snapshots. The AI first read this as its own error.
 - With no situation asked, the 20 sketches give the same 200 results and scores as before.
+
+**Found in review, then fixed**
+- A preferred spawn timer gave a live monster partial credit.
+- With nothing drawn, a `clock` range missed situations that had begun before it.
+- The write-up said all three steps passed the scoreboard. It only scores the first two.

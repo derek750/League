@@ -1,6 +1,6 @@
 # Search by movement and game state
 
-**Status:** Steps 1 to 3 are built and pass `ghostline scoreboard`. Step 4 is not started, because it needs coaches. Coaches have not yet seen steps 1 to 3 either, so we don't know whether they are useful. See [Results](#results) and [Decisions](#decisions).
+**Status:** Steps 1 and 2 are built and pass `ghostline scoreboard`. Step 3 is built and has unit tests, but the scoreboard has no score for it and its blind grading hasn't been done. Step 4 is not started, because it needs coaches. Coaches have not seen any of it, so we don't know whether it is useful. See [Results](#results) and [Decisions](#decisions).
 
 ## Why
 
@@ -218,11 +218,31 @@ Compared with 13,327 full-state snapshots that the feed sent during play, in 1,4
 | Herald: on the map or not | 0% | 99.97% | 4 | 0 |
 | Spawn time, within 2 s of the spawn event plus its offset (10,249 spawns) | 0% | 99.04% | 1 | 97 |
 
-- **All 181 status mismatches are the definition of "spawned".** They fall between a monster's spawn event and the end of its countdown. The snapshot already calls it alive and we still say it is seconds away.
+- **Every status miss falls between the spawn event and the end of the countdown.** In each, the feed has already sent the spawn event and its snapshot calls the monster alive, while its countdown is still running, so we say it is seconds away. This is the difference in what "spawned" means, not a missed kill or spawn.
+
+  | Misses | Count | Seconds left on our countdown |
+  |---|---|---|
+  | Dragon | 51 of 51 in that gap | 1 to 7 |
+  | Baron | 126 of 126 in that gap | 1 to 20 |
+  | Herald | 4 of 4 in that gap | 1 to 2 |
 - **The 97 unknown timers are elemental drakes with no countdown** (1.5% of elemental drake spawns). All appear exactly 5:00 after a kill. We show "timer unknown" until the spawn event.
 - **Baron status and spawn times pass by little.** A change that loses a few hundred of them would fail.
 - **Snapshot countdowns:** those started after a kill agree with ours within 2 s every time. Those started before the game (first dragon, Baron and Herald) run about 5 to 8 s ahead of ours. The spawn events agree with ours, so we take the snapshots' countdown to start before 0:00. This is not part of the pass.
-- **Checked by hand:** eight random moments from validation games, read straight from the raw feed lines. Every drake count, timer, death and tower agreed.
+- **Random moments** were checked too, because snapshots cluster around monster kills. See below.
+
+### Random moments, checked against the raw feed
+
+Eight validation games picked at random (seed 2024), each at a random second from 5:00 on. The AI read them, not a person. For each, a separate script listed the raw feed lines up to that second, without the code that builds game state, apart from its rule for which monsters share a pit. Its lists were compared with our values:
+
+| Our value | Compared with |
+|---|---|
+| Drakes per side | The drake kill lines and who made them |
+| Dragon and Baron: alive, or seconds until spawn | The last countdown set for that pit: its clock plus its seconds, minus the moment |
+| Herald: gone, or seconds until spawn | A Herald kill line, or else its countdown |
+| Players alive per side | Kill lines with no respawn line after them |
+| Towers lost per side | The destroyed-tower lines |
+
+All eight moments agreed on every value. None of them had a reversal line, a missing countdown or a Herald that left unkilled, so those cases are covered by tests and snapshots only. The output is in `artifacts/scoreboard/hand_check.txt`, which is not committed.
 
 ### Play found and play kept
 
@@ -258,8 +278,9 @@ Whether coaches find the situation helpful, or the other results similar. Only p
 | Elder | Shares the dragon pit, not counted as an elemental drake | |
 | Status of dragon and Baron | `alive` or `upcoming`. Only Herald can be `gone` | |
 | Nothing drawn | One result for each stretch where the situation holds, at its first second, newest games first | Otherwise one long stretch fills the top 10. Hits from one game within 60 s still merge. |
-| `clock` and `contains` with a situation | Unchanged: they apply to the window | No change to existing sketches. |
-| Preferred counts and timers | One away scores a half, two away a third. A timer scores nothing 60 s outside the range | Simple enough to explain. Not tuned. |
+| `clock` and `contains` with a drawing | Unchanged: they apply to the window | No change to existing sketches. |
+| `clock` with nothing drawn | Limits the moment returned. A situation that began earlier counts from the first second inside the range | Otherwise a game is missed although the situation holds in the range. `contains` still applies to the window. |
+| Preferred counts and timers | One away scores a half, two away a third. A timer scores nothing 60 s outside the range, and nothing for a live monster | Simple enough to explain. A live monster has no spawn timer. Not tuned. |
 | Situation line | Baron and Herald only when up or within 60 s. Towers lost as us-them | Keep it to one line. |
 | Which search | The simple search | Version 16's weights are not on the machine this was built on. The filters act on the simple search's cost, so a mix would filter the same way. It would still need to report the simple search's matched start. |
 
@@ -283,6 +304,7 @@ Misspelt fields are refused. `state` and `prefer` take `dragon`, `baron`, `heral
 ## Still needs a person
 
 - **Coaches** to say whether the line helps them judge a result, and whether filtered and preferred results are what they meant.
+- **A blind grading for step 3:** does "prefer" put more results that match both movement and situation in the top ten?
 - **A check of spawn times against video.**
 - **Step 4**, which needs coaches' examples of each behaviour.
 - **The mix with encoder v16**, on a machine that has its weights. It should keep the simple search's matched start.

@@ -135,6 +135,7 @@ class Situations:
     taken: np.ndarray  # [rows, len(TAKEN), side] how many taken up to and including this second, all games so far
     last: np.ndarray  # [rows] the last row of the same game
     newest: np.ndarray  # [rows] the game's place, 0 for the newest
+    second: np.ndarray  # [rows] the game clock
 
     @classmethod
     def empty(cls, rows: int) -> "Situations":
@@ -142,6 +143,7 @@ class Situations:
         return cls(
             small(3), np.full((rows, 3), UNKNOWN, np.int16), small(2), small(2), small(2),
             np.zeros((rows, len(TAKEN), 2), np.int32), np.arange(rows), np.zeros(rows, np.int32),
+            np.zeros(rows, np.int32),
         )  # fmt: skip
 
     def save(self, out: Path) -> None:
@@ -185,6 +187,7 @@ def build(rows: int, games: list[dict], events: dict[str, list[dict]], sides: di
             out.timer[row] = [now[f"{m}_in"] for m in MONSTERS]
             out.drakes[row], out.alive[row], out.towers[row] = now["drakes"], now["alive"], now["towers"]
         out.last[first : first + length] = first + length - 1
+        out.second[first : first + length] = np.arange(length)
     np.cumsum(out.taken, axis=0, out=out.taken)
     return out
 

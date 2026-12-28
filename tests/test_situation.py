@@ -224,3 +224,19 @@ def test_preferences_alone_find_the_close_moment_in_the_middle_of_a_game(world):
     # One drake only happens mid-game: after red takes it in game a, and blue in game b.
     assert [(h.start, h.view) for h in hits[:2]] == [(LENGTH + 130, 1), (110, 0)]
     assert all(states.read(h.start)["drakes"][1 - h.view] == 1 for h in hits[:2])
+
+
+@pytest.mark.parametrize("wanted", [[20, 40], [0, 30]])
+def test_a_live_monster_scores_nothing_for_a_preferred_timer(wanted):
+    states = states_of()
+    near = situation.closeness(states, ask(prefer={"dragon": {"spawn_in_s": wanted}}), 0)
+    assert states.read(100)["dragon"] == gamestate.ALIVE and near[100] == 0
+    assert near[100 - wanted[1]] == 1  # an upcoming one inside the range still matches fully
+
+
+def test_nothing_drawn_keeps_a_situation_that_began_before_the_clock_range(world):
+    # The dragon is up from 100 to 110 in game a, and from 120 to 130 in game b.
+    hits = found(world, ask(state={"dragon": {"status": "alive"}}, clock=["2:03", "3:00"]))
+    assert [h.start for h in hits] == [LENGTH + 123]  # the first second inside the range
+    both = found(world, ask(state={"dragon": {"status": "alive"}}, clock=["1:42", "2:05"]))
+    assert [h.start for h in both] == [LENGTH + 120, 102]
