@@ -126,7 +126,9 @@ def encode_sketches(model: Encoder, t: Tokens, seconds: torch.Tensor) -> Query:
         yes = torch.ones(b, 1, 1, dtype=torch.bool, device=z.device)
         return Query(z.view(b, s, 1, -1), starts, yes, yes[:, :, 0])
     players = z.shape[1]
-    one = lambda x, start: torch.full((b, players), start, device=z.device).scatter_reduce(1, t.player, x.masked_fill(~t.real, start), "amax")
+    # A mask and a maximum, because older Apple chips can't do scatter_reduce on whole numbers.
+    theirs = (t.player[:, None] == torch.arange(players, device=z.device)[:, None]) & t.real[:, None]
+    one = lambda x, start: torch.where(theirs, x[:, None], start).amax(-1)
     role, team = one(t.role, -1), one(t.team, -1)
     slot = torch.arange(10, device=z.device)
     fits = (team[..., None] == slot // 5) & ((role[..., None] == NO_ROLE) | (role[..., None] == slot % 5))

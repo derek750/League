@@ -48,3 +48,17 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - The AI expected the techniques to narrow the gap but not pass the simple search. That was wrong: one vector per player passed it.
 - The techniques it suggested trying first made the encoder worse. Testing each one alone on the best version showed which really helped.
 - The AI tested sketches with the wrong play length, which the usual score can't show. The leading versions lost their advantage there, so it trained the final one on wrong lengths too.
+
+## 27 December 2026: viewer
+
+**People decided**
+- To build a frontend to replay, edit and search scenes, with a spectator-style HUD and practice-tool toggles, and to plan it before building.
+
+- To start building it, one commit per feature.
+
+**AI did**
+- Wrote the plan in `viewer/AGENT.md`: what the data can show, the API, and the phases.
+- Built replay, the scene editor and search from a scene, tested on made-up games because the dataset wasn't on that computer.
+
+**Mistakes caught by checks**
+- The encoder's search crashed on an M1 Mac, whose graphics chip lacks one operation. Rewritten with the same result.
