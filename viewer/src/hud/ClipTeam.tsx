@@ -24,7 +24,7 @@ export function ClipTeam({ clip, hud, second, team, hidden, onHide, art }: Props
         return (
           <button
             key={i} className={`player ${kind} ${isHidden ? "hidden" : ""}`} aria-pressed={!isHidden} onClick={() => onHide([String(i)], !isHidden)}
-            title={`${who.champion}, ${who.role}${STATUS[kind]}${ults}. Click to ${isHidden ? "show" : "hide"}.`}
+            title={`${who.name}: ${who.champion}, ${who.role}${STATUS[kind]}${ults}. Click to ${isHidden ? "show" : "hide"}.`}
           >
             <span className="face">
               {who.champion.slice(0, 2)}
