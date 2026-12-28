@@ -1,6 +1,6 @@
 import { LAYERS, type Layer, type Layers } from "./map/layers";
 
-export function LayerMenu({ layers, toggle }: { layers: Layers; toggle: (layer: Layer) => void }) {
+export function LayerMenu({ layers, toggle, art }: { layers: Layers; toggle: (layer: Layer) => void; art: boolean }) {
   return (
     <details className="layers">
       <summary>Show and hide</summary>
@@ -11,6 +11,7 @@ export function LayerMenu({ layers, toggle }: { layers: Layers; toggle: (layer: 
           </label>
         ))}
       </div>
+      {art && <p className="legal">Map and champion pictures belong to Riot Games. Ghostline isn't endorsed by Riot Games.</p>}
     </details>
   );
 }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { api, type GameSummary } from "./api";
-import { clock } from "./playback";
 
 type Props = { openId: string | null; onOpen: (id: string) => void; onProblem: (e: unknown) => void };
 
@@ -24,10 +23,10 @@ export function GameList({ openId, onOpen, onProblem }: Props) {
       <ul className="list">
         {games?.map((g) => (
           <li key={g.id}>
-            <button className={g.id === openId ? "open" : ""} onClick={() => onOpen(g.id)}>
+            <button className={g.id === openId ? "open" : ""} onClick={() => onOpen(g.id)} title={g.patch ? `Patch ${g.patch}` : undefined}>
               <strong>{g.blue} v {g.red}</strong>
               <span className="sub">{g.event}, game {g.game_number}</span>
-              <span className="sub">{g.date}, {clock(g.duration_s)}{g.patch && `, patch ${g.patch}`}</span>
+              <span className="sub">{g.date}</span>
             </button>
           </li>
         ))}

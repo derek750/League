@@ -10,11 +10,10 @@ export function MomentList({ moments, open, onOpen }: Props) {
     <ol className="list">
       {moments.map((m) => (
         <li key={m.rank}>
-          <button className={m === open ? "open" : ""} onClick={() => onOpen(m)}>
+          <button className={m === open ? "open" : ""} onClick={() => onOpen(m)} title={`${m.game.date}. ${Math.round(m.coverage * 100)}% of positions known.`}>
             <strong>{m.rank}. {m.us} v {m.them}</strong>
-            <span className="sub">{clock(m.start)} to {clock(m.end)}, {m.game.date}</span>
+            <span className="sub">{clock(m.start)} to {clock(m.end)}</span>
             <span className="sub">{m.contains.length ? m.contains.join(", ") : "no kills or objectives"}</span>
-            <span className="sub">{Math.round(m.coverage * 100)}% of positions known</span>
           </button>
         </li>
       ))}

@@ -224,7 +224,7 @@ function lastSeen(pen: Pen, b: Body): void {
   if (b.seen.kind !== "lost" || !b.seen.lastSeen) return;
   const { c, at, r } = pen;
   const [x, y] = at(b.seen.lastSeen);
-  c.globalAlpha = 0.5;
+  c.globalAlpha = Math.max(0.2, 0.55 - b.seen.lastSeen.ago / 120); // fainter the older it is
   c.setLineDash([3, 3]);
   c.beginPath();
   c.arc(x, y, r - 2, 0, 2 * Math.PI);
@@ -233,7 +233,6 @@ function lastSeen(pen: Pen, b: Body): void {
   c.stroke();
   c.setLineDash([]);
   label(pen, initials(b), x, y);
-  label(pen, `${b.seen.lastSeen.ago}s ago`, x, y + r + 6);
   c.globalAlpha = 1;
 }
 

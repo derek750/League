@@ -11,11 +11,9 @@ const EXTRAS: [keyof TeamState, string][] = [["grubs", "Grubs"], ["heralds", "He
 function Side({ info, state, team }: { info: Clip["us"]; state: TeamState; team: "us" | "them" }) {
   return (
     <div className={`side ${team}`}>
-      <div className="who">
+      <div className="who" title={`${info.side} side, ${info.series_wins} won in this series`}>
         <strong>{info.name}</strong>
-        <span className="sub">
-          {info.side} side{info.series_wins > 0 && `, ${info.series_wins} won`}
-        </span>
+        <span className="wins">{Array.from({ length: info.series_wins }, (_, i) => <i key={i} />)}</span>
       </div>
       <div className="taken">
         <span title="Towers destroyed">
@@ -35,12 +33,8 @@ export const TopBar = memo(function TopBar({ clip, hud, second }: { clip: Clip; 
   return (
     <header className="topbar">
       <Side info={clip.us} state={hud.us} team="us" />
-      <div className="clock">
+      <div className="clock" title={`Game ${clip.game.game_number}${clip.game.patch ? `, patch ${clip.game.patch}` : ""}`}>
         <time>{clock(second)}</time>
-        <span className="sub">
-          Game {clip.game.game_number}
-          {clip.game.patch && `, patch ${clip.game.patch}`}
-        </span>
       </div>
       <Side info={clip.them} state={hud.them} team="them" />
     </header>
