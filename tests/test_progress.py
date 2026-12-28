@@ -25,7 +25,7 @@ def test_steps_are_estimated_between_checks_but_never_pass_the_next_one():
 def test_each_state_is_shown(tmp_path, monkeypatch):
     settings = {"trials": {"steps": 3000, "versions": {"a": {}, "b": {}, "c": {}, "d": {}}}, "encoder": {"check_every": 500}}
     monkeypatch.setattr(config, "load", lambda: settings)
-    (tmp_path / "run_a.txt").write_text(LOG)
+    (tmp_path / "run_a.txt").write_text(LOG, encoding="utf-8")
     np.save(tmp_path / "simple.npy", np.array([1, 5, 99, 1]))
     np.save(tmp_path / "d.npy", np.array([1, 99, 99, 1]))
     now = (tmp_path / "run_a.txt").stat().st_mtime

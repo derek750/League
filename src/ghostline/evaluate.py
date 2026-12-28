@@ -11,6 +11,7 @@ import torch
 
 from ghostline import config, sketch as sk
 from ghostline.encoder import Batches, Encoder, Learned, embed_windows, load_model
+from ghostline.gamestate import Situations
 from ghostline.search import Baseline, Hit, Index, device
 from ghostline.tokens import Tokenizer, to_sketches
 from ghostline.windows import Timeline, folder
@@ -22,11 +23,25 @@ def load_part(n: int | None, split: str | None) -> tuple[Timeline, Index]:
     timeline, windows = Timeline.load(data), pl.read_parquet(data / "windows.parquet")
     if split:
         windows = windows.filter(pl.col("split") == split)
-        w = config.load()["windows"]
-        first, last = windows["row"].min(), windows["row"].max() + w["length_s"] + w["pad_s"]
+        first, last = _rows_of(windows)
         timeline = Timeline(*(getattr(timeline, a)[first:last] for a in ("uv", "state", "alive")))
         windows = windows.with_columns(pl.col("row") - first)
     return timeline, Index(windows)
+
+
+def _rows_of(windows: pl.DataFrame) -> tuple[int, int]:
+    """The stretch of the timeline one split's games take up."""
+    w = config.load()["windows"]
+    return windows["row"].min(), windows["row"].max() + w["length_s"] + w["pad_s"]
+
+
+def load_situations(n: int | None, split: str | None) -> Situations:
+    """The situations that line up with what load_part returns."""
+    data = folder(n, "windows")
+    states = Situations.load(data)
+    if not split:
+        return states
+    return states.slice(*_rows_of(pl.read_parquet(data / "windows.parquet").filter(pl.col("split") == split)))
 
 
 def fake_sketches(timeline: Timeline, index: Index, count: int) -> list[dict]:

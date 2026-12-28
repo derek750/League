@@ -49,6 +49,52 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - The techniques it suggested trying first made the encoder worse. Testing each one alone on the best version showed which really helped.
 - The AI tested sketches with the wrong play length, which the usual score can't show. The leading versions lost their advantage there, so it trained the final one on wrong lengths too.
 
+## 27 December 2026: game-state search proposal
+
+**People decided**
+- The purpose: search by the situation as well as the movement.
+- To build it in steps, without settling every detail first.
+
+**AI did**
+- Reviewed the proposal against the code and the data, then reorganised it into four steps.
+
+**Checked along the way**
+- The proposal assumed spawn timers had to be worked out for each patch. The feed already has them.
+- The AI first reviewed the proposal as if it were a final specification. People pointed out that open questions can wait for the step they affect.
+
+## 27 December 2026: game-state search, steps 1 to 3
+
+**People decided**
+- To build steps 1 and 2 unsupervised, and step 3 only if both passed. Step 4 waits for coaches.
+- The pass marks, and that the game state must not read the snapshots used to grade it.
+
+**AI did**
+- Built the scoreboard first, then the game state, the situation line, the filters, situation-only search and preferences.
+- Made the choices listed in `game_state_search.md`, each with its reason.
+
+**Checked along the way**
+- The snapshot listed benched substitutes as alive. The answer key now counts the ten players in the game.
+- The feed sets a new countdown one line before the kill. A snapshot between them still shows the monster alive, so a kill now counts when its own line arrives.
+- Countdowns set before the game run a few seconds ahead in snapshots. The AI first read this as its own error.
+- With no situation asked, the 20 sketches give the same 200 results and scores as before.
+
+**Found in review, then fixed**
+- A preferred spawn timer gave a live monster partial credit.
+- With nothing drawn, a `clock` range missed situations that had begun before it.
+- The write-up said all three steps passed the scoreboard. It only scores the first two.
+
+## 27 December 2026: gold lead and what each team has
+
+**People decided**
+- To add the gold difference and each team's objectives before naming what a team is doing.
+
+**AI did**
+- Added the gold lead, objective totals and inhibitors to the situation, the filters, the preferences and the scoreboard.
+
+**Checked along the way**
+- The plan named `netWorth` for gold. It falls when items are used up, so gold earned is used instead.
+- The scoreboard's saved answer key was from before these facts. It now rebuilds itself when a fact is missing.
+- The 20 saved sketches give the same top 50 results and scores as before.
 ## 27 December 2026: viewer
 
 **People decided**
@@ -62,3 +108,15 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 
 **Mistakes caught by checks**
 - The encoder's search crashed on an M1 Mac, whose graphics chip lacks one operation. Rewritten with the same result.
+
+## 27 December 2026: fixes after merging the viewer into game-state search
+
+**People decided**
+- To fix the problems the merge left, before pushing anything further.
+
+**AI did**
+- Let sketches carry `times` again, which the viewer sends.
+- Updated the made-up games for the game state: the new event columns, and building ids that name the side that lost them.
+
+**Checked along the way**
+- Git reported no conflict for either problem. The tests showed both.

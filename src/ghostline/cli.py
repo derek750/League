@@ -1,10 +1,13 @@
 """Command line: one command per pipeline step."""
 
 import argparse
+import sys
 from pathlib import Path
 
 
 def main() -> None:
+    # Tables and bars are drawn with characters a Windows console can't encode by default.
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="ghostline", description=__doc__)
     steps = parser.add_subparsers(dest="step", required=True)
     for name, text in (
@@ -17,6 +20,7 @@ def main() -> None:
         ("evaluate", "compare the two searches on simulated sketches"),
         ("grading-pack", "export mixed, unlabelled results to grade by eye"),
         ("grade", "score your grades and say which search is better"),
+        ("scoreboard", "score game-state search: facts right, play found, play kept"),
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
@@ -85,6 +89,10 @@ def main() -> None:
             chosen[0](args.versions[0], args.series)
         else:
             trials.run(args.versions, args.series)
+    elif args.step == "scoreboard":
+        from ghostline import scoreboard
+
+        scoreboard.run(args.series)
     elif args.step in ("train", "embed"):
         from ghostline import encoder
 

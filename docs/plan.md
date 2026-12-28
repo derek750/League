@@ -2,6 +2,8 @@
 
 Ghostline lets a coach sketch a play on the minimap and get back similar moments from pro games. This plan covers the data, the search and the evaluation behind that. It does not cover building a UI, an API or draft analysis. One feature for the finished product is planned at the end.
 
+See [game-state search](game_state_search.md) for asking about objectives and team conditions when matching plays. Its first three steps are built.
+
 ## Status
 
 | Phase | State |
