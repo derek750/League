@@ -23,7 +23,7 @@ uv run ghostline demo                              # made-up games, no dataset n
 uv run ghostline serve --demo                      # then open http://127.0.0.1:8000
 ```
 
-For real games run `clean` and `windows` first, then `serve` with no flag, or `serve --series 20`. `uv run ghostline art` fetches Riot's map and champion pictures (optional, see the asset rules below).
+For real games run `clean` and `windows` first, then `serve` with no flag, or `serve --series 20`. `uv run ghostline art` fetches Riot's map, champion, ultimate and dragon pictures and the ultimates' base cooldowns (optional, see the asset rules below). Dragon icons come from CommunityDragon, a mirror of the game's files.
 
 To check the encoder, put the trained model at `artifacts/trials/16_wrong_lengths_long/model.pt`, then choose **Best** (simple search plus encoder) or **Simple** above the results. A sample loaded with `--series` uses the same model. The vectors for every game take about 3.8 GB, so start with a sample on an 8 GB machine. Only games from 15 March 2026 are unseen by the model.
 
