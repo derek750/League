@@ -1,5 +1,6 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import type { Clip, HudState, TeamState } from "../api";
+import { drake } from "../map/art";
 import { clock } from "../playback";
 
 const DRAKES: Record<string, string> = {
@@ -8,12 +9,19 @@ const DRAKES: Record<string, string> = {
 // Counts shown only once a team has one. Plates say little and Atakhan left the game in 2026.
 const EXTRAS: [keyof TeamState, string][] = [["grubs", "Grubs"], ["heralds", "Herald"], ["atakhans", "Atakhan"], ["barons", "Baron"], ["inhibitors", "Inhibs"]];
 
-function Side({ info, state, team }: { info: Clip["us"]; state: TeamState; team: "us" | "them" }) {
+/** The element's icon, or a coloured dot without the pictures. */
+function Drake({ element, art }: { element: string; art: boolean }) {
+  const [missing, setMissing] = useState(false);
+  const name = `${element[0].toUpperCase()}${element.slice(1)} dragon`;
+  if (!art || missing) return <i title={name} style={{ background: DRAKES[element] ?? "#c8aa6e" }} />;
+  return <img src={drake(element)} alt={name} title={name} onError={() => setMissing(true)} />;
+}
+
+function Side({ info, state, team, art }: { info: Clip["us"]; state: TeamState; team: "us" | "them"; art: boolean }) {
   return (
     <div className={`side ${team}`}>
-      <div className="who" title={`${info.side} side, ${info.series_wins} won in this series`}>
+      <div className="who" title={`${info.side} side`}>
         <strong>{info.name}</strong>
-        <span className="wins">{Array.from({ length: info.series_wins }, (_, i) => <i key={i} />)}</span>
       </div>
       <div className="taken">
         <span title="Towers destroyed">
@@ -21,7 +29,7 @@ function Side({ info, state, team }: { info: Clip["us"]; state: TeamState; team:
         </span>
         {EXTRAS.map(([key, name]) => (state[key] ? <span key={key}><b>{state[key] as number}</b> {name}</span> : null))}
         <span className="drakes">
-          {state.dragons?.map((d, i) => <i key={i} title={`${d} dragon`} style={{ background: DRAKES[d] ?? "#c8aa6e" }} />)}
+          {state.dragons?.map((d, i) => <Drake key={i} element={d} art={art} />)}
         </span>
       </div>
       <div className="kills">{state.kills ?? 0}</div>
@@ -29,14 +37,17 @@ function Side({ info, state, team }: { info: Clip["us"]; state: TeamState; team:
   );
 }
 
-export const TopBar = memo(function TopBar({ clip, hud, second }: { clip: Clip; hud: HudState; second: number }) {
+export const TopBar = memo(function TopBar({ clip, hud, second, art }: { clip: Clip; hud: HudState; second: number; art: boolean }) {
   return (
     <header className="topbar">
-      <Side info={clip.us} state={hud.us} team="us" />
+      <Side info={clip.us} state={hud.us} team="us" art={art} />
       <div className="clock" title={`Game ${clip.game.game_number}${clip.game.patch ? `, patch ${clip.game.patch}` : ""}`}>
         <time>{clock(second)}</time>
+        {clip.us.series_wins + clip.them.series_wins > 0 && (
+          <span className="series" title="Games won in this series">{clip.us.series_wins} – {clip.them.series_wins}</span>
+        )}
       </div>
-      <Side info={clip.them} state={hud.them} team="them" />
+      <Side info={clip.them} state={hud.them} team="them" art={art} />
     </header>
   );
 });

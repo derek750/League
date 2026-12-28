@@ -51,6 +51,7 @@ export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera,
   for (const b of shown.bodies) if (b.seen.kind === "lost") lastSeen(pen, b);
   for (const b of shown.bodies) if (b.seen.kind === "here") body(pen, b, b.seen.spot, b.seen.observed, shown.names, art, redraw);
   for (const m of shown.marks) mark(pen, m);
+  if (shown.noData) pill(pen, "No data", size / 2, 20); // fixed to the top of the view, however it is zoomed
 }
 
 function line({ c, at }: Pen, points: Spot[]): void {
@@ -120,29 +121,34 @@ function grid(pen: Pen): void {
   }
 }
 
-function building({ c, at }: Pen, { kind, team, spot, down }: Picture["buildings"][number]): void {
-  const [x, y] = at(spot);
-  const r = kind === "nexus" ? 9 : kind === "tower" ? 5.5 : 5;
-  c.globalAlpha = down ? 0.45 : 1;
+function polygon(c: CanvasRenderingContext2D, x: number, y: number, r: number, points: number[][]): void {
   c.beginPath();
-  if (kind === "inhibitor") c.arc(x, y, r, 0, 2 * Math.PI);
-  else {
-    c.moveTo(x, y - r);
-    c.lineTo(x + r, y);
-    c.lineTo(x, y + r);
-    c.lineTo(x - r, y);
-    c.closePath();
-  }
-  c.fillStyle = down ? "#111" : DARK[team];
+  points.forEach(([dx, dy], i) => (i ? c.lineTo(x + dx * r, y + dy * r) : c.moveTo(x + dx * r, y + dy * r)));
+  c.closePath();
+}
+
+// Outlines in units of the icon's radius: a turret is a crowned shield on a narrow foot, a nexus a notched block.
+const TURRET = [[0, -1.35], [0.9, -0.55], [0.55, 0], [0.45, 1.15], [-0.45, 1.15], [-0.55, 0], [-0.9, -0.55]];
+const NEXUS = [[-1, -1], [-0.45, -0.7], [0.45, -0.7], [1, -1], [0.7, -0.45], [0.7, 0.45], [1, 1], [0.45, 0.7], [-0.45, 0.7], [-1, 1], [-0.7, 0.45], [-0.7, -0.45]];
+
+function building({ c, at, r: body }: Pen, { kind, team, spot, down }: Picture["buildings"][number]): void {
+  const [x, y] = at(spot);
+  const r = body * (kind === "nexus" ? 0.85 : kind === "tower" ? 0.6 : 0.55);
+  if (kind === "inhibitor") {
+    c.beginPath();
+    c.arc(x, y, r, 0, 2 * Math.PI);
+  } else polygon(c, x, y, r, kind === "tower" ? TURRET : NEXUS);
+  c.globalAlpha = down ? 0.35 : 1;
+  c.fillStyle = down ? "#2a2a2a" : COLOURS[team];
   c.fill();
-  c.strokeStyle = COLOURS[team];
+  c.strokeStyle = "#0c0c0c";
   c.lineWidth = 1.5;
   c.stroke();
-  if (down) {
-    c.beginPath();
-    c.moveTo(x - r, y - r);
-    c.lineTo(x + r, y + r);
-    c.stroke();
+  // The dark heart of the icon. A destroyed building loses it.
+  if (!down) {
+    polygon(c, x, kind === "tower" ? y - r * 0.45 : y, r * 0.42, [[0, -1], [1, 0], [0, 1], [-1, 0]]);
+    c.fillStyle = "#0c0c0c";
+    c.fill();
   }
   c.globalAlpha = 1;
 }
@@ -156,6 +162,17 @@ function label({ c }: Pen, text: string, x: number, y: number, colour = "#e9e4d4
   c.fillText(text, x, y);
 }
 
+function pill({ c }: Pick<Pen, "c">, text: string, x: number, y: number): void {
+  c.font = FONT;
+  const width = c.measureText(text).width + 14;
+  c.beginPath();
+  c.roundRect(x - width / 2, y - 9, width, 18, 9);
+  c.fillStyle = "rgba(20,19,18,.88)";
+  c.fill();
+  c.fillStyle = "#f2f0ec";
+  c.fillText(text, x, y + 0.5);
+}
+
 function timers(pen: Pen, shown: Picture): void {
   const rows = { dragon: 0, baron: 0 };
   for (const t of shown.timers) {
@@ -163,8 +180,7 @@ function timers(pen: Pen, shown: Picture): void {
     if (!pit || rows[pit] > 0) continue; // only the next one at each pit
     const [x, y] = pen.at(PITS[pit]);
     rows[pit]++;
-    label(pen, TIMER_NAME[t.kind], x, y - 7);
-    label(pen, clock(t.left), x, y + 7, "#c8aa6e");
+    pill(pen, `${TIMER_NAME[t.kind]} ${clock(t.left)}`, x, y);
   }
 }
 
@@ -261,6 +277,13 @@ function body(pen: Pen, b: Body, spot: Spot, observed: boolean, names: boolean, 
   c.setLineDash(observed ? [] : [4, 3]);
   c.stroke();
   c.setLineDash([]);
+  if (b.casting) {
+    c.beginPath();
+    c.arc(x, y, r + 5, 0, 2 * Math.PI);
+    c.strokeStyle = INK;
+    c.lineWidth = 2;
+    c.stroke();
+  }
   if (names && (b.name || b.champion)) label(pen, b.name || b.champion, x, y + r + 8);
 }
 

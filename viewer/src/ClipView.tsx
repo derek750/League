@@ -44,7 +44,7 @@ export function ClipView({ clip, range, layers, art, compare, actions }: Props) 
 
   return (
     <main className="stage">
-      {layers.hud && <TopBar clip={clip} hud={hud} second={second} />}
+      {layers.hud && <TopBar clip={clip} hud={hud} second={second} art={art} />}
       <div className="arena">
         <aside>
           <ClipTeam {...team} team="us" />

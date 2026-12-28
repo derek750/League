@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Clip, HudState, Track } from "./api";
-import { clock, hudAt, jumpTo, seenAt, timersAt, trailAt } from "./playback";
+import { clock, hudAt, jumpTo, noData, seenAt, timersAt, trailAt, ultLeft } from "./playback";
 
 // Seen at 0 and 1, filled in at 2, unknown at 3 and 4, seen again far away at 5, dead at 6, then unknown.
 const track: Track = {
@@ -80,4 +80,19 @@ test("jumping lands a few seconds before the next or previous event", () => {
   const events = [20, 21, 60];
   expect([0, 15, 16, 55].map((t) => jumpTo(events, t, 1))).toEqual([15, 16, 55, null]);
   expect([100, 55, 16, 15].map((t) => jumpTo(events, t, -1))).toEqual([55, 16, 15, null]);
+});
+
+test("an ultimate counts down from the cooldown for its rank", () => {
+  const cooldowns = [120, 100, 80];
+  expect([6, 11, 16].map((level) => ultLeft(cooldowns, level, 500, 530))).toEqual([90, 70, 50]);
+  expect(ultLeft(cooldowns, 6, 500, 700)).toBe(0);
+  expect(ultLeft(cooldowns, 6, null, 700)).toBe(0);
+  expect(ultLeft([], 6, 500, 501)).toBe(0);
+});
+
+test("there is no data when nobody alive can be placed", () => {
+  const here = { kind: "here", observed: true, spot: { u: 0, v: 0 } } as const;
+  const lost = { kind: "lost", lastSeen: null } as const;
+  const dead = { kind: "dead" } as const;
+  expect([[lost, lost], [lost, dead], [lost, here], [dead, dead]].map(noData)).toEqual([true, true, false, false]);
 });

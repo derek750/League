@@ -54,6 +54,9 @@ export function seenAt(track: Track, seconds: number, walk?: Walk): Seen {
   return { kind: "lost", lastSeen: null };
 }
 
+/** A gap in the recording, as opposed to everyone being dead. */
+export const noData = (players: Seen[]): boolean => players.some((p) => p.kind === "lost") && !players.some((p) => p.kind === "here");
+
 export type TrailLine = { from: Spot; to: Spot; observed: boolean };
 
 /** The lines walked in the last few seconds. Gaps, deaths and recalls stay empty. */
@@ -108,6 +111,13 @@ export function jumpTo(times: number[], t: number, direction: 1 | -1): number | 
   const stops = times.map((at) => at - LEAD_S);
   // Going back allows a second, or a running clock could never get past the stop it just left.
   return (direction > 0 ? stops.find((s) => s > t + 0.5) : stops.filter((s) => s < t - 0.9).pop()) ?? null;
+}
+
+/** Seconds until an ultimate is back, at most: haste and resets aren't recorded, and both only shorten it. */
+export function ultLeft(cooldowns: number[], level: number, usedAt: number | null | undefined, now: number): number {
+  if (usedAt == null || !cooldowns.length) return 0;
+  const rank = level >= 16 ? 2 : level >= 11 ? 1 : 0;
+  return Math.max(0, Math.ceil(cooldowns[Math.min(rank, cooldowns.length - 1)] - (now - usedAt)));
 }
 
 export const clock = (seconds: number): string => {
