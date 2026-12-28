@@ -23,10 +23,10 @@ export function GameList({ openId, onOpen, onProblem }: Props) {
       <ul className="list">
         {games?.map((g) => (
           <li key={g.id}>
-            <button className={g.id === openId ? "open" : ""} onClick={() => onOpen(g.id)} title={g.patch ? `Patch ${g.patch}` : undefined}>
-              <strong>{g.blue} v {g.red}</strong>
-              <span className="sub">{g.event}, game {g.game_number}</span>
-              <span className="sub">{g.date}</span>
+            <button className={g.id === openId ? "open" : ""} onClick={() => onOpen(g.id)} title={`${g.blue} v ${g.red}. ${g.event}${g.patch ? `, patch ${g.patch}` : ""}`}>
+              <strong>{g.blue}</strong>
+              <strong>{g.red}</strong>
+              <span className="sub">{g.league} · Game {g.game_number} · {g.date}</span>
             </button>
           </li>
         ))}

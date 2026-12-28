@@ -1,14 +1,18 @@
 /** Draws a Picture onto a canvas. Positions are shares of the map, with (0, 0) at our base, bottom-left. */
 import type { Mark, Role, Team } from "../api";
 import { clock, TIMER_NAME, type Spot } from "../playback";
+import type { CampState } from "../camps";
 import { picture, portrait } from "./art";
 import type { Body, Picture } from "./picture";
+import { mirrorSpot } from "./terrain";
+import { sees, sight, type Walls } from "./vision";
 
 export const COLOURS: Record<Team, string> = { us: "#4aa8ff", them: "#ff5f56" };
 const DARK: Record<Team, string> = { us: "#123a5e", them: "#5e1d1b" };
 const LETTER: Record<Role, string> = { top: "T", jungle: "J", mid: "M", bot: "B", support: "S" };
 const INK = "#ffe08a";
-const FONT = "600 11px system-ui, sans-serif";
+const FACE = '"Geist Variable", system-ui, sans-serif';
+const FONT = `600 11px ${FACE}`;
 
 /** Radius of a player's marker. Smaller on a small map, but the same however far it is zoomed. */
 export const bodySize = (size: number): number => Math.min(16, Math.max(9, size * 0.024));
@@ -40,16 +44,36 @@ export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera,
   c.lineJoin = c.lineCap = "round";
   c.textAlign = "center";
   c.textBaseline = "middle";
-  ground(pen, art ? picture("/art/map.png", redraw) : null);
+  const image = art ? picture("/art/map.png", redraw) : null;
+  c.save();
+  if (shown.mirrored) {
+    // Reflecting across the river line swaps the map's own x and y.
+    const [x, y] = at({ u: 0, v: 1 });
+    c.transform(0, 1, 1, 0, x - y, y - x);
+  }
+  ground(pen, image);
+  c.restore();
+  const walls = wallsOf(image, shown.mirrored);
+  if (shown.vision) fog(pen, shown, walls);
   if (shown.grid) grid(pen);
   for (const b of shown.buildings) building(pen, b);
   timers(pen, shown);
+  for (const camp of shown.camps) campMark(pen, camp);
   for (const w of shown.waves) wave(pen, w);
   for (const r of shown.routes) route(pen, r.points, COLOURS[r.team]);
   for (const w of shown.wards) ward(pen, w);
   for (const b of shown.bodies) trail(pen, b);
   for (const b of shown.bodies) if (b.seen.kind === "lost") lastSeen(pen, b);
-  for (const b of shown.bodies) if (b.seen.kind === "here") body(pen, b, b.seen.spot, b.seen.observed, shown.names, art, redraw);
+  const unseen = new Set<string>();
+  for (const b of shown.bodies) {
+    if (b.seen.kind !== "here") continue;
+    // Faded rather than hidden: with no wards recorded, the team may well have seen them.
+    if (shown.vision && b.team !== shown.vision.team && !sees(shown.vision.sources, b.seen.spot, walls)) unseen.add(b.id);
+    c.globalAlpha = unseen.has(b.id) ? 0.35 : 1;
+    body(pen, b, b.seen.spot, b.seen.observed, art, redraw);
+    c.globalAlpha = 1;
+  }
+  if (shown.names) names(pen, shown.bodies, unseen);
   for (const m of shown.marks) mark(pen, m);
   if (shown.noData) pill(pen, "No data", size / 2, 20); // fixed to the top of the view, however it is zoomed
 }
@@ -62,13 +86,12 @@ function line({ c, at }: Pen, points: Spot[]): void {
 function ground(pen: Pen, image: HTMLImageElement | null): void {
   const { c, at, scale } = pen;
   const [left, top] = at({ u: 0, v: 1 });
-  c.fillStyle = "#14201d";
+  c.fillStyle = image ? "#050506" : "#14201d";
   c.fillRect(left, top, scale, scale);
   if (image) {
     const [x, y] = at({ u: ART.left, v: ART.top });
-    c.globalAlpha = 0.75;
-    c.drawImage(image, x, y, (ART.right - ART.left) * scale, (ART.top - ART.bottom) * scale);
-    c.globalAlpha = 1;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(sharpened(image), x, y, (ART.right - ART.left) * scale, (ART.top - ART.bottom) * scale);
     return;
   }
   // A plain map with no Riot art: river, lanes, bases and pits.
@@ -109,6 +132,98 @@ function ground(pen: Pen, image: HTMLImageElement | null): void {
   }
 }
 
+const SHARP_PX = 2048;
+const sharp = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+
+/** Riot's map picture is small. This enlarges it once and redraws its blurred wall edges as clean ones. */
+function sharpened(image: HTMLImageElement): HTMLCanvasElement {
+  const made = sharp.get(image);
+  if (made) return made;
+  const copy = document.createElement("canvas");
+  copy.width = copy.height = SHARP_PX;
+  const c = copy.getContext("2d", { willReadFrequently: true })!;
+  c.imageSmoothingQuality = "high";
+  c.drawImage(image, 0, 0, SHARP_PX, SHARP_PX);
+  const all = c.getImageData(0, 0, SHARP_PX, SHARP_PX);
+  const px = all.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const light = px[i] + px[i + 1] + px[i + 2];
+    if (light >= 290) continue; // open ground is never darker than this
+    const open = Math.max(0, Math.min(1, (light - 130) / 70));
+    const gain = light ? (open * 290) / light : 0;
+    for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * gain + (1 - open) * 5;
+  }
+  c.putImageData(all, 0, 0);
+  sharp.set(image, copy);
+  return copy;
+}
+
+const WALL_PX = 512;
+const masks = new WeakMap<HTMLImageElement, Uint8ClampedArray>();
+
+/** Walls are the black parts of Riot's map picture. Without the picture there are none to block sight. */
+function wallsOf(image: HTMLImageElement | null, mirrored: boolean): Walls {
+  if (!image) return () => false;
+  let pixels = masks.get(image);
+  if (!pixels) {
+    const copy = document.createElement("canvas");
+    copy.width = copy.height = WALL_PX;
+    const c = copy.getContext("2d", { willReadFrequently: true })!;
+    c.drawImage(image, 0, 0, WALL_PX, WALL_PX);
+    pixels = c.getImageData(0, 0, WALL_PX, WALL_PX).data;
+    masks.set(image, pixels);
+  }
+  return (spot) => {
+    const { u, v } = mirrored ? mirrorSpot(spot) : spot;
+    const x = Math.floor(((u - ART.left) / (ART.right - ART.left)) * WALL_PX);
+    const y = Math.floor(((ART.top - v) / (ART.top - ART.bottom)) * WALL_PX);
+    if (x < 0 || y < 0 || x >= WALL_PX || y >= WALL_PX) return true;
+    const i = 4 * (y * WALL_PX + x);
+    return pixels[i] + pixels[i + 1] + pixels[i + 2] < 60;
+  };
+}
+
+// The fog is built apart from the map, so that cutting sight out of it leaves the map underneath.
+// It is small on purpose: enlarging it is what makes its edges soft.
+const FOG_PX = 288;
+let layer: HTMLCanvasElement | null = null;
+
+function fog({ c, at, scale }: Pen, shown: Picture, walls: Walls): void {
+  if (!layer) {
+    layer = document.createElement("canvas");
+    layer.width = layer.height = FOG_PX;
+  }
+  const f = layer.getContext("2d")!;
+  f.globalCompositeOperation = "copy";
+  f.fillStyle = "rgba(3,4,8,.6)";
+  f.fillRect(0, 0, FOG_PX, FOG_PX);
+  f.globalCompositeOperation = "destination-out";
+  f.fillStyle = "#000";
+  for (const source of shown.vision!.sources) {
+    f.beginPath();
+    for (const { u, v } of sight(source, walls)) f.lineTo(u * FOG_PX, (1 - v) * FOG_PX);
+    f.fill();
+  }
+  const [left, top] = at({ u: 0, v: 1 });
+  c.drawImage(layer, left, top, scale, scale);
+}
+
+const CAMP_COLOUR: Partial<Record<CampState["kind"], string>> = { blue: "#6fb4ff", red: "#ff8a6b", scuttle: "#8fe0c0" };
+
+/** A countdown in a dark pill, in ink where the coach started it. With none to show, a small dot to click. */
+function campMark(pen: Pen, camp: CampState): void {
+  const { c, at, r } = pen;
+  const [x, y] = at(camp.spot);
+  if (camp.left !== null) return pill(pen, clock(camp.left), x, y, camp.yours ? INK : undefined);
+  c.beginPath();
+  c.arc(x, y, r * 0.24, 0, 2 * Math.PI);
+  c.fillStyle = CAMP_COLOUR[camp.kind] ?? "#e3d7a8";
+  c.fill();
+  c.strokeStyle = "rgba(8,8,9,.85)";
+  c.lineWidth = 2;
+  c.stroke();
+}
+
 function grid(pen: Pen): void {
   const { c } = pen;
   c.strokeStyle = "rgba(255,255,255,.09)";
@@ -127,27 +242,57 @@ function polygon(c: CanvasRenderingContext2D, x: number, y: number, r: number, p
   c.closePath();
 }
 
-// Outlines in units of the icon's radius: a turret is a crowned shield on a narrow foot, a nexus a notched block.
-const TURRET = [[0, -1.35], [0.9, -0.55], [0.55, 0], [0.45, 1.15], [-0.45, 1.15], [-0.55, 0], [-0.9, -0.55]];
+// Outlines in units of the icon's radius: a turret is a gem over a tapered foot, a nexus a notched block.
+const GEM = [[0, -1.5], [0.8, -0.65], [0, 0.2], [-0.8, -0.65]];
+const FOOT = [[-0.8, -0.4], [0, 0.42], [0.8, -0.4], [0.5, 1.3], [-0.5, 1.3]];
 const NEXUS = [[-1, -1], [-0.45, -0.7], [0.45, -0.7], [1, -1], [0.7, -0.45], [0.7, 0.45], [1, 1], [0.45, 0.7], [-0.45, 0.7], [-1, 1], [-0.7, 0.45], [-0.7, -0.45]];
+const DIAMOND = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+// Lit from above: the top of an icon, its middle and its shaded foot.
+const METAL: Record<Team | "down", [string, string, string]> = {
+  us: ["#8cc4ff", "#4a8fe0", "#275a9e"], them: ["#ff9a8f", "#dd4d45", "#8e2522"], down: ["#5a5a5a", "#444", "#333"],
+};
+const RIM = "#08090b";
 
 function building({ c, at, r: body }: Pen, { kind, team, spot, down }: Picture["buildings"][number]): void {
   const [x, y] = at(spot);
-  const r = body * (kind === "nexus" ? 0.85 : kind === "tower" ? 0.6 : 0.55);
-  if (kind === "inhibitor") {
-    c.beginPath();
-    c.arc(x, y, r, 0, 2 * Math.PI);
-  } else polygon(c, x, y, r, kind === "tower" ? TURRET : NEXUS);
-  c.globalAlpha = down ? 0.35 : 1;
-  c.fillStyle = down ? "#2a2a2a" : COLOURS[team];
-  c.fill();
-  c.strokeStyle = "#0c0c0c";
-  c.lineWidth = 1.5;
-  c.stroke();
-  // The dark heart of the icon. A destroyed building loses it.
-  if (!down) {
-    polygon(c, x, kind === "tower" ? y - r * 0.45 : y, r * 0.42, [[0, -1], [1, 0], [0, 1], [-1, 0]]);
-    c.fillStyle = "#0c0c0c";
+  const r = body * (kind === "nexus" ? 0.75 : kind === "tower" ? 0.52 : 0.55);
+  const [high, middle, low] = METAL[down ? "down" : team];
+  const shade = c.createLinearGradient(0, y - 1.4 * r, 0, y + 1.3 * r);
+  shade.addColorStop(0, high);
+  shade.addColorStop(0.5, middle);
+  shade.addColorStop(1, low);
+  const rim = Math.max(1.5, r * 0.26);
+  const part = (outline: () => void, fill: string | CanvasGradient) => {
+    outline();
+    c.strokeStyle = RIM;
+    c.lineWidth = rim;
+    c.stroke();
+    c.fillStyle = fill;
+    c.fill();
+  };
+  c.globalAlpha = down ? 0.45 : 1;
+  if (kind === "tower") {
+    part(() => polygon(c, x, y, r, FOOT), shade);
+    part(() => polygon(c, x, y, r, GEM), shade);
+    polygon(c, x, y - 0.65 * r, r * 0.34, DIAMOND);
+    c.fillStyle = RIM;
+    c.fill();
+  } else if (kind === "inhibitor") {
+    const ring = (size: number) => () => {
+      c.beginPath();
+      c.arc(x, y, size, 0, 2 * Math.PI);
+    };
+    part(ring(r), shade);
+    ring(r * 0.68)();
+    c.fillStyle = RIM;
+    c.fill();
+    polygon(c, x, y, r * 0.44, DIAMOND);
+    c.fillStyle = shade;
+    c.fill();
+  } else {
+    part(() => polygon(c, x, y, r, NEXUS), shade);
+    polygon(c, x, y, r * 0.44, DIAMOND);
+    c.fillStyle = RIM;
     c.fill();
   }
   c.globalAlpha = 1;
@@ -162,14 +307,14 @@ function label({ c }: Pen, text: string, x: number, y: number, colour = "#e9e4d4
   c.fillText(text, x, y);
 }
 
-function pill({ c }: Pick<Pen, "c">, text: string, x: number, y: number): void {
+function pill({ c }: Pick<Pen, "c">, text: string, x: number, y: number, colour = "#f2f0ec"): void {
   c.font = FONT;
-  const width = c.measureText(text).width + 14;
+  const width = c.measureText(text).width + 12;
   c.beginPath();
-  c.roundRect(x - width / 2, y - 9, width, 18, 9);
-  c.fillStyle = "rgba(20,19,18,.88)";
+  c.roundRect(x - width / 2, y - 8.5, width, 17, 8.5);
+  c.fillStyle = "rgba(14,14,15,.86)";
   c.fill();
-  c.fillStyle = "#f2f0ec";
+  c.fillStyle = colour;
   c.fillText(text, x, y + 0.5);
 }
 
@@ -178,9 +323,10 @@ function timers(pen: Pen, shown: Picture): void {
   for (const t of shown.timers) {
     const pit = PIT_OF[t.kind];
     if (!pit || rows[pit] > 0) continue; // only the next one at each pit
-    const [x, y] = pen.at(PITS[pit]);
+    const [x, y] = pen.at(shown.mirrored ? mirrorSpot(PITS[pit]) : PITS[pit]);
     rows[pit]++;
-    pill(pen, `${TIMER_NAME[t.kind]} ${clock(t.left)}`, x, y);
+    label(pen, TIMER_NAME[t.kind], x, y - 9);
+    pill(pen, clock(t.left), x, y + 8);
   }
 }
 
@@ -252,7 +398,7 @@ function lastSeen(pen: Pen, b: Body): void {
   c.globalAlpha = 1;
 }
 
-function body(pen: Pen, b: Body, spot: Spot, observed: boolean, names: boolean, art: boolean, redraw: () => void): void {
+function body(pen: Pen, b: Body, spot: Spot, observed: boolean, art: boolean, redraw: () => void): void {
   const { c, at, r } = pen;
   const [x, y] = at(spot);
   const face = art && b.champion ? picture(portrait(b.champion), redraw) : null;
@@ -266,14 +412,17 @@ function body(pen: Pen, b: Body, spot: Spot, observed: boolean, names: boolean, 
     c.drawImage(face, x - r, y - r, 2 * r, 2 * r);
     c.restore();
   } else {
-    c.font = `700 ${Math.round(r * 0.8)}px system-ui, sans-serif`;
+    c.font = `700 ${Math.round(r * 0.8)}px ${FACE}`;
     c.fillStyle = "#fff";
     c.fillText(initials(b), x, y + 0.5);
   }
   c.beginPath();
   c.arc(x, y, r, 0, 2 * Math.PI);
+  c.strokeStyle = "rgba(6,7,9,.8)";
+  c.lineWidth = 4.5;
+  c.stroke();
   c.strokeStyle = COLOURS[b.team];
-  c.lineWidth = 2.5;
+  c.lineWidth = 2;
   c.setLineDash(observed ? [] : [4, 3]);
   c.stroke();
   c.setLineDash([]);
@@ -284,7 +433,25 @@ function body(pen: Pen, b: Body, spot: Spot, observed: boolean, names: boolean, 
     c.lineWidth = 2;
     c.stroke();
   }
-  if (names && (b.name || b.champion)) label(pen, b.name || b.champion, x, y + r + 8);
+}
+
+/** Names under the players. One that would run into another is left out, and its portrait still says who it is. */
+function names(pen: Pen, bodies: Body[], unseen: Set<string>): void {
+  const { c, at, r } = pen;
+  const taken: [number, number, number][] = [];
+  c.font = FONT;
+  for (const b of bodies) {
+    const text = b.name || b.champion;
+    if (b.seen.kind !== "here" || !text) continue;
+    const [x, y0] = at(b.seen.spot);
+    const y = y0 + r + 9;
+    const half = c.measureText(text).width / 2 + 3;
+    if (taken.some(([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 13)) continue;
+    taken.push([x, y, half]);
+    c.globalAlpha = unseen.has(b.id) ? 0.4 : 1;
+    label(pen, text, x, y);
+  }
+  c.globalAlpha = 1;
 }
 
 function ward({ c, at }: Pen, w: Picture["wards"][number]): void {
@@ -305,7 +472,7 @@ function mark(pen: Pen, m: Mark): void {
   c.strokeStyle = INK;
   c.lineWidth = 3;
   if (m.kind === "text") {
-    c.font = "700 15px system-ui, sans-serif";
+    c.font = `700 15px ${FACE}`;
     c.lineWidth = 4;
     c.strokeStyle = "rgba(6,12,16,.9)";
     c.strokeText(m.text, ...at(points[0]));

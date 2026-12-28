@@ -3,7 +3,7 @@ import json
 import pytest
 
 from ghostline import art
-from ghostline.api import rules
+from ghostline.api import library as library_module, rules
 from ghostline.api.library import Library, UnknownGame, _hud
 from ghostline.api.schemas import ClipEvent
 
@@ -79,6 +79,20 @@ def test_a_destroyed_tower_stays_down_and_an_inhibitor_comes_back(library):
 def test_countdowns_follow_the_rules_and_the_kills(library):
     found = {(c.kind, c.start, c.spawns) for c in library.clip(GAME).countdowns}
     assert {("dragon", 0, 300), ("dragon", 310, 610), ("baron", 0, 1200), ("baron", 1210, 1570), ("herald", 0, 900)} <= found
+
+
+def test_a_scuttle_kill_starts_its_respawn_and_stays_out_of_the_feed():
+    kill = {"type": "player-completed-slayRiftScuttlerTop", "kind": "scuttle", "clock_s": 220, "team_id": "1",
+            "actor_id": None, "target_id": None, "assist_ids": [], "u": None, "v": None}  # fmt: skip
+    event = library_module._event(kill, {"1": "us"}, {}, 0)
+    assert event.detail == "top"
+    (timer,) = library_module._scuttles([event], rules.for_patch("16.2"))
+    assert (timer.kind, timer.start, timer.spawns) == ("top", 220, 370)
+
+
+def test_camp_times_depend_on_the_patch():
+    assert rules.for_patch("15.3")["camps"]["first"]["blue"] == 90
+    assert rules.for_patch("16.2")["camps"]["first"]["blue"] == 55
 
 
 def test_rules_depend_on_the_patch():

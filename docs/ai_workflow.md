@@ -146,3 +146,45 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 
 **Checked along the way**
 - The data has no pings, basic abilities, summoner spells or minion positions.
+
+## 28 December 2026: policy check before a 3D view
+
+**People decided**
+- To check Riot's rules on a look-alike map before planning a 3D view further.
+
+**AI did**
+- Read Riot's legal notice, its developer general policies and the hackathon rules.
+
+**Checked along the way**
+- The hackathon rules require Riot's developer policies, which bar products that closely resemble Riot's games in style or function.
+- The repository has no license file, which the rules require.
+
+## 28 December 2026: bushes, vision and camp timers
+
+**People decided**
+- To show bushes, a vision toggle and camp timers on the 2D map.
+
+**AI did**
+- Placed bushes by eye from the League wiki's diagram and read walls from the map picture in the browser.
+- Added team vision, camp countdowns that the coach starts with a click, and mirrored the terrain in the red view.
+
+**Checked along the way**
+- The data has no ordinary jungle camp kills and no wards. Its scuttle spawns agree with the camp rules used.
+
+## 28 December 2026: vision and brush styled after postgame.lol
+
+**People decided**
+- Vision as Blue, Red and All, with postgame.lol as the model.
+
+**AI did**
+- Moved vision to the playback bar, gave the time slider its own row, drew bushes as stepped green patches along their paths and camp countdowns as dark pills.
+
+**Then, asked for the same quality as postgame.lol**
+- AI enlarged the map and redrew its wall edges cleanly, softened the fog, retraced the brush by eye, shaded the turrets, put both teams beside the map in narrow windows, and restyled the controls and feed. The Geist font (open licence) was added.
+- Working out vision took 27 ms a frame at first. Looking brush up in a grid made it fast enough to play smoothly.
+
+**People decided**
+- The bigger layout and the round dark brush were worse: keep the earlier sizes, draw brush lighter and squarer, and drop the "See it as red" button.
+
+**Then**
+- The bushes still didn't look right, so they were taken out and moved to an issue.

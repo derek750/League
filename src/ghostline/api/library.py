@@ -9,14 +9,14 @@ import polars as pl
 from ghostline import art, config
 from ghostline.api import rules
 from ghostline.api.schemas import (
-    Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track, Walk,
+    Building, CampRules, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track, Walk,
 )  # fmt: skip
 from ghostline.geometry import mirror_uv, to_uv
 from ghostline.roles import ROLES
 from ghostline.sketch import slot as timeline_slot
 from ghostline.windows import MISSING, Timeline, folder
 
-SHOWN = ("kill", "tower", "tower_respawn", "plate", "inhibitor", "nexus", "dragon", "baron", "herald", "grub", "atakhan", "respawn", "ultimate", "level")  # fmt: skip
+SHOWN = ("kill", "tower", "tower_respawn", "plate", "inhibitor", "nexus", "dragon", "baron", "herald", "grub", "atakhan", "respawn", "ultimate", "level", "scuttle")  # fmt: skip
 COUNTED = {
     "kill": "kills", "tower": "towers", "plate": "plates", "inhibitor": "inhibitors", "baron": "barons",
     "herald": "heralds", "grub": "grubs", "atakhan": "atakhans",
@@ -90,10 +90,12 @@ class Library:
                 self._track(g["offset"], start, end, view, slot, [e.t - start for e in shown if e.kind == "respawn" and e.target == slot and start <= e.t <= end])
                 for slot in range(10)
             ],
-            events=[e for e in shown if start <= e.t <= end and e.kind != "level"],  # levels only feed the HUD
+            events=[e for e in shown if start <= e.t <= end and e.kind not in ("level", "scuttle")],  # these only feed the HUD and map
             hud=_hud(shown, start, end),
             buildings=_buildings(events, us, view, rule),
             countdowns=_countdowns(shown, rule),
+            camps=CampRules(**rule["camps"]) if rule else None,
+            scuttles=_scuttles(shown, rule),
             minions=MinionRules(**rule["minions"] | {"speed": rule["minions"]["speed"] * size}) if rule else None,
         )  # fmt: skip
 
@@ -138,10 +140,11 @@ def _event(e: dict, team_of: dict[str, Team], slots: dict[str, int], view: int) 
     u, v = e["u"], e["v"]
     if view and u is not None:
         u, v = mirror_uv(u, v)
-    drake = re.search(r"slay(\w+?)(?:Drake|Dragon)$", e["type"]) if e["kind"] == "dragon" else None
+    found = {"dragon": r"slay(\w+?)(?:Drake|Dragon)$", "scuttle": r"Scuttler(Top|Bot)$"}.get(e["kind"])
+    detail = re.search(found, e["type"]) if found else None
     return ClipEvent(
         t=e["clock_s"], kind=e["kind"], team=team_of.get(e["team_id"]), actor=slots.get(e["actor_id"]), target=slots.get(e["target_id"]),
-        assists=[slots[a] for a in e["assist_ids"] or [] if a in slots], detail=drake[1].lower() if drake else None, u=u, v=v,
+        assists=[slots[a] for a in e["assist_ids"] or [] if a in slots], detail=detail[1].lower() if detail else None, u=u, v=v,
     )  # fmt: skip
 
 
@@ -200,6 +203,14 @@ def _buildings(events: list[dict], us: str, view: int, rule: dict | None) -> lis
         u, v = mirror_uv(*to_uv(*xy)) if view else to_uv(*xy)
         out.append(Building(id=name, kind=kind, team="us" if side == us else "them", u=u, v=v, down=down.get(name, [])))
     return out
+
+
+def _scuttles(events: list[ClipEvent], rule: dict | None) -> list[Countdown]:
+    """When each river's scuttle crab is due back after a recorded kill."""
+    if rule is None:
+        return []
+    again = rule["camps"]["again"]["scuttle"]
+    return [Countdown(kind=e.detail, start=e.t, spawns=e.t + again) for e in events if e.kind == "scuttle" and e.detail]
 
 
 def _countdowns(events: list[ClipEvent], rule: dict | None) -> list[Countdown]:

@@ -7,6 +7,7 @@ export const LAYERS = {
   trails: "Trails",
   lastSeen: "Last seen",
   buildings: "Buildings",
+  camps: "Jungle camps",
   objectives: "Objective timers",
   feed: "Kill feed",
   marks: "Drawings",
@@ -21,7 +22,7 @@ export type Layers = Record<Layer, boolean>;
 
 const KEY = "ghostline.layers";
 const DEFAULT: Layers = {
-  hud: true, names: true, trails: true, lastSeen: true, buildings: true, objectives: true,
+  hud: true, names: true, trails: true, lastSeen: true, buildings: true, camps: true, objectives: true,
   feed: true, marks: true, wards: true, sketch: true, minions: false, grid: false,
 };
 
