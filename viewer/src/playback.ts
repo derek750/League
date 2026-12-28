@@ -101,6 +101,15 @@ export function timersAt(clip: Clip, t: number): Timer[] {
 export const isDown = (down: { start: number; end: number | null }[], t: number): boolean =>
   down.some((o) => o.start <= t && (o.end === null || t < o.end));
 
+const LEAD_S = 5;
+
+/** Where to jump for the next event (1) or the one before (-1): a few seconds early, to see it coming. */
+export function jumpTo(times: number[], t: number, direction: 1 | -1): number | null {
+  const stops = times.map((at) => at - LEAD_S);
+  // Going back allows a second, or a running clock could never get past the stop it just left.
+  return (direction > 0 ? stops.find((s) => s > t + 0.5) : stops.filter((s) => s < t - 0.9).pop()) ?? null;
+}
+
 export const clock = (seconds: number): string => {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

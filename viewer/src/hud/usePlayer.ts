@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-export const SPEEDS = [0.5, 1, 2, 4, 8];
+export const SPEEDS = [0.5, 1, 2, 4, 8, 16];
 
 export type Player = {
   t: number; from: number; to: number; playing: boolean; speed: number;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Clip, HudState, Track } from "./api";
-import { clock, hudAt, seenAt, timersAt, trailAt } from "./playback";
+import { clock, hudAt, jumpTo, seenAt, timersAt, trailAt } from "./playback";
 
 // Seen at 0 and 1, filled in at 2, unknown at 3 and 4, seen again far away at 5, dead at 6, then unknown.
 const track: Track = {
@@ -75,3 +75,9 @@ test("timers count down to the next spawn and vanish once it is up", () => {
 });
 
 test("clock reads like the game's", () => expect([0, 65.9, 1500].map(clock)).toEqual(["0:00", "1:05", "25:00"]));
+
+test("jumping lands a few seconds before the next or previous event", () => {
+  const events = [20, 21, 60];
+  expect([0, 15, 16, 55].map((t) => jumpTo(events, t, 1))).toEqual([15, 16, 55, null]);
+  expect([100, 55, 16, 15].map((t) => jumpTo(events, t, -1))).toEqual([55, 16, 15, null]);
+});
