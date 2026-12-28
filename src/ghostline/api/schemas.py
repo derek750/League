@@ -114,6 +114,13 @@ class Countdown(BaseModel):
     spawns: int
 
 
+class CampRules(BaseModel):
+    """Jungle camp times by camp kind, in game seconds. The feed records no camp but the scuttle crab."""
+
+    first: dict[str, int]
+    again: dict[str, int] = Field(description="Seconds from a clear to the respawn")
+
+
 class MinionRules(BaseModel):
     first_wave: int
     every: list[tuple[int, int]] = Field(description="From this second on, this many seconds between waves")
@@ -142,6 +149,8 @@ class Clip(BaseModel):
     hud: list[HudState]
     buildings: list[Building]
     countdowns: list[Countdown]
+    camps: CampRules | None
+    scuttles: list[Countdown] = Field(description="Respawns after recorded kills. kind is top or bot")
     minions: MinionRules | None
 
 

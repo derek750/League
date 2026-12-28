@@ -151,6 +151,23 @@ export interface components {
             /** Down */
             down: components["schemas"]["Outage"][];
         };
+        /**
+         * CampRules
+         * @description Jungle camp times by camp kind, in game seconds. The feed records no camp but the scuttle crab.
+         */
+        CampRules: {
+            /** First */
+            first: {
+                [key: string]: number;
+            };
+            /**
+             * Again
+             * @description Seconds from a clear to the respawn
+             */
+            again: {
+                [key: string]: number;
+            };
+        };
         /** Clip */
         Clip: {
             game: components["schemas"]["GameSummary"];
@@ -179,6 +196,12 @@ export interface components {
             buildings: components["schemas"]["Building"][];
             /** Countdowns */
             countdowns: components["schemas"]["Countdown"][];
+            camps: components["schemas"]["CampRules"] | null;
+            /**
+             * Scuttles
+             * @description Respawns after recorded kills. kind is top or bot
+             */
+            scuttles: components["schemas"]["Countdown"][];
             minions: components["schemas"]["MinionRules"] | null;
         };
         /** ClipEvent */
