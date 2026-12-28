@@ -9,10 +9,11 @@ from ghostline.gamestate import ALIVE, GONE, UNKNOWN, UPCOMING, Replay
 SIDES = {"B": 0, "R": 1} | {f"b{i}": 0 for i in range(5)} | {f"r{i}": 1 for i in range(5)}
 
 
-def event(clock, kind, target="", team=None, monster=None, seconds=None, type=None, seq=0):
+def event(clock, kind, target="", team=None, monster=None, seconds=None, type=None, seq=0, gold=(None, None)):
     return {
         "clock_s": clock, "seq": seq, "kind": kind, "target_id": target, "team_id": team,
         "monster": monster, "seconds": seconds, "type": type or kind,
+        "blue_gold": gold[0], "red_gold": gold[1],
     }  # fmt: skip
 
 
@@ -97,18 +98,51 @@ def test_deaths_respawns_and_a_tower_that_came_back():
     assert state(events, 55)["towers"] == [1, 1] and state(events, 60)["towers"] == [0, 1]
 
 
+def test_each_objective_is_counted_for_the_team_that_took_it():
+    events = [
+        event(400, "grub", team="B"), event(401, "grub", team="B"), event(402, "grub", team="R"),
+        event(900, "herald", team="R"), event(1300, "atakhan", team="B"), event(1600, "baron", team="R"),
+        dragon(1700, "B"), dragon(2000, "R", "player-completed-slayElderDragon"),
+    ]  # fmt: skip
+    now = state(events, 2000)
+    assert (now["grubs"], now["heralds"], now["atakhans"], now["barons"]) == ([2, 1], [0, 1], [1, 0], [0, 1])
+    assert (now["drakes"], now["elders"]) == ([1, 0], [0, 1])
+    assert state(events, 1599)["barons"] == [0, 0]
+
+
+def test_an_inhibitor_that_came_back_is_no_longer_down():
+    events = [
+        event(1500, "inhibitor", "red-inhibitor-mid"), event(1510, "inhibitor", "red-inhibitor-top"),
+        event(1800, "inhibitor_respawn", "red-inhibitor-mid"),
+    ]  # fmt: skip
+    assert state(events, 1510)["inhibitors"] == [0, 2] and state(events, 1800)["inhibitors"] == [0, 1]
+    assert state(events, 1800)["towers"] == [0, 0]
+
+
+def test_gold_is_the_last_lead_said_and_unknown_once_that_is_old():
+    events = [event(100, "other", gold=(5000, 5001)), event(105, "other")]
+    assert state(events, 99)["gold"] is None
+    assert state(events, 100)["gold"] == state(events, 130)["gold"] == -1  # a real lead of -1, not "unknown"
+    assert state(events, 131)["gold"] is None
+    before = [event(-90, "other", gold=(500, 500))]
+    assert state(before, 30)["gold"] == 0 and state(before, 31)["gold"] is None  # nobody earns before 0:00
+
+
 def test_build_fills_every_second_and_later_events_never_change_earlier_ones():
     games = [{"game_id": "g", "offset": 0, "duration_s": 100}, {"game_id": "h", "offset": 191, "duration_s": 100}]
-    events = [countdown(-5, "cloudDrake", 300), event(20, "kill", "r0"), dragon(50, "B"), event(80, "tower", "red-turret-mid-1", "B")]
+    events = [countdown(-5, "cloudDrake", 300), event(20, "kill", "r0"), dragon(50, "B"), event(80, "tower", "red-turret-mid-1", "B", gold=(9000, 7000)),
+              event(85, "baron", team="R")]
     sides = {"g": SIDES, "h": SIDES}
     whole = gamestate.build(400, games, {"g": events}, sides)
     early = gamestate.build(400, games, {"g": events[:2]}, sides)
-    for name in ("status", "timer", "drakes", "alive", "towers"):
+    for name in ("status", "timer", "gold", *gamestate.COUNTS):
         assert np.array_equal(getattr(whole, name)[:50], getattr(early, name)[:50]), name
     took = lambda row, kind: whole.taken[row, gamestate.TAKEN.index(kind)].tolist()
     assert took(19, "kill") == [0, 0] and took(20, "kill") == [1, 0]  # blue killed a red player
     assert took(50, "dragon") == [1, 0] and took(80, "tower") == [1, 0]
     assert whole.read(100)["drakes"] == [1, 0] and whole.read(150)["drakes"] == [UNKNOWN, UNKNOWN]
+    assert whole.read(79)["gold"] is None and whole.read(80)["gold"] == 2000 and whole.read(191)["gold"] is None
+    assert whole.read(84)["barons"] == [0, 0] and whole.read(85)["barons"] == [0, 1] and whole.read(191)["barons"] == [0, 0]
     assert whole.read(191)["drakes"] == [0, 0] and whole.read(191)["dragon"] == UNKNOWN
     assert whole.last[[0, 100, 191]].tolist() == [100, 100, 291]
     assert whole.slice(191, 400).last[0] == 100

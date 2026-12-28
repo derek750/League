@@ -31,7 +31,7 @@ A sketch that asks for no situation gives the same results as before in every st
 
 Add one line to each result:
 
-> At 18:00 · Dragon in 40s · Drakes 1-2 · Alive 5-5
+> At 18:00 · Gold -1.2k · Dragon in 40s · Drakes 1-2 · Alive 5-5 · Towers lost 2-1 · Grubs 0-3
 
 Below it, list who took what during the window, such as "18:12 · They took dragon" and "18:17 · We destroyed a tower".
 
@@ -43,8 +43,10 @@ Below it, list who took what during the window, such as "18:12 · They took drag
 | Elemental drakes per side | Drake kills, leaving out Elder |
 | Players alive per side | Kills and respawns |
 | Towers down per side | Tower kills, minus nexus towers that respawn |
-| Objectives and towers taken | The cleaned `events` table |
-| Gold difference | `netWorth` for both teams in the feed. Can come later |
+| Inhibitors down per side | Inhibitor kills, minus those that respawn |
+| Barons, Heralds, grubs, Atakhan and Elders per side | Their kills |
+| Gold lead | Each team's `totalMoneyEarned`, sent with nearly every event |
+| Objectives and towers taken during the play | The cleaned `events` table |
 
 **The feed already has spawn timers**, so we don't need to work out the rules for each patch. In 200 series (487 games, before cleaning):
 - Every dragon, Baron and Herald kill had a spawn event before it.
@@ -213,11 +215,16 @@ Compared with 13,327 full-state snapshots that the feed sent during play, in 1,4
 | Elemental drakes per side | 0% (all unknown) | 100% | 0 | 0 |
 | Players alive per side | 0% | 100% | 0 | 0 |
 | Towers down per side | 0% | 100% | 0 | 0 |
+| Barons, Heralds, grubs, Elders and Atakhan per side | 0% | 100% | 0 | 0 |
+| Inhibitors down per side | 0% | 100% | 0 | 0 |
+| Gold lead, to the exact gold | 0% | 100% | 0 | 0 |
 | Dragon: on the map or not | 0% | 99.62% | 51 | 0 |
 | Baron: on the map or not | 0% | 99.05% | 126 | 0 |
 | Herald: on the map or not | 0% | 99.97% | 4 | 0 |
 | Spawn time, within 2 s of the spawn event plus its offset (10,249 spawns) | 0% | 99.04% | 1 | 97 |
 
+- **Objective counts and inhibitors are graded only where either side of the comparison isn't zero**, because two zeros agree too easily. That leaves 1,605 checks for Baron, 5,536 for Herald, 15,053 for grubs, 3,357 for Atakhan, 213 for Elder and 553 for inhibitors.
+- **Gold is graded against the snapshots' own `moneyDifference`**, which ordinary events never carry. A snapshot comes right after an event, so this shows the number is right when the feed speaks. Between events we repeat the last lead. After 6 to 30 s of silence, the next lead differs by 75 to 100 gold in the median case, and by no more than about 300 nine times in ten. We say "unknown" after 30 s, which is 1.5% of game time.
 - **Every status miss falls between the spawn event and the end of the countdown.** In each, the feed has already sent the spawn event and its snapshot calls the monster alive, while its countdown is still running, so we say it is seconds away. This is the difference in what "spawned" means, not a missed kill or spawn.
 
   | Misses | Count | Seconds left on our countdown |
@@ -281,7 +288,11 @@ Whether coaches find the situation helpful, or the other results similar. Only p
 | `clock` and `contains` with a drawing | Unchanged: they apply to the window | No change to existing sketches. |
 | `clock` with nothing drawn | Limits the moment returned. A situation that began earlier counts from the first second inside the range | Otherwise a game is missed although the situation holds in the range. `contains` still applies to the window. |
 | Preferred counts and timers | One away scores a half, two away a third. A timer scores nothing 60 s outside the range, and nothing for a live monster | Simple enough to explain. A live monster has no spawn timer. Not tuned. |
-| Situation line | Baron and Herald only when up or within 60 s. Towers lost as us-them | Keep it to one line. |
+| Which gold | Gold earned, not `netWorth`. The lead is ours minus theirs | `netWorth` falls when a team uses up items. The snapshots' own gold difference is gold earned. |
+| `gold_lead` | Always a range, below zero when behind | A lone number would match almost nothing. |
+| Preferred gold lead | Scores nothing 2,000 gold outside the range | A first guess, like the other weights. |
+| Inhibitors | `inhibitors_down` counts those down now. One that respawned is standing again | The same as for towers. |
+| Situation line | Baron and Herald timers only when up or within 60 s. Towers lost as us-them. Other objectives only once a team has one | Keep it to one line. |
 | Which search | The simple search | Version 16's weights are not on the machine this was built on. The filters act on the simple search's cost, so a mix would filter the same way. It would still need to report the simple search's matched start. |
 
 ## Try it
@@ -299,7 +310,17 @@ A sketch can leave out `us` and `them` and ask only for a situation:
 {"state": {"dragon": {"status": "upcoming", "spawn_in_s": [0, 30]}, "them": {"elemental_drakes": 3}}}
 ```
 
-Misspelt fields are refused. `state` and `prefer` take `dragon`, `baron`, `herald` (`status`, `spawn_in_s`) and `us`, `them` (`elemental_drakes`, `players_alive`, `towers_down`). `prefer` takes no `status`. `outcomes` take `kind` (`dragon`, `baron`, `herald`, `grub`, `atakhan`, `tower`, `inhibitor`, `kill`) and `taken_by`.
+Misspelt fields are refused. `state` and `prefer` take `dragon`, `baron`, `herald` (`status`, `spawn_in_s`) and `us`, `them` (`elemental_drakes`, `players_alive`, `towers_down`). `prefer` takes no `status`.
+
+`us` and `them` also take `inhibitors_down`, `barons`, `heralds`, `grubs`, `atakhans`, `elders` and `gold_lead`. This finds us 2,000 to 5,000 gold behind, when they have already taken a Baron:
+
+```json
+{"state": {"us": {"gold_lead": [-5000, -2000]}, "them": {"barons": [1, 5]}}}
+```
+
+Not possible yet: who has Baron buff right now, and which tower or inhibitor is down.
+
+`outcomes` take `kind` (`dragon`, `baron`, `herald`, `grub`, `atakhan`, `tower`, `inhibitor`, `kill`) and `taken_by`.
 
 ## Still needs a person
 

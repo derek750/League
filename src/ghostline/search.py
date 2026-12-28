@@ -242,7 +242,8 @@ def clock(t: int) -> str:
 def situation_line(states: gamestate.Situations, row: int, view: int, at: int) -> str:
     """One line on what was going on at this second, from the side playing "us"."""
     now = states.read(row)
-    parts = [f"At {clock(at)}"]
+    lead = None if now["gold"] is None else now["gold"] if view == 0 else -now["gold"]
+    parts = [f"At {clock(at)}", "Gold unknown" if lead is None else f"Gold {lead / 1000:+.1f}k"]
     for pit in gamestate.MONSTERS:
         status, wait, name = now[pit], now[f"{pit}_in"], pit.capitalize()
         if pit != "dragon" and not (status == gamestate.ALIVE or 0 <= wait <= 60):
@@ -256,6 +257,13 @@ def situation_line(states: gamestate.Situations, row: int, view: int, at: int) -
     for name, label in (("drakes", "Drakes"), ("alive", "Alive"), ("towers", "Towers lost")):
         ours, theirs = (now[name][side] for side in (view, 1 - view))
         parts.append(f"{label} {ours}-{theirs}" if gamestate.UNKNOWN not in (ours, theirs) else f"{label} unknown")
+    for name, label in (
+        ("inhibitors", "Inhibitors down"), ("barons", "Barons"), ("elders", "Elders"), ("heralds", "Heralds"),
+        ("grubs", "Grubs"), ("atakhans", "Atakhan"),
+    ):  # fmt: skip
+        ours, theirs = (now[name][side] for side in (view, 1 - view))
+        if max(ours, theirs) > 0:  # only once somebody has one
+            parts.append(f"{label} {ours}-{theirs}")
     return " · ".join(parts)
 
 

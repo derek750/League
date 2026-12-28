@@ -97,9 +97,13 @@ baron = 20
 first_herald = 3
 herald = 3
 
+[gold]
+max_age_s = 30        # the gold lead is unknown once the feed has been silent this long
+
 [prefer]              # ranking by situation: how much movement counts against it
 movement_weight = 0.7
 timer_reach_s = 60    # a preferred spawn timer this far off scores nothing
+gold_reach = 2000     # and so does a gold lead this far off
 
 [scoreboard]
 sketches = 2000       # hidden plays, all from validation games

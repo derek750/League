@@ -82,3 +82,16 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - A preferred spawn timer gave a live monster partial credit.
 - With nothing drawn, a `clock` range missed situations that had begun before it.
 - The write-up said all three steps passed the scoreboard. It only scores the first two.
+
+## 27 December 2026: gold lead and what each team has
+
+**People decided**
+- To add the gold difference and each team's objectives before naming what a team is doing.
+
+**AI did**
+- Added the gold lead, objective totals and inhibitors to the situation, the filters, the preferences and the scoreboard.
+
+**Checked along the way**
+- The plan named `netWorth` for gold. It falls when items are used up, so gold earned is used instead.
+- The scoreboard's saved answer key was from before these facts. It now rebuilds itself when a fact is missing.
+- The 20 saved sketches give the same top 50 results and scores as before.

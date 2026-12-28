@@ -15,10 +15,11 @@ LENGTH = 200  # seconds per game
 STARTS = list(range(0, 170, 5))  # as in real games, a window starts every 5 s
 
 
-def event(clock, kind, target="", team=None, monster=None, seconds=None):
+def event(clock, kind, target="", team=None, monster=None, seconds=None, gold=(None, None)):
     return {
         "clock_s": clock, "seq": 0, "kind": kind, "target_id": target, "team_id": team,
         "monster": monster, "seconds": seconds, "type": kind,
+        "blue_gold": gold[0], "red_gold": gold[1],
     }  # fmt: skip
 
 
@@ -200,7 +201,8 @@ def test_with_equal_movement_the_closer_situation_ranks_higher(world):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"stat": {}}, {"state": {"dragon": {"spawn_in": 30}}}, {"state": {"us": {"drakes": 2}}},
+        {"stat": {}}, {"state": {"dragon": {"spawn_in": 30}}}, {"state": {"us": {"drakes": 2}}}, {"state": {"us": {"gold_lead": 2000}}},
+        {"state": {"us": {"gold_lead": [3000, 1000]}}}, {"state": {"us": {"barons": -1}}}, {"state": {"gold_lead": [0, 1]}},
         {"state": {"dragon": {"status": "dead"}}}, {"state": {"dragon": {"status": "gone"}}},
         {"state": {"dragon": {"status": "alive", "spawn_in_s": 0}}}, {"state": {"them": {"elemental_drakes": [3, 2]}}},
         {"outcomes": [{"kind": "drake", "taken_by": "us"}]}, {"outcomes": [{"kind": "dragon", "by": "us"}]},
@@ -240,3 +242,41 @@ def test_nothing_drawn_keeps_a_situation_that_began_before_the_clock_range(world
     assert [h.start for h in hits] == [LENGTH + 123]  # the first second inside the range
     both = found(world, ask(state={"dragon": {"status": "alive"}}, clock=["1:42", "2:05"]))
     assert [h.start for h in both] == [LENGTH + 120, 102]
+
+
+# Blue is 1,500 ahead from 50, red is 1,000 ahead from 70 and has the only Baron and inhibitor.
+RICH = {
+    "a": [
+        event(50, "other", gold=(11500, 10000)), event(70, "other", gold=(12000, 13000)),
+        event(72, "baron", team="R"), event(75, "inhibitor", "blue-inhibitor-mid"),
+    ],
+    "b": [],
+}  # fmt: skip
+
+
+def test_a_gold_lead_is_read_from_our_side_and_unknown_never_matches():
+    states = states_of(RICH)
+    ahead, behind = (ask(state={"us": {"gold_lead": pair}}) for pair in ([1000, 2000], [-2000, -1000]))
+    theirs = ask(state={"them": {"gold_lead": [1000, 2000]}})
+    assert situation.fits(states, ahead, 0)[60] and not situation.fits(states, ahead, 1)[60]
+    assert situation.fits(states, behind, 1)[60] and situation.fits(states, theirs, 1)[60]
+    assert situation.fits(states, behind, 0)[80] and situation.fits(states, theirs, 0)[80]
+    anything = ask(state={"us": {"gold_lead": [-10**9, 10**9]}})
+    assert not situation.fits(states, anything, 0)[49] and not situation.fits(states, anything, 1)[LENGTH + 60]
+
+
+def test_a_preferred_gold_lead_fades_over_its_reach():
+    near = lambda pair, view=0: situation.closeness(states_of(RICH), ask(prefer={"us": {"gold_lead": pair}}), view)
+    assert near([1000, 2000])[60] == 1 and near([2500, 3000])[60] == 0.5 and near([4000, 5000])[60] == 0
+    assert near([-2000, -1000], 1)[60] == 1 and near([-9000, 9000])[10] == 0  # unknown at 10
+
+
+def test_what_each_team_has_is_asked_for_and_shown_from_our_side():
+    states = states_of(RICH)
+    s = ask(state={"them": {"barons": 1}, "us": {"inhibitors_down": 1, "grubs": 0}})
+    assert situation.fits(states, s, 0)[75] and not situation.fits(states, s, 0)[74] and not situation.fits(states, s, 1)[75]
+    ours, theirs = (situation_line(states, 75, view, 75) for view in (0, 1))
+    assert "Gold -1.0k" in ours and "Inhibitors down 1-0" in ours and "Barons 0-1" in ours
+    assert "Gold +1.0k" in theirs and "Inhibitors down 0-1" in theirs and "Barons 1-0" in theirs
+    assert "Baron" not in situation_line(states, 60, 0, 60)  # nobody has one yet
+    assert "Gold unknown" in situation_line(states, 40, 0, 40)

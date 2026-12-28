@@ -3,7 +3,7 @@
 import numpy as np
 
 from ghostline import config
-from ghostline.gamestate import MONSTERS, STATUS, TAKEN, UNKNOWN, UPCOMING, Situations
+from ghostline.gamestate import MONSTERS, NO_GOLD, STATUS, TAKEN, UNKNOWN, UPCOMING, Situations
 from ghostline.sketch import COUNTS, Sketch
 
 
@@ -17,6 +17,9 @@ def _conditions(states: Situations, asked: dict, view: int):
     for key, wanted in asked.items():
         if key in ("us", "them"):
             for name, (low, high) in wanted.items():
+                if name == "gold_lead":  # kept as blue's lead
+                    yield states.gold * (1 if _side(key, view) == 0 else -1), states.gold != NO_GOLD, low, high
+                    continue
                 values = getattr(states, COUNTS[name])[:, _side(key, view)]
                 yield values, values != UNKNOWN, low, high
         else:
@@ -61,10 +64,12 @@ def happened(states: Situations, s: Sketch, view: int, seconds: int) -> np.ndarr
 def closeness(states: Situations, s: Sketch, view: int) -> np.ndarray:
     """How near each second is to what `prefer` asks, from 0 to 1, averaged over its conditions.
 
-    A count one away scores half, two away a third. A timer loses a point over timer_reach_s.
+    A count one away scores half, two away a third. A timer loses a point over
+    timer_reach_s, and a gold lead over gold_reach.
     Unknown values count as no match.
     """
-    reach = config.load()["prefer"]["timer_reach_s"]
+    settings = config.load()["prefer"]
+    reaches = {"spawn_in_s": settings["timer_reach_s"], "gold_lead": settings["gold_reach"]}
     scores = []
     for key, wanted in s.prefer.items():
         for name in wanted:
@@ -77,6 +82,6 @@ def closeness(states: Situations, s: Sketch, view: int) -> np.ndarray:
             else:
                 ((values, known, low, high),) = _conditions(states, one, view)
             away = np.maximum(low - values.astype(np.float32), 0) + np.maximum(values.astype(np.float32) - high, 0)
-            score = np.maximum(1 - away / reach, 0) if name == "spawn_in_s" else 1 / (1 + away)
+            score = np.maximum(1 - away / reaches[name], 0) if name in reaches else 1 / (1 + away)
             scores.append(np.where(known, score, 0))
     return np.mean(scores, axis=0, dtype=np.float32)

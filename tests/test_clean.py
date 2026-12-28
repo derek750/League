@@ -40,7 +40,7 @@ class Feed:
 
 
 def view(game, clock, at):
-    team = lambda id, ps: {"id": id, "players": [{"id": p, "position": dict(zip("xy", at[p]))} for p in ps]}
+    team = lambda id, ps: {"id": id, "totalMoneyEarned": {"B": 700, "R": 500}[id], "players": [{"id": p, "position": dict(zip("xy", at[p]))} for p in ps]}
     return {"id": game, "clock": {"currentSeconds": clock}, "teams": [team("B", BLUE), team("R", RED)]}
 
 
@@ -172,3 +172,17 @@ def test_countdowns_and_spawns_keep_the_monster_and_seconds(tables):
     _, t, _ = tables
     kept = t["events"].filter(pl.col("kind").is_in(["countdown", "spawn"])).select("kind", "monster", "seconds")
     assert kept.rows() == [("countdown", "cloudDrake", 300), ("spawn", "cloudDrake", None)]
+
+
+def test_events_keep_the_gold_each_side_has_earned_but_not_from_snapshots(tables):
+    _, t, _ = tables
+    gold = t["events"].select("type", "blue_gold", "red_gold")
+    assert set(gold.filter(pl.col("type") != "series-ended-game").rows()) - {(k, 700, 500) for k in gold["type"]} == set()
+    line = {"id": "g1", "teams": [{"id": "R", "totalMoneyEarned": 1}, {"id": "B", "totalMoneyEarned": 2}]}
+    said = lambda full: clean.GameEvent(1, 1, "", {"includesFullState": full}, "g1", line, 5)
+    assert clean.gold_earned(said(False), {"B": "blue", "R": "red"}) == (2, 1)
+    assert clean.gold_earned(said(True), {"B": "blue", "R": "red"}) == (None, None)
+
+
+def test_an_inhibitor_coming_back_has_its_own_kind():
+    assert clean.kind_of("game-respawned-fortifier") == "inhibitor_respawn"

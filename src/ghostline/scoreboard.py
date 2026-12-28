@@ -24,6 +24,11 @@ PITS = {
     "baron": ("baron",),
     "herald": ("riftHerald",),
 }
+# Counts that are nearly always zero: our name, and the objectives in a snapshot that add up to it.
+RARE = {
+    "barons": ("slayBaron",), "heralds": ("slayRiftHerald",), "grubs": ("slayVoidGrub",), "elders": ("slayElderDragon",),
+    "atakhans": ("slayVoraciousAtakhan", "slayThornboundAtakhan", "slayRuinousAtakhan"),
+}  # fmt: skip
 MONSTER_PIT = {m: pit for pit, names in PITS.items() for m in names}
 SIDES = ("blue", "red")
 
@@ -48,8 +53,14 @@ def snapshots_of(row: dict) -> list[dict]:
                 for o in team.get("objectives") or []
                 if o["id"].startswith("slay") and o["id"].endswith("Drake")
             )
+            done = {o["id"]: o["completionCount"] for o in team.get("objectives") or []}
+            for name, parts in RARE.items():
+                shot[f"{name}_{i}"] = sum(done.get(p, 0) for p in parts)
+            fallen = [s for s in game.get("structures") or [] if s["type"] == "fortifier" and s["side"] == side]
+            shot[f"inhibitors_{i}"] = sum(bool(s["destroyed"]) for s in fallen)
             shot[f"alive_{i}"] = [p["id"] for p in team["players"] if p["alive"]]  # may list unused substitutes
             shot[f"towers_{i}"] = sum(bool(s["destroyed"]) for s in towers if s["side"] == side)
+        shot["gold"] = teams["blue"]["moneyDifference"]  # its own field, which the events never carry
         for pit, names in PITS.items():
             shot[pit] = gamestate.ALIVE if any(npcs.get(m, {}).get("alive") for m in names) else gamestate.UPCOMING
             running = [
@@ -65,7 +76,8 @@ def snapshots_of(row: dict) -> list[dict]:
 def answer_key(n: int | None, games: pl.DataFrame) -> pl.DataFrame:
     """Snapshots of the graded games, read from the raw feeds once and then kept."""
     path = folder(n, "scoreboard") / "answer_key.parquet"
-    if not path.exists():
+    needed = {"gold", *(f"{name}_{i}" for name in (*RARE, "inhibitors") for i in (0, 1))}
+    if not path.exists() or not needed <= set(pl.read_parquet_schema(path)):  # a key from before these were graded
         series = set(games["series_id"])
         rows = [r for r in config.pick_series(n) if r["series_id"] in series]
         shots = [s for found in run_all(snapshots_of, rows, "answer key") for s in found]
@@ -100,13 +112,13 @@ def facts(n: int | None) -> dict:
     """Compare our game state with the snapshots, and our spawn times with the spawn events."""
     games = graded_games(n)
     events, sides = by_game(n, games)
-    names = ["drakes", "players alive", "towers down", *(f"{m} status" for m in PITS), "spawn times"]
+    names = ["drakes", "players alive", "towers down", *RARE, "inhibitors", "gold lead", *(f"{m} status" for m in PITS), "spawn times"]
     out = {name: {"right": 0, "wrong": 0, "unknown": 0} for name in names}
     extra = {f"{m} {when} countdown": {"right": 0, "wrong": 0, "unknown": 0} for m in PITS for when in ("first", "respawn")}
     failures = []
 
-    def mark(table: dict, name: str, ours, theirs, close: int = 0, **where) -> None:
-        verdict = "unknown" if ours == gamestate.UNKNOWN else "right" if abs(ours - theirs) <= close else "wrong"
+    def mark(table: dict, name: str, ours, theirs, close: int = 0, unknown=gamestate.UNKNOWN, **where) -> None:
+        verdict = "unknown" if ours == unknown else "right" if abs(ours - theirs) <= close else "wrong"
         table[name][verdict] += 1
         if verdict != "right":
             failures.append({"fact": name, "ours": ours, "theirs": theirs, **where})
@@ -120,6 +132,10 @@ def facts(n: int | None) -> dict:
             alive = sum(sides[game].get(p) == side for p in shot[f"alive_{side}"])  # substitutes aren't in the game
             mark(out, "players alive", ours["alive"][side], alive, **where)
             mark(out, "towers down", ours["towers"][side], shot[f"towers_{side}"], **where)
+            for name in (*RARE, "inhibitors"):
+                if ours[name][side] or shot[f"{name}_{side}"]:  # two zeros agree too easily to count
+                    mark(out, name, ours[name][side], shot[f"{name}_{side}"], **where)
+        mark(out, "gold lead", ours["gold"], shot["gold"], unknown=None, **where)
         for m in PITS:
             # A snapshot only knows whether the monster is on the map, so upcoming and gone count alike.
             status = ours[m] if ours[m] == gamestate.UNKNOWN else int(ours[m] != gamestate.ALIVE)

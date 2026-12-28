@@ -81,6 +81,7 @@ Leave out `--series` to run on everything. Run on 20 series first.
 - **Never feed champion, player, team or patch into the encoder.** They are filters only. Snapshot density also hints at the champion, so thin dense windows.
 - **Join on IDs**, never on names.
 - **Keep the answer key apart.** Only `scoreboard.py` reads the feed's full-state snapshots. The code that builds game state must never read them.
+- **Gold means gold earned** (`totalMoneyEarned`), not `netWorth`, which falls when items are used up.
 - **A countdown can be set before 0:00.** It counts from 0:00, not from the clock it was set at.
 - **Don't invent field names or fill gaps silently.** If the data disagrees with the plan, say so.
 
