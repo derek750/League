@@ -170,6 +170,7 @@ export interface components {
             players: components["schemas"]["Player"][];
             /** Tracks */
             tracks: components["schemas"]["Track"][];
+            walk: components["schemas"]["Walk"];
             /** Events */
             events: components["schemas"]["ClipEvent"][];
             /** Hud */
@@ -401,11 +402,14 @@ export interface components {
             /** End */
             end: number | null;
         };
-        /**
-         * Player
-         * @description Players come in slot order: us 0-4, them 5-9, each in role order.
-         */
+        /** Player */
         Player: {
+            /**
+             * Ult Cooldowns
+             * @description Base seconds per ultimate rank, before ability haste. Empty without `ghostline art`
+             * @default []
+             */
+            ult_cooldowns: number[];
             /**
              * Team
              * @enum {string}
@@ -443,6 +447,16 @@ export interface components {
              * @default 0
              */
             ultimates: number;
+            /**
+             * Ult At
+             * @description Game second of the last ultimate
+             */
+            ult_at?: number | null;
+            /**
+             * Level
+             * @default 1
+             */
+            level: number;
         };
         /** Scene */
         Scene: {
@@ -710,6 +724,27 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * Walk
+         * @description What the viewer may glide across, between two recorded positions. Distances are shares of the map.
+         */
+        Walk: {
+            /**
+             * Speed
+             * @description Furthest a player walks in a second
+             */
+            speed: number;
+            /**
+             * Slack
+             * @description Extra distance allowed for dashes and Flash
+             */
+            slack: number;
+            /**
+             * Gap S
+             * @description Longest gap to glide across
+             */
+            gap_s: number;
         };
         /** Ward */
         Ward: {

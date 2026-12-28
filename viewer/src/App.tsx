@@ -129,8 +129,7 @@ export function App() {
             }}
           />
         )}
-        <LayerMenu layers={layers} toggle={toggleLayer} />
-        {art && <p className="legal">Map and champion pictures belong to Riot Games. Ghostline isn't endorsed by Riot Games.</p>}
+        <LayerMenu layers={layers} toggle={toggleLayer} art={art} />
       </nav>
       {mode === "practice" ? (
         <SceneView
@@ -161,11 +160,9 @@ export function App() {
               >
                 {watching.range ? "Edit a copy of this moment" : `Edit a copy of the next ${COPY_S} s`}
               </button>
-              <button onClick={() => watch(watching.clip.game.id, watching.clip.view ? 0 : 1, watching.range, watching.found)}>
+              <button title="Red is shown as us, with the map mirrored" onClick={() => watch(watching.clip.game.id, watching.clip.view ? 0 : 1, watching.range, watching.found)}>
                 {watching.clip.view ? "Show the real sides" : "See it as red"}
               </button>
-              {watching.clip.view === 1 && <p className="sub">The map is mirrored, so red starts bottom-left.</p>}
-              {layers.minions && <p className="notice">Minions are simulated from game rules</p>}
             </div>
           )}
         />

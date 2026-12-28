@@ -120,3 +120,29 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 
 **Checked along the way**
 - Git reported no conflict for either problem. The tests showed both.
+
+## 28 December 2026: smoother, quieter viewer
+
+**People decided**
+- To take the smooth playback from other replay tools, and to remove the small text scattered around the screen.
+
+**AI did**
+- Let replay glide across walkable gaps of up to 10 s, drawn as estimates. This changes the plan's earlier rule of never gliding across a gap.
+- Moved explanations into tooltips, and made a player's row show or hide them.
+- Added previous and next event buttons and a 16x speed.
+
+**Checked along the way**
+- On one real game, a moment where all ten players had faded out now shows nine of them.
+
+## 28 December 2026: viewer HUD like a replay review tool
+
+**People decided**
+- To restyle the viewer along the lines of postgame.lol, with turrets and ultimates, and to leave minions out because the data has none.
+- To keep the 10 s gliding limit and show a status during longer gaps.
+
+**AI did**
+- Added player levels, ultimate icons that count down, turret and dragon icons, a series score and a "No data" status.
+- Took cooldowns from Riot's base values, since the data has none. Ability haste and resets are not counted.
+
+**Checked along the way**
+- The data has no pings, basic abilities, summoner spells or minion positions.

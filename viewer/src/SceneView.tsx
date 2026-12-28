@@ -65,15 +65,14 @@ export function SceneView({ scene, buildings, layers, art, children, change, can
       <header className="tools" role="toolbar" aria-label="Tools">
         {(Object.keys(TOOLS) as Tool[]).map((name) => (
           <button key={name} aria-pressed={tool === name} onClick={() => setTool(name)} title={`${TOOLS[name].help} (${TOOLS[name].key.toUpperCase()})`}>
-            {TOOLS[name].name} <kbd>{TOOLS[name].key}</kbd>
+            {TOOLS[name].name}
           </button>
         ))}
         <span className="gap" />
         <button onClick={onUndo} disabled={!canUndo} title="Ctrl or Cmd + Z">Undo</button>
         <button onClick={onRedo} disabled={!canRedo} title="Ctrl or Cmd + Shift + Z">Redo</button>
       </header>
-      <div className="help sub">
-        {TOOLS[tool].help}.
+      <div className="options">
         {DRAWS.includes(tool) && (
           <select aria-label="How long drawings stay" value={stay ?? ""} onChange={(e) => setStay(e.target.value ? Number(e.target.value) : null)}>
             <option value="">Stays to the end</option>

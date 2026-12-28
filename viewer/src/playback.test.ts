@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Clip, HudState, Track } from "./api";
-import { clock, hudAt, seenAt, timersAt, trailAt } from "./playback";
+import { clock, hudAt, jumpTo, noData, seenAt, timersAt, trailAt, ultLeft } from "./playback";
 
 // Seen at 0 and 1, filled in at 2, unknown at 3 and 4, seen again far away at 5, dead at 6, then unknown.
 const track: Track = {
@@ -32,6 +32,33 @@ describe("where a player is", () => {
   });
 });
 
+describe("a short gap", () => {
+  const walk = { speed: 0.05, slack: 0, gap_s: 10 };
+  // Seen at 0 and 4, four seconds' walk apart.
+  const gap: Track = {
+    u: [0.1, null, null, null, 0.3], v: [0.5, null, null, null, 0.5], source: [1, 0, 0, 0, 1],
+    alive: [true, null, null, null, true], joins: [false, false, false, false, false], respawns: [],
+  };
+  test("is walked across, and marked as an estimate", () => {
+    expect(seenAt(gap, 1, walk)).toEqual({ kind: "here", observed: false, spot: { u: expect.closeTo(0.15), v: 0.5 } });
+    expect(seenAt(gap, 0.5, walk)).toMatchObject({ spot: { u: expect.closeTo(0.125) } });
+  });
+  test("shows in the trail as an estimate", () => {
+    expect(trailAt(gap, 4, 10, walk).map((l) => [l.from.u, l.to.u, l.observed])).toEqual(
+      [[0.1, 0.15], [0.15, 0.2], [0.2, 0.25], [0.25, 0.3]].map(([a, b]) => [expect.closeTo(a), expect.closeTo(b), false]),
+    );
+  });
+  test.each([
+    ["is too long", gap, { ...walk, gap_s: 3 }],
+    ["is too far to have walked", gap, { ...walk, speed: 0.01 }],
+    ["ends in a death", { ...gap, alive: [true, null, null, null, false] }, walk],
+    ["has a respawn in it", { ...gap, respawns: [2] }, walk],
+  ])("is left alone if it %s", (_, track, limits) => {
+    expect(seenAt(track as Track, 2, limits)).not.toMatchObject({ kind: "here" });
+    expect(trailAt(track as Track, 4, 10, limits)).toEqual([]);
+  });
+});
+
 test("a trail leaves gaps empty and marks filled-in parts", () => {
   expect(trailAt(track, 5).map((l) => [l.from.u, l.to.u, l.observed])).toEqual([[0.1, 0.2, true], [0.2, 0.3, false]]);
 });
@@ -48,3 +75,24 @@ test("timers count down to the next spawn and vanish once it is up", () => {
 });
 
 test("clock reads like the game's", () => expect([0, 65.9, 1500].map(clock)).toEqual(["0:00", "1:05", "25:00"]));
+
+test("jumping lands a few seconds before the next or previous event", () => {
+  const events = [20, 21, 60];
+  expect([0, 15, 16, 55].map((t) => jumpTo(events, t, 1))).toEqual([15, 16, 55, null]);
+  expect([100, 55, 16, 15].map((t) => jumpTo(events, t, -1))).toEqual([55, 16, 15, null]);
+});
+
+test("an ultimate counts down from the cooldown for its rank", () => {
+  const cooldowns = [120, 100, 80];
+  expect([6, 11, 16].map((level) => ultLeft(cooldowns, level, 500, 530))).toEqual([90, 70, 50]);
+  expect(ultLeft(cooldowns, 6, 500, 700)).toBe(0);
+  expect(ultLeft(cooldowns, 6, null, 700)).toBe(0);
+  expect(ultLeft([], 6, 500, 501)).toBe(0);
+});
+
+test("there is no data when nobody alive can be placed", () => {
+  const here = { kind: "here", observed: true, spot: { u: 0, v: 0 } } as const;
+  const lost = { kind: "lost", lastSeen: null } as const;
+  const dead = { kind: "dead" } as const;
+  expect([[lost, lost], [lost, dead], [lost, here], [dead, dead]].map(noData)).toEqual([true, true, false, false]);
+});

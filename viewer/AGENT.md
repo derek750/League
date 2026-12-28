@@ -23,7 +23,7 @@ uv run ghostline demo                              # made-up games, no dataset n
 uv run ghostline serve --demo                      # then open http://127.0.0.1:8000
 ```
 
-For real games run `clean` and `windows` first, then `serve` with no flag, or `serve --series 20`. `uv run ghostline art` fetches Riot's map and champion pictures (optional, see the asset rules below).
+For real games run `clean` and `windows` first, then `serve` with no flag, or `serve --series 20`. `uv run ghostline art` fetches Riot's map, champion, ultimate and dragon pictures and the ultimates' base cooldowns (optional, see the asset rules below). Dragon icons come from CommunityDragon, a mirror of the game's files.
 
 To check the encoder, put the trained model at `artifacts/trials/16_wrong_lengths_long/model.pt`, then choose **Best** (simple search plus encoder) or **Simple** above the results. A sample loaded with `--series` uses the same model. The vectors for every game take about 3.8 GB, so start with a sample on an 8 GB machine. Only games from 15 March 2026 are unseen by the model.
 
@@ -63,7 +63,7 @@ Everything on screen has a source, and the UI shows it.
 | Simulated | Made from game rules, such as minions | Marked SIM, separate toggle |
 | User | Placed or edited by the coach | Marked as edited |
 
-Only about half of player-time is known. Never glide a champion across a gap, death, recall or teleport. This holds in copies of clips too: those path points are marked `gap`.
+Only about half of player-time is known. Replay glides a champion across a gap of up to 10 s when both ends are alive and the distance is walkable, with the dashed ring and trail of an estimate. Never glide across a longer gap, a death, a recall or a teleport. Copies of clips and search never use these estimates: path points after a gap are still marked `gap`.
 
 ## What we can show
 
@@ -96,7 +96,7 @@ Modelled on pro broadcast and in-game spectate. Confirm the layout against 2026 
 | Left and right | Five champions each: portrait, role, level, K/D/A, ultimate used, dead or alive |
 | Bottom | Scoreboard by lane: items, CS, gold difference |
 | Side | Kill and objective feed |
-| Bottom edge | Timeline with event markers, play, pause, speed, step one second |
+| Bottom edge | Timeline with event markers, play, pause, speed, previous and next event (step one second in scenes) |
 
 A field with no data is left out. It is never shown as zero.
 

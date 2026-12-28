@@ -1,10 +1,10 @@
 import type { Clip, HudState, Team } from "../api";
-import { portrait } from "../map/art";
-import { seenAt } from "../playback";
+import { portrait, ultimate } from "../map/art";
+import { seenAt, ultLeft } from "../playback";
 
 type Props = { clip: Clip; hud: HudState; second: number; team: Team; hidden: Set<string>; onHide: (slots: string[], hide: boolean) => void; art: boolean };
 
-const STATUS = { here: "", dead: "Dead", lost: "Not seen" };
+const STATUS = { here: "", dead: ", dead", lost: ", not seen" };
 
 export function ClipTeam({ clip, hud, second, team, hidden, onHide, art }: Props) {
   const slots = clip.players.flatMap((p, i) => (p.team === team ? [i] : []));
@@ -12,31 +12,37 @@ export function ClipTeam({ clip, hud, second, team, hidden, onHide, art }: Props
   return (
     <section className={`team ${team}`} aria-label={clip[team].name}>
       <h2>
-        {clip[team].name}
-        <button className="quiet" onClick={() => onHide(slots.map(String), !allHidden)}>{allHidden ? "Show" : "Hide"}</button>
+        <button className="name" aria-pressed={!allHidden} title={allHidden ? "Show on the map" : "Hide from the map"} onClick={() => onHide(slots.map(String), !allHidden)}>
+          {clip[team].name}
+        </button>
       </h2>
       {slots.map((i) => {
         const [who, score] = [clip.players[i], hud.players[i]];
-        const { kind } = seenAt(clip.tracks[i], second - clip.start);
+        const { kind } = seenAt(clip.tracks[i], second - clip.start, clip.walk);
         const isHidden = hidden.has(String(i));
+        const left = ultLeft(who.ult_cooldowns ?? [], score.level, score.ult_at, second);
+        const learned = score.ult_at != null || score.level >= 6;
+        const ult = left ? `Ultimate back in ${left} s or less` : learned ? "Ultimate ready" : "Ultimate not learned yet";
         return (
-          <div key={i} className={`player ${kind} ${isHidden ? "hidden" : ""}`}>
-            <span className="face">
-              {who.champion.slice(0, 2)}
-              {art && <img src={portrait(who.champion)} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
+          <button
+            key={i} className={`player ${kind} ${isHidden ? "hidden" : ""}`} aria-pressed={!isHidden} onClick={() => onHide([String(i)], !isHidden)}
+            title={`${who.name}: ${who.champion}, ${who.role}${STATUS[kind]}. ${ult}. Click to ${isHidden ? "show" : "hide"}.`}
+          >
+            <span className="portrait">
+              <span className="face">
+                {who.champion.slice(0, 2)}
+                {art && <img src={portrait(who.champion)} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
+              </span>
+              <span className="level">{score.level}</span>
             </span>
-            <span className="about">
-              <strong>{who.name}</strong>
-              <span className="sub">{who.champion}, {who.role}</span>
+            <strong>{who.name}</strong>
+            <span className="score">{score.kills}/{score.deaths}/{score.assists}</span>
+            <span className={`ult ${left ? "waiting" : learned ? "" : "unused"}`}>
+              R
+              {art && <img src={ultimate(who.champion)} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
+              {left > 0 && <b>{left}</b>}
             </span>
-            <span className="score">
-              {score.kills}/{score.deaths}/{score.assists}
-              <span className="sub">{STATUS[kind] || (score.ultimates ? `${score.ultimates} ult${score.ultimates > 1 ? "s" : ""}` : "")}</span>
-            </span>
-            <button className="quiet" onClick={() => onHide([String(i)], !isHidden)} aria-label={`${isHidden ? "Show" : "Hide"} ${who.name}`}>
-              {isHidden ? "Show" : "Hide"}
-            </button>
-          </div>
+          </button>
         );
       })}
     </section>

@@ -1,21 +1,22 @@
 """Every game the viewer can show, read from the cleaned tables and the timeline."""
 
+import json
 import re
 
 import numpy as np
 import polars as pl
 
-from ghostline import config
+from ghostline import art, config
 from ghostline.api import rules
 from ghostline.api.schemas import (
-    Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track,
+    Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track, Walk,
 )  # fmt: skip
 from ghostline.geometry import mirror_uv, to_uv
 from ghostline.roles import ROLES
 from ghostline.sketch import slot as timeline_slot
 from ghostline.windows import MISSING, Timeline, folder
 
-SHOWN = ("kill", "tower", "tower_respawn", "plate", "inhibitor", "nexus", "dragon", "baron", "herald", "grub", "atakhan", "respawn", "ultimate")  # fmt: skip
+SHOWN = ("kill", "tower", "tower_respawn", "plate", "inhibitor", "nexus", "dragon", "baron", "herald", "grub", "atakhan", "respawn", "ultimate", "level")  # fmt: skip
 COUNTED = {
     "kill": "kills", "tower": "towers", "plate": "plates", "inhibitor": "inhibitors", "baron": "barons",
     "herald": "heralds", "grub": "grubs", "atakhan": "atakhans",
@@ -26,6 +27,10 @@ class UnknownGame(KeyError):
     """No game has this id."""
 
 
+# Cleaning fills gaps up to 5 s. The viewer also glides across these longer ones, marked as estimates.
+GLIDE_S = 10
+
+
 class Library:
     def __init__(self, n: int | str | None) -> None:
         self.n = n
@@ -34,8 +39,12 @@ class Library:
         self.games = pl.read_parquet(data / "games.parquet")
         self.windows = pl.read_parquet(data / "windows.parquet")
         self.players = pl.read_parquet(clean / "participants.parquet")
-        self.events = pl.read_parquet(clean / "events.parquet").filter(pl.col("kind").is_in(SHOWN))
+        level_up = pl.col("type") == "player-completed-increaseLevel"  # cleaning files these under "other"
+        kind = pl.when(level_up).then(pl.lit("level")).otherwise(pl.col("kind")).alias("kind")
+        self.events = pl.read_parquet(clean / "events.parquet").with_columns(kind).filter(pl.col("kind").is_in(SHOWN))
         self._rows = {g["game_id"]: g for g in self.games.iter_rows(named=True)}
+        cooldowns = art.folder() / "ults.json"
+        self.ult_cooldowns = json.loads(cooldowns.read_text()) if cooldowns.exists() else {}
 
     def summaries(self, text: str = "", limit: int = 100) -> list[GameSummary]:
         """Newest games first. Every word of text must appear in the teams, event, date or patch."""
@@ -74,12 +83,14 @@ class Library:
         return Clip(
             game=self.summary(game_id), view=view, start=start, end=end,
             us=self._team(g, us), them=self._team(g, them),
-            players=[Player(team="us" if p["side"] == us else "them", role=p["role"], name=p["player"], champion=p["champion"]) for p in roster],
+            walk=_walk(),
+            players=[Player(team="us" if p["side"] == us else "them", role=p["role"], name=p["player"], champion=p["champion"],
+                            ult_cooldowns=self.ult_cooldowns.get(art.slug(p["champion"]), [])) for p in roster],
             tracks=[
                 self._track(g["offset"], start, end, view, slot, [e.t - start for e in shown if e.kind == "respawn" and e.target == slot and start <= e.t <= end])
                 for slot in range(10)
             ],
-            events=[e for e in shown if start <= e.t <= end],
+            events=[e for e in shown if start <= e.t <= end and e.kind != "level"],  # levels only feed the HUD
             hud=_hud(shown, start, end),
             buildings=_buildings(events, us, view, rule),
             countdowns=_countdowns(shown, rule),
@@ -102,14 +113,20 @@ class Library:
         uv, source, alive = self.timeline.uv[part, j].astype(float), self.timeline.state[part, j], self.timeline.alive[part, j]
         known = source != MISSING
         c = config.load()["clean"]
-        walkable = to_uv(c["jump_speed"] + c["jump_slack"], 0)[0] - to_uv(0, 0)[0]
-        near = np.hypot(*np.diff(uv, axis=0).T) <= walkable
+        walk = _walk()
+        near = np.hypot(*np.diff(uv, axis=0).T) <= walk.speed + walk.slack
         joins = [*(known[1:] & known[:-1] & alive[1:] & alive[:-1] & near).tolist(), False]
         spots = [(mirror_uv(*p) if view else tuple(p)) if k else (None, None) for p, k in zip(uv.tolist(), known)]
         return Track(
             u=[None if u is None else round(u, 4) for u, _ in spots], v=[None if v is None else round(v, 4) for _, v in spots],
             source=source.tolist(), alive=[bool(a) if k else None for a, k in zip(alive, known)], joins=joins, respawns=respawns,
         )  # fmt: skip
+
+
+def _walk() -> Walk:
+    c = config.load()["clean"]
+    per_unit = to_uv(1, 0)[0] - to_uv(0, 0)[0]
+    return Walk(speed=c["jump_speed"] * per_unit, slack=c["jump_slack"] * per_unit, gap_s=GLIDE_S)
 
 
 def empty_map() -> list[Building]:
@@ -147,6 +164,9 @@ def _hud(events: list[ClipEvent], start: int, end: int) -> list[HudState]:
                     setattr(after.players[slot], count, getattr(after.players[slot], count) + 1)
         if e.kind == "ultimate" and e.actor is not None:
             after.players[e.actor].ultimates += 1
+            after.players[e.actor].ult_at = e.t
+        if e.kind == "level" and e.actor is not None:
+            after.players[e.actor].level += 1
         if after == now:
             continue
         after.t = max(e.t, start)

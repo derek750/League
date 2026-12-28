@@ -30,6 +30,7 @@ class TeamInfo(BaseModel):
 
 
 class Player(BaseModel):
+    ult_cooldowns: list[float] = Field([], description="Base seconds per ultimate rank, before ability haste. Empty without `ghostline art`")
     """Players come in slot order: us 0-4, them 5-9, each in role order."""
 
     team: Team
@@ -78,6 +79,8 @@ class PlayerState(BaseModel):
     deaths: int = 0
     assists: int = 0
     ultimates: int = 0
+    ult_at: int | None = Field(None, description="Game second of the last ultimate")
+    level: int = 1
 
 
 class HudState(BaseModel):
@@ -117,6 +120,14 @@ class MinionRules(BaseModel):
     speed: float = Field(description="Share of the map's width per second")
 
 
+class Walk(BaseModel):
+    """What the viewer may glide across, between two recorded positions. Distances are shares of the map."""
+
+    speed: float = Field(description="Furthest a player walks in a second")
+    slack: float = Field(description="Extra distance allowed for dashes and Flash")
+    gap_s: int = Field(description="Longest gap to glide across")
+
+
 class Clip(BaseModel):
     game: GameSummary
     view: Literal[0, 1] = Field(description="0 if blue is us, 1 if red is us and the map is mirrored")
@@ -126,6 +137,7 @@ class Clip(BaseModel):
     them: TeamInfo
     players: list[Player]
     tracks: list[Track]
+    walk: Walk
     events: list[ClipEvent]
     hud: list[HudState]
     buildings: list[Building]
