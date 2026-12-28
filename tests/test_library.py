@@ -34,6 +34,11 @@ def test_an_unknown_position_is_never_filled_in(library):
             assert not (joins and source == 0)
 
 
+def test_a_clip_says_how_far_a_player_can_walk_unseen(library):
+    walk = library.clip(library.summaries()[0].id, end=10).walk
+    assert 0.03 < walk.speed < 0.05 and 0.05 < walk.slack < 0.08 and walk.gap_s == 10
+
+
 def test_no_line_joins_a_death_to_the_life_after_it(library):
     track = library.clip(GAME, 415, 470).tracks[RED_BOT]
     assert False in track.alive

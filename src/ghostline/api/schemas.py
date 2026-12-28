@@ -117,6 +117,14 @@ class MinionRules(BaseModel):
     speed: float = Field(description="Share of the map's width per second")
 
 
+class Walk(BaseModel):
+    """What the viewer may glide across, between two recorded positions. Distances are shares of the map."""
+
+    speed: float = Field(description="Furthest a player walks in a second")
+    slack: float = Field(description="Extra distance allowed for dashes and Flash")
+    gap_s: int = Field(description="Longest gap to glide across")
+
+
 class Clip(BaseModel):
     game: GameSummary
     view: Literal[0, 1] = Field(description="0 if blue is us, 1 if red is us and the map is mirrored")
@@ -126,6 +134,7 @@ class Clip(BaseModel):
     them: TeamInfo
     players: list[Player]
     tracks: list[Track]
+    walk: Walk
     events: list[ClipEvent]
     hud: list[HudState]
     buildings: list[Building]

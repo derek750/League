@@ -32,6 +32,33 @@ describe("where a player is", () => {
   });
 });
 
+describe("a short gap", () => {
+  const walk = { speed: 0.05, slack: 0, gap_s: 10 };
+  // Seen at 0 and 4, four seconds' walk apart.
+  const gap: Track = {
+    u: [0.1, null, null, null, 0.3], v: [0.5, null, null, null, 0.5], source: [1, 0, 0, 0, 1],
+    alive: [true, null, null, null, true], joins: [false, false, false, false, false], respawns: [],
+  };
+  test("is walked across, and marked as an estimate", () => {
+    expect(seenAt(gap, 1, walk)).toEqual({ kind: "here", observed: false, spot: { u: expect.closeTo(0.15), v: 0.5 } });
+    expect(seenAt(gap, 0.5, walk)).toMatchObject({ spot: { u: expect.closeTo(0.125) } });
+  });
+  test("shows in the trail as an estimate", () => {
+    expect(trailAt(gap, 4, 10, walk).map((l) => [l.from.u, l.to.u, l.observed])).toEqual(
+      [[0.1, 0.15], [0.15, 0.2], [0.2, 0.25], [0.25, 0.3]].map(([a, b]) => [expect.closeTo(a), expect.closeTo(b), false]),
+    );
+  });
+  test.each([
+    ["is too long", gap, { ...walk, gap_s: 3 }],
+    ["is too far to have walked", gap, { ...walk, speed: 0.01 }],
+    ["ends in a death", { ...gap, alive: [true, null, null, null, false] }, walk],
+    ["has a respawn in it", { ...gap, respawns: [2] }, walk],
+  ])("is left alone if it %s", (_, track, limits) => {
+    expect(seenAt(track as Track, 2, limits)).not.toMatchObject({ kind: "here" });
+    expect(trailAt(track as Track, 4, 10, limits)).toEqual([]);
+  });
+});
+
 test("a trail leaves gaps empty and marks filled-in parts", () => {
   expect(trailAt(track, 5).map((l) => [l.from.u, l.to.u, l.observed])).toEqual([[0.1, 0.2, true], [0.2, 0.3, false]]);
 });

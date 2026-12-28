@@ -17,7 +17,7 @@ export function ClipTeam({ clip, hud, second, team, hidden, onHide, art }: Props
       </h2>
       {slots.map((i) => {
         const [who, score] = [clip.players[i], hud.players[i]];
-        const { kind } = seenAt(clip.tracks[i], second - clip.start);
+        const { kind } = seenAt(clip.tracks[i], second - clip.start, clip.walk);
         const isHidden = hidden.has(String(i));
         return (
           <div key={i} className={`player ${kind} ${isHidden ? "hidden" : ""}`}>

@@ -27,9 +27,9 @@ export function clipPicture(clip: Clip, t: number, layers: Layers, hidden: Set<s
   const seconds = t - clip.start;
   const bodies = clip.players.flatMap((who, slot): Body[] => {
     if (hidden.has(String(slot))) return [];
-    let seen = seenAt(clip.tracks[slot], seconds);
+    let seen = seenAt(clip.tracks[slot], seconds, clip.walk);
     if (!layers.lastSeen && seen.kind === "lost") seen = { kind: "lost", lastSeen: null };
-    return [{ ...who, id: String(slot), seen, trail: layers.trails ? trailAt(clip.tracks[slot], seconds) : [] }];
+    return [{ ...who, id: String(slot), seen, trail: layers.trails ? trailAt(clip.tracks[slot], seconds, 10, clip.walk) : [] }];
   });
   return {
     bodies,

@@ -8,7 +8,7 @@ import polars as pl
 from ghostline import config
 from ghostline.api import rules
 from ghostline.api.schemas import (
-    Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track,
+    Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track, Walk,
 )  # fmt: skip
 from ghostline.geometry import mirror_uv, to_uv
 from ghostline.roles import ROLES
@@ -24,6 +24,10 @@ COUNTED = {
 
 class UnknownGame(KeyError):
     """No game has this id."""
+
+
+# Cleaning fills gaps up to 5 s. The viewer also glides across these longer ones, marked as estimates.
+GLIDE_S = 10
 
 
 class Library:
@@ -74,6 +78,7 @@ class Library:
         return Clip(
             game=self.summary(game_id), view=view, start=start, end=end,
             us=self._team(g, us), them=self._team(g, them),
+            walk=_walk(),
             players=[Player(team="us" if p["side"] == us else "them", role=p["role"], name=p["player"], champion=p["champion"]) for p in roster],
             tracks=[
                 self._track(g["offset"], start, end, view, slot, [e.t - start for e in shown if e.kind == "respawn" and e.target == slot and start <= e.t <= end])
@@ -102,14 +107,20 @@ class Library:
         uv, source, alive = self.timeline.uv[part, j].astype(float), self.timeline.state[part, j], self.timeline.alive[part, j]
         known = source != MISSING
         c = config.load()["clean"]
-        walkable = to_uv(c["jump_speed"] + c["jump_slack"], 0)[0] - to_uv(0, 0)[0]
-        near = np.hypot(*np.diff(uv, axis=0).T) <= walkable
+        walk = _walk()
+        near = np.hypot(*np.diff(uv, axis=0).T) <= walk.speed + walk.slack
         joins = [*(known[1:] & known[:-1] & alive[1:] & alive[:-1] & near).tolist(), False]
         spots = [(mirror_uv(*p) if view else tuple(p)) if k else (None, None) for p, k in zip(uv.tolist(), known)]
         return Track(
             u=[None if u is None else round(u, 4) for u, _ in spots], v=[None if v is None else round(v, 4) for _, v in spots],
             source=source.tolist(), alive=[bool(a) if k else None for a, k in zip(alive, known)], joins=joins, respawns=respawns,
         )  # fmt: skip
+
+
+def _walk() -> Walk:
+    c = config.load()["clean"]
+    per_unit = to_uv(1, 0)[0] - to_uv(0, 0)[0]
+    return Walk(speed=c["jump_speed"] * per_unit, slack=c["jump_slack"] * per_unit, gap_s=GLIDE_S)
 
 
 def empty_map() -> list[Building]:
