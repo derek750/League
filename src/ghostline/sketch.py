@@ -122,7 +122,7 @@ def parse(raw: dict) -> Sketch:
     players = []
     for team, side in enumerate(("us", "them")):
         for p in raw.get(side, []):
-            _only(p, ("role", "path"), f"a player under {side}")
+            _only(p, ("role", "path", "times"), f"a player under {side}")
             path = p["path"] if len(p["path"]) > 1 else p["path"] * 2  # one point means standing still
             if not all(0 <= c <= 1 for point in path for c in point):
                 raise ValueError(f"{raw.get('name')}: path points must be between 0 and 1")

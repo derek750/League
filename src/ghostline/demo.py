@@ -72,12 +72,13 @@ def _game(number: int, clean: dict[str, list]) -> None:
     for at, kind, side, killer, victim, x, y in SCRIPT:
         other = "red" if side == "blue" else "blue"
         helpers = [who[side, r] for r in ("jungle", "support") if r != killer] if kind == "kill" else []
-        target = who[other, victim] if victim else f"demo-{kind}"
+        # A building's id starts with the side that loses it, which is how the game state reads it.
+        target = who[other, victim] if victim else f"{other}-{kind}-{at}" if kind in ("tower", "inhibitor") else f"demo-{kind}"
         rows.append((at, kind, teams[side][0], who[side, killer], target, helpers, x, y))
     rows += [(at + RESPAWN_S, "respawn", teams[side][0], who[side, role], who[side, role], [], None, None) for at, side, role in deaths]
     for seq, (at, kind, team, actor, target, helpers, x, y) in enumerate(sorted(rows, key=lambda r: r[0]), 1):
         uv = to_uv(x, y) if x is not None else (None, None)
-        clean["events"].append((*key, seq, f"{key[2]}-{seq}", "", at, f"demo-{kind}", kind, team, "player", actor, "", target, helpers, x, y, *uv))  # fmt: skip
+        clean["events"].append((*key, seq, f"{key[2]}-{seq}", "", at, f"demo-{kind}", kind, team, "player", actor, "", target, helpers, x, y, *uv, None, None, None, None))  # no countdowns or gold  # fmt: skip
 
     # Everyone is seen at the same moments, with a few long gaps, like in the real feeds.
     seen = [t for t in range(DURATION + 1) if rng.random() < 0.55 and not (180 <= t % 400 < 195)]

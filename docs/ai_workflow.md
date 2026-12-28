@@ -108,3 +108,15 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 
 **Mistakes caught by checks**
 - The encoder's search crashed on an M1 Mac, whose graphics chip lacks one operation. Rewritten with the same result.
+
+## 27 December 2026: fixes after merging the viewer into game-state search
+
+**People decided**
+- To fix the problems the merge left, before pushing anything further.
+
+**AI did**
+- Let sketches carry `times` again, which the viewer sends.
+- Updated the made-up games for the game state: the new event columns, and building ids that name the side that lost them.
+
+**Checked along the way**
+- Git reported no conflict for either problem. The tests showed both.
