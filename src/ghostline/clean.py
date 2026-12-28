@@ -34,7 +34,7 @@ SCHEMAS = {
     "events": {
         "series_id": S, "session": I, "game_id": S, "seq": I, "event_id": S, "occurred_at": S, "clock_s": I,
         "type": S, "kind": S, "team_id": S, "actor_type": S, "actor_id": S, "target_type": S, "target_id": S,
-        "assist_ids": pl.List(S), "x": F, "y": F, "u": F, "v": F,
+        "assist_ids": pl.List(S), "x": F, "y": F, "u": F, "v": F, "monster": S, "seconds": I,
     },
     "positions": {
         "series_id": S, "session": I, "game_id": S, "player_id": S, "team_id": S, "side": S, "clock_s": I,
@@ -60,6 +60,8 @@ KINDS = [(re.compile(p), k) for p, k in (
     (r"respawned-player$", "respawn"),
     (r"respawned-tower$", "tower_respawn"),
     (r"used-ability$", "ultimate"),
+    (r"game-respawned-[SAB]TierNPC$", "spawn"),
+    (r"game-set-npcRespawnClock$", "countdown"),
 )]  # fmt: skip
 
 
@@ -68,6 +70,12 @@ def kind_of(event_type: str) -> str:
     if "multikilled" in event_type:
         return "other"
     return next((k for pattern, k in KINDS if pattern.search(event_type)), "other")
+
+
+def countdown(event: dict) -> tuple[str, int]:
+    """The monster and the seconds a respawn clock was set to."""
+    (npc,) = event["actor"]["stateDelta"]["nonPlayerCharacters"]
+    return npc["id"], npc["respawnClock"]["currentSeconds"]
 
 
 class GameRecord:
@@ -229,12 +237,13 @@ def clean_game(row, session, game_id, rec, final, info, undone, out, drop, check
         elif kind in ("tower", "inhibitor", "nexus", "tower_respawn"):
             spot = rec.structures.get(target["id"])
         helpers = rec.credited(e) if kind == "kill" else []
+        monster, seconds = countdown(e) if kind == "countdown" else (target["id"] if kind == "spawn" else None, None)
         if kind == "kill" and (wrong := len(assisters(e)) - len(helpers)):
             drop("assists", session, game_id, "credited to the victim's own team", wrong, e["id"])
         out["events"].append((
             *key, g.seq, e["id"], g.occurred_at, g.clock, e["type"], kind, rec.team_acting(e), actor["type"],
             actor["id"], target["type"], target["id"], helpers,
-            *(spot or (None, None)), *(to_uv(*spot) if spot else (None, None)),
+            *(spot or (None, None)), *(to_uv(*spot) if spot else (None, None)), monster, seconds,
         ))  # fmt: skip
 
     # Positions: observed only, one per player per game second.

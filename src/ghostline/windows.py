@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ghostline import config
+from ghostline import config, gamestate
 from ghostline.roles import ROLES
 
 MISSING, OBSERVED, INTERPOLATED = 0, 1, 2
@@ -130,6 +130,11 @@ def run(n: int | None) -> None:
     )
     timeline = build_timeline(int(lengths.sum()), positions)
     timeline.save(out)
+
+    whole = games.to_dicts()
+    who = read("participants").select("game_id", "team_id", "side", "player_id").iter_rows()
+    history = gamestate.load_events(clean, games["game_id"].to_list())
+    gamestate.build(int(lengths.sum()), whole, history, gamestate.game_sides(whole, who)).save(out)
 
     sides = pl.concat([
         games.select("game_id", team_id="blue_team_id", side=pl.lit("blue")),

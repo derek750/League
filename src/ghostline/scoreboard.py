@@ -48,7 +48,7 @@ def snapshots_of(row: dict) -> list[dict]:
                 for o in team.get("objectives") or []
                 if o["id"].startswith("slay") and o["id"].endswith("Drake")
             )
-            shot[f"alive_{i}"] = sum(bool(p["alive"]) for p in team["players"])
+            shot[f"alive_{i}"] = [p["id"] for p in team["players"] if p["alive"]]  # may list unused substitutes
             shot[f"towers_{i}"] = sum(bool(s["destroyed"]) for s in towers if s["side"] == side)
         for pit, names in PITS.items():
             shot[pit] = gamestate.ALIVE if any(npcs.get(m, {}).get("alive") for m in names) else gamestate.UPCOMING
@@ -82,14 +82,9 @@ def graded_games(n: int | None) -> pl.DataFrame:
 def by_game(n: int | None, games: pl.DataFrame):
     """Each graded game's events in game-clock order, and the side of every team and player."""
     clean = folder(n, "clean")
-    ids = games["game_id"].to_list()
-    events = pl.read_parquet(clean / "events.parquet").filter(pl.col("game_id").is_in(ids))
-    events = events.sort("game_id", "clock_s", "seq", maintain_order=True)
     players = pl.read_parquet(clean / "participants.parquet", columns=["game_id", "team_id", "side", "player_id"])
-    sides: dict[str, dict[str, int]] = {}
-    for game, team, side, player in players.iter_rows():
-        sides.setdefault(game, {}).update({team: SIDES.index(side), player: SIDES.index(side)})
-    return {key[0]: frame.to_dicts() for key, frame in events.partition_by("game_id", as_dict=True).items()}, sides
+    sides = gamestate.game_sides(games.to_dicts(), players.iter_rows())
+    return gamestate.load_events(clean, games["game_id"].to_list()), sides
 
 
 def state_at(events: list[dict], sides: dict, clock: int, seq: float) -> dict:
@@ -107,7 +102,7 @@ def facts(n: int | None) -> dict:
     events, sides = by_game(n, games)
     names = ["drakes", "players alive", "towers down", *(f"{m} status" for m in PITS), "spawn times"]
     out = {name: {"right": 0, "wrong": 0, "unknown": 0} for name in names}
-    extra = {f"{m} countdown in snapshots": {"right": 0, "wrong": 0, "unknown": 0} for m in PITS}
+    extra = {f"{m} {when} countdown": {"right": 0, "wrong": 0, "unknown": 0} for m in PITS for when in ("first", "respawn")}
     failures = []
 
     def mark(table: dict, name: str, ours, theirs, close: int = 0, **where) -> None:
@@ -122,14 +117,16 @@ def facts(n: int | None) -> dict:
         where = {"series": shot["series_id"], "game": game, "clock": shot["clock"], "seq": shot["seq"]}
         for side in (0, 1):
             mark(out, "drakes", ours["drakes"][side], shot[f"drakes_{side}"], **where)
-            mark(out, "players alive", ours["alive"][side], shot[f"alive_{side}"], **where)
+            alive = sum(sides[game].get(p) == side for p in shot[f"alive_{side}"])  # substitutes aren't in the game
+            mark(out, "players alive", ours["alive"][side], alive, **where)
             mark(out, "towers down", ours["towers"][side], shot[f"towers_{side}"], **where)
         for m in PITS:
             # A snapshot only knows whether the monster is on the map, so upcoming and gone count alike.
             status = ours[m] if ours[m] == gamestate.UNKNOWN else int(ours[m] != gamestate.ALIVE)
             mark(out, f"{m} status", status, int(shot[m] != gamestate.ALIVE), **where)
             if shot[f"{m}_in"] is not None:
-                mark(extra, f"{m} countdown in snapshots", ours[f"{m}_in"], shot[f"{m}_in"], close=2, **where)
+                when = "respawn" if any(e["kind"] == m and e["clock_s"] <= shot["clock"] for e in events[game]) else "first"
+                mark(extra, f"{m} {when} countdown", ours[f"{m}_in"], shot[f"{m}_in"], close=2, **where)
 
     offsets = config.load()["spawns"]
     for game, rows in events.items():
@@ -223,7 +220,7 @@ def report(result: dict) -> str:
         total = sum(c.values())
         share = c["right"] / total if total else 0
         lines.append(f"  {name:<30}{share:8.2%}  of {total:>6}   wrong {c['wrong']:>5}  unknown {c['unknown']:>5}   {verdict(total and share >= 0.99)}")
-    lines.append("  also, not part of the pass:")
+    lines.append("  also, not part of the pass: seconds to spawn against the snapshots' countdowns")
     for name, c in f["extra"].items():
         total = sum(c.values())
         if total:
