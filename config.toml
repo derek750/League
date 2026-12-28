@@ -88,6 +88,19 @@ ks = [1, 10, 50]
 must_cover = 0.8      # a hit must cover this much of the sketched play
 grade_top = 10
 
+# Seconds from a monster's spawn event until it is really on the map, when its countdown ends.
+[spawns]
+first_dragon = 6
+dragon = 6
+first_baron = 20
+baron = 20
+first_herald = 3
+herald = 3
+
+[scoreboard]
+sketches = 2000       # hidden plays, all from validation games
+timer_slack_s = 10    # "dragon in 30s" asks for 20 to 40
+
 # Encoder versions to compare on validation games with `ghostline trial`. Each adds one
 # technique to the one before. The test games are not used here.
 [trials]
