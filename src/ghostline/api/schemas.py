@@ -30,6 +30,7 @@ class TeamInfo(BaseModel):
 
 
 class Player(BaseModel):
+    ult_cooldowns: list[float] = Field([], description="Base seconds per ultimate rank, before ability haste. Empty without `ghostline art`")
     """Players come in slot order: us 0-4, them 5-9, each in role order."""
 
     team: Team
@@ -78,6 +79,8 @@ class PlayerState(BaseModel):
     deaths: int = 0
     assists: int = 0
     ultimates: int = 0
+    ult_at: int | None = Field(None, description="Game second of the last ultimate")
+    level: int = 1
 
 
 class HudState(BaseModel):

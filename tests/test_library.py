@@ -1,7 +1,11 @@
+import json
+
 import pytest
 
+from ghostline import art
 from ghostline.api import rules
-from ghostline.api.library import Library, UnknownGame
+from ghostline.api.library import Library, UnknownGame, _hud
+from ghostline.api.schemas import ClipEvent
 
 GAME = "demo-game-0"
 BLUE_BOT, RED_BOT = 3, 8  # slots when blue is us
@@ -87,3 +91,24 @@ def test_rules_depend_on_the_patch():
 def test_an_unknown_game_is_an_error(library):
     with pytest.raises(UnknownGame):
         library.clip("nope")
+
+
+def test_the_hud_follows_each_players_level_and_last_ultimate():
+    def event(t, kind):
+        return ClipEvent(t=t, kind=kind, team="us", actor=2, target=None, assists=[], detail=None, u=None, v=None)
+
+    hud = _hud([event(90, "level"), event(100, "level"), event(400, "ultimate"), event(520, "ultimate")], 0, 600)
+    assert [(h.t, h.players[2].level, h.players[2].ult_at) for h in hud] == [(0, 1, None), (90, 2, None), (100, 3, None), (400, 3, 400), (520, 3, 520)]
+    assert hud[-1].players[0].level == 1
+
+
+def test_players_carry_their_ultimates_base_cooldowns_once_art_is_fetched(demo_games):
+    champion = Library("demo").clip(GAME, end=10).players[0].champion
+    kept = art.folder() / "ults.json"
+    kept.write_text(json.dumps({art.slug(champion): [120, 100, 80]}))
+    try:
+        players = Library("demo").clip(GAME, end=10).players
+    finally:
+        kept.unlink()
+    assert players[0].ult_cooldowns == [120, 100, 80]
+    assert players[1].ult_cooldowns == []

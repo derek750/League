@@ -1,11 +1,12 @@
 """Every game the viewer can show, read from the cleaned tables and the timeline."""
 
+import json
 import re
 
 import numpy as np
 import polars as pl
 
-from ghostline import config
+from ghostline import art, config
 from ghostline.api import rules
 from ghostline.api.schemas import (
     Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track, Walk,
@@ -15,7 +16,7 @@ from ghostline.roles import ROLES
 from ghostline.sketch import slot as timeline_slot
 from ghostline.windows import MISSING, Timeline, folder
 
-SHOWN = ("kill", "tower", "tower_respawn", "plate", "inhibitor", "nexus", "dragon", "baron", "herald", "grub", "atakhan", "respawn", "ultimate")  # fmt: skip
+SHOWN = ("kill", "tower", "tower_respawn", "plate", "inhibitor", "nexus", "dragon", "baron", "herald", "grub", "atakhan", "respawn", "ultimate", "level")  # fmt: skip
 COUNTED = {
     "kill": "kills", "tower": "towers", "plate": "plates", "inhibitor": "inhibitors", "baron": "barons",
     "herald": "heralds", "grub": "grubs", "atakhan": "atakhans",
@@ -38,8 +39,12 @@ class Library:
         self.games = pl.read_parquet(data / "games.parquet")
         self.windows = pl.read_parquet(data / "windows.parquet")
         self.players = pl.read_parquet(clean / "participants.parquet")
-        self.events = pl.read_parquet(clean / "events.parquet").filter(pl.col("kind").is_in(SHOWN))
+        level_up = pl.col("type") == "player-completed-increaseLevel"  # cleaning files these under "other"
+        kind = pl.when(level_up).then(pl.lit("level")).otherwise(pl.col("kind")).alias("kind")
+        self.events = pl.read_parquet(clean / "events.parquet").with_columns(kind).filter(pl.col("kind").is_in(SHOWN))
         self._rows = {g["game_id"]: g for g in self.games.iter_rows(named=True)}
+        cooldowns = art.folder() / "ults.json"
+        self.ult_cooldowns = json.loads(cooldowns.read_text()) if cooldowns.exists() else {}
 
     def summaries(self, text: str = "", limit: int = 100) -> list[GameSummary]:
         """Newest games first. Every word of text must appear in the teams, event, date or patch."""
@@ -79,12 +84,13 @@ class Library:
             game=self.summary(game_id), view=view, start=start, end=end,
             us=self._team(g, us), them=self._team(g, them),
             walk=_walk(),
-            players=[Player(team="us" if p["side"] == us else "them", role=p["role"], name=p["player"], champion=p["champion"]) for p in roster],
+            players=[Player(team="us" if p["side"] == us else "them", role=p["role"], name=p["player"], champion=p["champion"],
+                            ult_cooldowns=self.ult_cooldowns.get(art.slug(p["champion"]), [])) for p in roster],
             tracks=[
                 self._track(g["offset"], start, end, view, slot, [e.t - start for e in shown if e.kind == "respawn" and e.target == slot and start <= e.t <= end])
                 for slot in range(10)
             ],
-            events=[e for e in shown if start <= e.t <= end],
+            events=[e for e in shown if start <= e.t <= end and e.kind != "level"],  # levels only feed the HUD
             hud=_hud(shown, start, end),
             buildings=_buildings(events, us, view, rule),
             countdowns=_countdowns(shown, rule),
@@ -158,6 +164,9 @@ def _hud(events: list[ClipEvent], start: int, end: int) -> list[HudState]:
                     setattr(after.players[slot], count, getattr(after.players[slot], count) + 1)
         if e.kind == "ultimate" and e.actor is not None:
             after.players[e.actor].ultimates += 1
+            after.players[e.actor].ult_at = e.t
+        if e.kind == "level" and e.actor is not None:
+            after.players[e.actor].level += 1
         if after == now:
             continue
         after.t = max(e.t, start)

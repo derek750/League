@@ -402,11 +402,14 @@ export interface components {
             /** End */
             end: number | null;
         };
-        /**
-         * Player
-         * @description Players come in slot order: us 0-4, them 5-9, each in role order.
-         */
+        /** Player */
         Player: {
+            /**
+             * Ult Cooldowns
+             * @description Base seconds per ultimate rank, before ability haste. Empty without `ghostline art`
+             * @default []
+             */
+            ult_cooldowns: number[];
             /**
              * Team
              * @enum {string}
@@ -444,6 +447,16 @@ export interface components {
              * @default 0
              */
             ultimates: number;
+            /**
+             * Ult At
+             * @description Game second of the last ultimate
+             */
+            ult_at?: number | null;
+            /**
+             * Level
+             * @default 1
+             */
+            level: number;
         };
         /** Scene */
         Scene: {
