@@ -39,6 +39,9 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 | `viewer/src/playback.ts` | What a clip shows at one moment. The honesty rules live here |
 | `viewer/src/scene.ts`, `tools.ts` | Every edit to a scene, as plain functions |
 | `viewer/src/map/paint.ts` | Drawing the map |
+| `viewer/src/map/terrain.ts` | Where the jungle camps are |
+| `viewer/src/map/vision.ts` | What a team can see |
+| `viewer/src/camps.ts` | Camp countdowns |
 
 ## Goals
 
@@ -64,6 +67,12 @@ Everything on screen has a source, and the UI shows it.
 | User | Placed or edited by the coach | Marked as edited |
 
 Only about half of player-time is known. Replay glides a champion across a gap of up to 10 s when both ends are alive and the distance is walkable, with the dashed ring and trail of an estimate. Never glide across a longer gap, a death, a recall or a teleport. Copies of clips and search never use these estimates: path points after a gap are still marked `gap`.
+
+**Vision** (Blue, Red, All, on the playback bar; All means no fog) counts champions, standing towers and nexus, and wards placed in a scene, blocked by walls. Bushes are left out for now. Clips have no wards or minions, so it shows the least a team saw: players outside it are faded, never hidden. Walls are read from the black parts of Riot's map picture, so without the art nothing blocks sight.
+
+**Camps:** the feed records scuttle kills but no other jungle camp. Camps count down to their first spawn, scuttles also after a recorded kill, and clicking a camp starts a timer that is drawn in a different colour as the coach's own. A camp with no countdown may or may not be up.
+
+In a mirrored result the terrain and pit labels are reflected along with the players.
 
 ## What we can show
 
@@ -146,7 +155,7 @@ A **scene** is what the editor saves: entities, timed keyframes, map state and n
 - "Us" always starts bottom-left.
 - Path points are spread evenly over `seconds`, unless a player has `times`. Scenes always send times.
 - Only champion paths and roles are searched, plus the `clock` and `contains` filters. The UI must say that wards, minions and champion choice don't affect results.
-- A result with `view = 1` has red as "us". Show it mirrored with `geometry.mirror_uv`, so it lines up with the sketch. Offer a toggle to the real sides.
+- A result with `view = 1` has red as "us". Show it mirrored with `geometry.mirror_uv`, so it lines up with the sketch. There is no toggle to the real sides: it was removed as not useful.
 
 ## Architecture
 
