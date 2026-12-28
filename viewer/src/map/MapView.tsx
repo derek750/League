@@ -12,6 +12,8 @@ type Props = {
   cursor: string;
   /** Called through a press, with how far a fingertip reaches as a share of the map. */
   onGesture?: (g: Gesture) => void;
+  /** A click that didn't drag the map. */
+  onTap?: (spot: Spot, reach: number) => void;
 };
 
 const WHOLE: Camera = { zoom: 1, x: 0, y: 0 };
@@ -22,13 +24,14 @@ function inBounds(camera: Camera, size: number): Camera {
   return { ...camera, x: Math.min(0, Math.max(spare, camera.x)), y: Math.min(0, Math.max(spare, camera.y)) };
 }
 
-export function MapView({ picture, art, panning, cursor, onGesture }: Props) {
+export function MapView({ picture, art, panning, cursor, onGesture, onTap }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState(600);
   const [camera, setCamera] = useState(WHOLE);
   const [, setLoads] = useState(0);
   const press = useRef<"pan" | "tool" | null>(null);
+  const dragged = useRef(0);
   const redraw = useCallback(() => setLoads((n) => n + 1), []);
 
   useLayoutEffect(() => {
@@ -52,6 +55,9 @@ export function MapView({ picture, art, panning, cursor, onGesture }: Props) {
     c.setTransform(sharp, 0, 0, sharp, 0, 0);
     paint(c, size, camera, picture, art, redraw);
   });
+
+  // Text drawn before the font arrives would keep the wrong one until the next change.
+  useEffect(() => void document.fonts.load('600 11px "Geist Variable"').then(redraw), [redraw]);
 
   useEffect(() => {
     // React's own wheel handler can't stop the page from scrolling.
@@ -85,15 +91,22 @@ export function MapView({ picture, art, panning, cursor, onGesture }: Props) {
           if (e.button > 1) return;
           e.preventDefault();
           e.currentTarget.setPointerCapture(e.pointerId);
+          dragged.current = 0;
           press.current = panning || e.button === 1 || !onGesture ? "pan" : "tool";
           if (press.current === "tool") gesture(e, true, false);
         }}
         onPointerMove={(e) => {
+          dragged.current += Math.abs(e.movementX) + Math.abs(e.movementY);
           if (press.current === "pan") setCamera((old) => inBounds({ ...old, x: old.x + e.movementX, y: old.y + e.movementY }, size));
           else if (press.current === "tool") gesture(e, false, false);
         }}
         onPointerUp={(e) => {
           if (press.current === "tool") gesture(e, false, true);
+          else if (press.current === "pan" && dragged.current < 4 && e.button === 0) {
+            const at = projection(size, camera);
+            const edge = e.currentTarget.getBoundingClientRect();
+            onTap?.(at.toMap(e.clientX - edge.left, e.clientY - edge.top), REACH / at.scale);
+          }
           press.current = null;
         }}
         onPointerCancel={() => (press.current = null)}

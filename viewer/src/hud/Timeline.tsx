@@ -1,11 +1,17 @@
+import type { CSSProperties, ReactNode } from "react";
 import type { Clip } from "../api";
 import { clock, jumpTo } from "../playback";
 import { describe, IN_FEED } from "./Feed";
 import { SPEEDS, type Player } from "./usePlayer";
 
-type Props = { player: Player; clip: Clip | null; whole: boolean; onWhole?: (whole: boolean) => void };
+const SHAPES = {
+  play: "M6 4.5v11l9-5.5z", pause: "M6 4.5h3v11H6zM11 4.5h3v11h-3z", back: "M5 5h2v10H5zM15 5v10l-7-5z", next: "M13 5h2v10h-2zM5 5v10l7-5z",
+};
+const Icon = ({ shape }: { shape: keyof typeof SHAPES }) => <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><path d={SHAPES[shape]} fill="currentColor" /></svg>;
 
-export function Timeline({ player, clip, whole, onWhole }: Props) {
+type Props = { player: Player; clip: Clip | null; whole: boolean; onWhole?: (whole: boolean) => void; controls?: ReactNode };
+
+export function Timeline({ player, clip, whole, onWhole, controls }: Props) {
   const { t, from, to, playing, speed } = player;
   const share = (at: number) => `${(100 * (at - from)) / (to - from)}%`;
   const events = clip?.events.filter((e) => IN_FEED(e) && e.kind !== "plate" && e.t >= from && e.t <= to) ?? [];
@@ -15,11 +21,11 @@ export function Timeline({ player, clip, whole, onWhole }: Props) {
   };
   return (
     <footer className="timeline">
-      <button className="play" onClick={player.toggle} aria-label={playing ? "Pause" : "Play"} title="Space">{playing ? "❚❚" : "▶"}</button>
+      <button className="play" onClick={player.toggle} aria-label={playing ? "Pause" : "Play"} title="Space"><Icon shape={playing ? "pause" : "play"} /></button>
       {clip ? (
         <>
-          <button className="quiet" onClick={() => jump(-1)} aria-label="Previous event" title="Previous event">⏮</button>
-          <button className="quiet" onClick={() => jump(1)} aria-label="Next event" title="Next event">⏭</button>
+          <button className="quiet" onClick={() => jump(-1)} aria-label="Previous event" title="Previous event"><Icon shape="back" /></button>
+          <button className="quiet" onClick={() => jump(1)} aria-label="Next event" title="Next event"><Icon shape="next" /></button>
         </>
       ) : (
         <>
@@ -34,10 +40,11 @@ export function Timeline({ player, clip, whole, onWhole }: Props) {
             title={`${clock(e.t)} ${describe(clip!, e)}`} aria-label={`${clock(e.t)} ${describe(clip!, e)}`} onClick={() => player.seek(Math.max(from, e.t - 5))}
           />
         ))}
-        <input type="range" aria-label="Time" min={from} max={to} step={0.1} value={t} onChange={(e) => player.seek(Number(e.target.value))} />
+        <input type="range" aria-label="Time" style={{ "--done": share(t) } as CSSProperties} min={from} max={to} step={0.1} value={t} onChange={(e) => player.seek(Number(e.target.value))} />
       </div>
-      <time>{clip ? clock(t) : `${t.toFixed(1)}s`} / {clip ? clock(to) : `${to}s`}</time>
-      <div className="speeds" role="group" aria-label="Speed">
+      <time>{clip ? clock(t) : `${t.toFixed(1)}s`} <span>/ {clip ? clock(to) : `${to}s`}</span></time>
+      {controls}
+      <div className="tray" role="group" aria-label="Speed">
         {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => player.setSpeed(s)}>{s}×</button>)}
       </div>
       {onWhole && <button className="quiet" onClick={() => onWhole(!whole)}>{whole ? "Just the moment" : "Whole game"}</button>}

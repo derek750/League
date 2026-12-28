@@ -12,13 +12,13 @@ import { DRAWS, endOf, playerAt, TOOLS, use, type Stroke, type Tool } from "./to
 import { useKeys } from "./useKeys";
 
 type Props = {
-  scene: Scene; buildings: Building[]; layers: Layers; art: boolean; children: ReactNode;
+  scene: Scene; buildings: Building[]; layers: Layers; art: boolean; vision: Team | null; controls: ReactNode; children: ReactNode;
   canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void;
   /** again means this continues the last change, so both are one undo step. */
   change: (scene: Scene, again?: boolean) => void;
 };
 
-export function SceneView({ scene, buildings, layers, art, children, change, canUndo, canRedo, onUndo, onRedo }: Props) {
+export function SceneView({ scene, buildings, layers, art, vision, controls, children, change, canUndo, canRedo, onUndo, onRedo }: Props) {
   const player = usePlayer(0, scene.seconds);
   const [tool, setTool] = useState<Tool>("move");
   const [team, setTeam] = useState<Team>("us");
@@ -38,7 +38,7 @@ export function SceneView({ scene, buildings, layers, art, children, change, can
     return chosen !== undefined;
   }, [onUndo, onRedo]));
 
-  const picture = useMemo(() => scenePicture(scene, buildings, player.t, layers), [scene, buildings, player.t, layers]);
+  const picture = useMemo(() => scenePicture(scene, buildings, player.t, layers, vision), [scene, buildings, player.t, layers, vision]);
 
   const onGesture = (g: Gesture) => {
     if (tool === "text") {
@@ -119,7 +119,7 @@ export function SceneView({ scene, buildings, layers, art, children, change, can
           </label>
         </aside>
       </div>
-      <Timeline player={player} clip={null} whole />
+      <Timeline player={player} clip={null} whole controls={controls} />
     </main>
   );
 }

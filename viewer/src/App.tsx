@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type View } from "./api";
+import { api, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team, type View } from "./api";
 import { ClipView, type Range } from "./ClipView";
 import { GameList } from "./GameList";
 import { amend, begin, commit, redo, undo } from "./history";
 import { LayerMenu } from "./LayerMenu";
 import { useLayers } from "./map/layers";
+import { VisionToggle } from "./hud/VisionToggle";
 import { MomentList } from "./MomentList";
 import { copyClip, emptyScene, fromSaved } from "./scene";
 import { SceneList } from "./SceneList";
@@ -37,6 +38,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [layers, toggleLayer] = useLayers();
+  const [vision, setVision] = useState<Team | null>(null);
   const scene = history.now;
   const unsaved = scene !== saved.scene;
   const art = health?.art ?? false;
@@ -133,7 +135,7 @@ export function App() {
       </nav>
       {mode === "practice" ? (
         <SceneView
-          key={opened} scene={scene} buildings={buildings} layers={layers} art={art} change={change}
+          key={opened} scene={scene} buildings={buildings} layers={layers} art={art} vision={vision} controls={<VisionToggle vision={vision} onChange={setVision} />} change={change}
           canUndo={history.past.length > 0} canRedo={history.future.length > 0}
           onUndo={() => setHistory(undo)} onRedo={() => setHistory(redo)}
         >
@@ -149,19 +151,18 @@ export function App() {
         </SceneView>
       ) : watching ? (
         <ClipView
-          clip={watching.clip} range={watching.range} layers={layers} art={art} compare={watching.found?.moment.view === watching.clip.view ? watching.found.scene : null}
+          clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} controls={<VisionToggle vision={vision} onChange={setVision} />} compare={watching.found?.moment.view === watching.clip.view ? watching.found.scene : null}
           actions={(t) => (
             <div className="actions">
               <button
+                className="quiet"
+                title={watching.range ? "Edit a copy of this moment in Practice" : `Edit a copy of the next ${COPY_S} s in Practice`}
                 onClick={() => {
                   const [from, to] = watching.range ? [watching.range.start, watching.range.end] : [t, Math.min(t + COPY_S, watching.clip.end)];
                   edit(copyClip(watching.clip, from, to), null);
                 }}
               >
-                {watching.range ? "Edit a copy of this moment" : `Edit a copy of the next ${COPY_S} s`}
-              </button>
-              <button title="Red is shown as us, with the map mirrored" onClick={() => watch(watching.clip.game.id, watching.clip.view ? 0 : 1, watching.range, watching.found)}>
-                {watching.clip.view ? "Show the real sides" : "See it as red"}
+                Edit a copy
               </button>
             </div>
           )}
