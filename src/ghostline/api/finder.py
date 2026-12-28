@@ -50,8 +50,10 @@ class Finder:
     def _learned(self) -> Learned | None:
         """The chosen encoder, if it has been trained here. Its vectors are kept on disk."""
         name = config.load()["trials"]["chosen"]
-        weights = folder(self.library.n, "trials") / name / "model.pt"
-        if not weights.exists():
+        # A sample of games may have its own model. Otherwise the one trained on every game will do.
+        places = (folder(n, "trials") / name / "model.pt" for n in (self.library.n, None))
+        weights = next((p for p in places if p.exists()), None)
+        if weights is None:
             return None
         model = read_model(weights, versions()[name])
         windows = folder(self.library.n, "windows") / "windows.parquet"

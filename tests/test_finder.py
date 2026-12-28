@@ -31,3 +31,14 @@ def test_the_encoder_is_mixed_in_once_it_is_trained(encoder):
     assert len(found) == 5
     again = Finder(library)  # reads the vectors kept on disk
     assert again.find(SCENE, "mixed", 5) == found
+
+
+def test_a_model_trained_on_every_game_also_searches_a_sample(demo_games):
+    name = config.load()["trials"]["chosen"]
+    weights = folder(None, "trials") / name / "model.pt"
+    weights.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(Encoder(versions()[name]).state_dict(), weights)
+    try:
+        assert Finder(Library("demo")).methods == ["mixed", "simple"]
+    finally:
+        weights.unlink()
