@@ -1,0 +1,198 @@
+"""Every game the viewer can show, read from the cleaned tables and the timeline."""
+
+import re
+
+import numpy as np
+import polars as pl
+
+from ghostline import config
+from ghostline.api import rules
+from ghostline.api.schemas import (
+    Building, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track,
+)  # fmt: skip
+from ghostline.geometry import mirror_uv, to_uv
+from ghostline.roles import ROLES
+from ghostline.sketch import slot as timeline_slot
+from ghostline.windows import MISSING, Timeline, folder
+
+SHOWN = ("kill", "tower", "tower_respawn", "plate", "inhibitor", "nexus", "dragon", "baron", "herald", "grub", "atakhan", "respawn", "ultimate")  # fmt: skip
+COUNTED = {
+    "kill": "kills", "tower": "towers", "plate": "plates", "inhibitor": "inhibitors", "baron": "barons",
+    "herald": "heralds", "grub": "grubs", "atakhan": "atakhans",
+}  # fmt: skip
+
+
+class UnknownGame(KeyError):
+    """No game has this id."""
+
+
+class Library:
+    def __init__(self, n: int | str | None) -> None:
+        self.n = n
+        data, clean = folder(n, "windows"), folder(n, "clean")
+        self.timeline = Timeline.load(data)
+        self.games = pl.read_parquet(data / "games.parquet")
+        self.windows = pl.read_parquet(data / "windows.parquet")
+        self.players = pl.read_parquet(clean / "participants.parquet")
+        self.events = pl.read_parquet(clean / "events.parquet").filter(pl.col("kind").is_in(SHOWN))
+        self._rows = {g["game_id"]: g for g in self.games.iter_rows(named=True)}
+
+    def summaries(self, text: str = "", limit: int = 100) -> list[GameSummary]:
+        """Newest games first. Every word of text must appear in the teams, event, date or patch."""
+        found = []
+        for g in reversed(self._rows.values()):
+            about = " ".join(str(g[c]) for c in ("blue_team", "red_team", "event", "scheduled_start", "patch")).lower()
+            if all(word in about for word in text.lower().split()):
+                found.append(self.summary(g["game_id"]))
+                if len(found) == limit:
+                    break
+        return found
+
+    def summary(self, game_id: str) -> GameSummary:
+        g = self._game(game_id)
+        return GameSummary(
+            id=game_id, event=g["event"], league=g["league"], date=g["scheduled_start"][:10], patch=g["patch"],
+            game_number=g["game_number"], duration_s=g["duration_s"], blue=g["blue_team"], red=g["red_team"],
+            winner_side=g["winner_side"],
+        )  # fmt: skip
+
+    def clip(self, game_id: str, start: int = 0, end: int | None = None, view: int = 0) -> Clip:
+        """Part of a game as one side sees it. In view 1 red is us, and the map is mirrored."""
+        g = self._game(game_id)
+        last = g["duration_s"]
+        start = min(max(start, 0), last)
+        end = last if end is None else min(max(end, start), last)
+        us, them = ("red", "blue") if view else ("blue", "red")
+        team_of: dict[str, Team] = {g[f"{us}_team_id"]: "us", g[f"{them}_team_id"]: "them"}
+        roster = self.players.filter(pl.col("game_id") == game_id).to_dicts()
+        roster.sort(key=lambda p: (p["side"] != us, ROLES.index(p["role"])))
+        slots = {p["player_id"]: i for i, p in enumerate(roster)}
+        events = self.events.filter(pl.col("game_id") == game_id, pl.col("clock_s").is_between(0, last)).sort("clock_s", "seq").to_dicts()
+        shown = [_event(e, team_of, slots, view) for e in events]
+        rule = rules.for_patch(g["patch"])
+        size = to_uv(1, 0)[0] - to_uv(0, 0)[0]
+        return Clip(
+            game=self.summary(game_id), view=view, start=start, end=end,
+            us=self._team(g, us), them=self._team(g, them),
+            players=[Player(team="us" if p["side"] == us else "them", role=p["role"], name=p["player"], champion=p["champion"]) for p in roster],
+            tracks=[
+                self._track(g["offset"], start, end, view, slot, [e.t - start for e in shown if e.kind == "respawn" and e.target == slot and start <= e.t <= end])
+                for slot in range(10)
+            ],
+            events=[e for e in shown if start <= e.t <= end],
+            hud=_hud(shown, start, end),
+            buildings=_buildings(events, us, view, rule),
+            countdowns=_countdowns(shown, rule),
+            minions=MinionRules(**rule["minions"] | {"speed": rule["minions"]["speed"] * size}) if rule else None,
+        )  # fmt: skip
+
+    def _game(self, game_id: str) -> dict:
+        if game_id not in self._rows:
+            raise UnknownGame(game_id)
+        return self._rows[game_id]
+
+    def _team(self, g: dict, side: str) -> TeamInfo:
+        earlier = self.games.filter(
+            pl.col("series_id") == g["series_id"], pl.col("game_number") < g["game_number"], pl.col("winner_team_id") == g[f"{side}_team_id"]
+        )
+        return TeamInfo(name=g[f"{side}_team"], side=side, series_wins=earlier.height)
+
+    def _track(self, offset: int, start: int, end: int, view: int, slot: int, respawns: list[int]) -> Track:
+        part, j = slice(offset + start, offset + end + 1), timeline_slot(view, *divmod(slot, len(ROLES)))
+        uv, source, alive = self.timeline.uv[part, j].astype(float), self.timeline.state[part, j], self.timeline.alive[part, j]
+        known = source != MISSING
+        c = config.load()["clean"]
+        walkable = to_uv(c["jump_speed"] + c["jump_slack"], 0)[0] - to_uv(0, 0)[0]
+        near = np.hypot(*np.diff(uv, axis=0).T) <= walkable
+        joins = [*(known[1:] & known[:-1] & alive[1:] & alive[:-1] & near).tolist(), False]
+        spots = [(mirror_uv(*p) if view else tuple(p)) if k else (None, None) for p, k in zip(uv.tolist(), known)]
+        return Track(
+            u=[None if u is None else round(u, 4) for u, _ in spots], v=[None if v is None else round(v, 4) for _, v in spots],
+            source=source.tolist(), alive=[bool(a) if k else None for a, k in zip(alive, known)], joins=joins, respawns=respawns,
+        )  # fmt: skip
+
+
+def empty_map() -> list[Building]:
+    """Every building standing, with blue as us, for scenes that start from nothing."""
+    return _buildings([], "blue", 0, None)
+
+
+def _event(e: dict, team_of: dict[str, Team], slots: dict[str, int], view: int) -> ClipEvent:
+    u, v = e["u"], e["v"]
+    if view and u is not None:
+        u, v = mirror_uv(u, v)
+    drake = re.search(r"slay(\w+?)(?:Drake|Dragon)$", e["type"]) if e["kind"] == "dragon" else None
+    return ClipEvent(
+        t=e["clock_s"], kind=e["kind"], team=team_of.get(e["team_id"]), actor=slots.get(e["actor_id"]), target=slots.get(e["target_id"]),
+        assists=[slots[a] for a in e["assist_ids"] or [] if a in slots], detail=drake[1].lower() if drake else None, u=u, v=v,
+    )  # fmt: skip
+
+
+def _hud(events: list[ClipEvent], start: int, end: int) -> list[HudState]:
+    """The score at the start, then again after every second that changes it."""
+    now = HudState(t=start, us=TeamState(), them=TeamState(), players=[PlayerState() for _ in range(10)])
+    out = [now]
+    for e in events:
+        if e.t > end:
+            break
+        after = now.model_copy(deep=True)
+        if e.team and e.kind in COUNTED:
+            team = getattr(after, e.team)
+            setattr(team, COUNTED[e.kind], getattr(team, COUNTED[e.kind]) + 1)
+        if e.team and e.kind == "dragon":
+            getattr(after, e.team).dragons.append(e.detail or "dragon")
+        if e.kind == "kill":
+            for slot, count in ((e.actor, "kills"), (e.target, "deaths"), *((a, "assists") for a in e.assists)):
+                if slot is not None:
+                    setattr(after.players[slot], count, getattr(after.players[slot], count) + 1)
+        if e.kind == "ultimate" and e.actor is not None:
+            after.players[e.actor].ultimates += 1
+        if after == now:
+            continue
+        after.t = max(e.t, start)
+        if after.t == now.t:
+            out[-1] = after
+        else:
+            out.append(after)
+        now = after
+    return out
+
+
+def _buildings(events: list[dict], us: str, view: int, rule: dict | None) -> list[Building]:
+    """Every tower, inhibitor and nexus, with when it was down."""
+    down: dict[str, list[Outage]] = {}
+    for e in events:
+        kind = "tower" if e["kind"] == "tower_respawn" else e["kind"]
+        if kind not in ("tower", "inhibitor", "nexus") or e["x"] is None:
+            continue
+        name = rules.building_at(kind, e["x"], e["y"])
+        if name is None:
+            continue
+        outages = down.setdefault(name, [])
+        if e["kind"] == "tower_respawn":
+            if outages:
+                outages[-1].end = e["clock_s"]
+        else:
+            back = e["clock_s"] + rule["inhibitor_down_s"] if kind == "inhibitor" and rule else None
+            outages.append(Outage(start=e["clock_s"], end=back))
+    out = []
+    for name, kind, side, xy in rules.BUILDINGS:
+        u, v = mirror_uv(*to_uv(*xy)) if view else to_uv(*xy)
+        out.append(Building(id=name, kind=kind, team="us" if side == us else "them", u=u, v=v, down=down.get(name, [])))
+    return out
+
+
+def _countdowns(events: list[ClipEvent], rule: dict | None) -> list[Countdown]:
+    if rule is None:
+        return []
+    out = [Countdown(kind=kind, start=0, spawns=at) for kind, at in rule["first"].items()]
+    dragons = {"us": 0, "them": 0}
+    for e in events:
+        if e.kind not in rule["again"]:
+            continue
+        kind = e.kind
+        if kind == "dragon" and e.team:
+            dragons[e.team] += 1
+            kind = "elder" if max(dragons.values()) >= 4 else "dragon"  # four drakes is a soul
+        out.append(Countdown(kind=kind, start=e.t, spawns=e.t + rule["again"][kind]))
+    return sorted(out, key=lambda c: c.start)

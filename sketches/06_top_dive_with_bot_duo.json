@@ -1,0 +1,13 @@
+{
+  "name": "Bot duo and jungler dive top",
+  "clock": ["3:00", "14:00"],
+  "seconds": 15,
+  "us": [
+    {"role": "bot", "path": [[0.15, 0.84], [0.26, 0.91]]},
+    {"role": "support", "path": [[0.17, 0.87], [0.28, 0.91]]},
+    {"role": "jungle", "path": [[0.28, 0.77], [0.3, 0.88]]}
+  ],
+  "them": [
+    {"role": "top", "path": [[0.31, 0.92]]}
+  ]
+}

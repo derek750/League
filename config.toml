@@ -31,3 +31,114 @@ start_s = 120         # early-game evidence window
 end_s = 840
 pair_radius = 1600    # bot and support count as together within this distance
 prior_weight = 1.0    # weight of the same player's other games
+
+[windows]
+length_s = 30
+stride_s = 5
+pad_s = 90            # empty seconds after each game, so slices never reach the next one
+
+[splits]              # by scheduled start date, whole series only
+validation_from = "2026-01-01"
+test_from = "2026-03-15"
+
+[search]
+d_max = 0.25          # distances above this count the same; 0.25 is a quarter of the map
+missing_cost = 0.15   # the lambda in the score: cost of a sketched point nobody was seen at
+distance = "straight"
+time_slack_s = 3      # each point may match a few seconds early or late
+speeds = [0.67, 1.0, 1.5]  # a sketched play may really have run faster or slower
+default_seconds = 15  # how long a play lasts if the sketch doesn't say
+merge_s = 60          # hits from one game this close together are one moment
+
+[simulate]            # fake sketches made from real windows
+players = [2, 5]
+position_noise = 0.03
+time_noise_s = 2.0
+drop_roles = 0.5      # chance that a sketch has no role labels
+min_play_s = 10
+
+[encoder]
+snapshots = 6         # every window shows this many, so snapshot density can't hint at a champion
+width = 128
+layers = 4
+heads = 4
+temperature = 0.05
+batch_games = 64      # each batch takes several windows from each of many games
+windows_per_game = 8
+steps = 6000
+learning_rate = 1e-3
+check_every = 500
+sample_steps = 400    # when training on a small --series sample
+# Techniques tried in docs/encoder_trials.md. Off here, so this is the first encoder.
+all_known = false     # read every known second of each player, instead of a few snapshots
+starts_s = [0]        # where in the window a sketched play may begin. The best one counts
+movement = false      # also read each player's speed and direction
+per_player = false    # one vector per player instead of one per window
+wrong_length = 1.0    # train on sketches up to this many times too long or too short
+near_misses = 0.0     # share of each batch that is windows the search wrongly ranks high
+near_miss_top = 20    # ... picked at random from this many
+pool = 65536          # ... out of this many windows, refreshed every pool_steps
+pool_steps = 500
+teacher = 0.0         # how much to copy the simple search's ranking. 0 is not at all, 1 is only that
+teacher_softness = 0.015
+
+[evaluate]
+sketches = 1000       # simulated sketches for the recall test
+ks = [1, 10, 50]
+must_cover = 0.8      # a hit must cover this much of the sketched play
+grade_top = 10
+
+# Seconds from a monster's spawn event until it is really on the map, when its countdown ends.
+[spawns]
+first_dragon = 6
+dragon = 6
+first_baron = 20
+baron = 20
+first_herald = 3
+herald = 3
+
+[gold]
+max_age_s = 30        # the gold lead is unknown once the feed has been silent this long
+
+[prefer]              # ranking by situation: how much movement counts against it
+movement_weight = 0.7
+timer_reach_s = 60    # a preferred spawn timer this far off scores nothing
+gold_reach = 2000     # and so does a gold lead this far off
+
+[scoreboard]
+sketches = 2000       # hidden plays, all from validation games
+timer_slack_s = 10    # "dragon in 30s" asks for 20 to 40
+workers = 10          # searches run at once, each on one core
+
+# Encoder versions to compare on validation games with `ghostline trial`. Each adds one
+# technique to the one before. The test games are not used here.
+[trials]
+sketches = 2000
+steps = 3000
+mix_weights = [0.0, 0.03, 0.1, 0.3, 1.0, 100.0]
+mix_weight = 0.3
+chosen = "16_wrong_lengths_long"  # mixed with the simple search in the grading pack
+lengths = [0.5, 0.67, 1.5]  # also score sketches whose length is wrong by this much
+
+[trials.versions]
+1_first = {}
+2_all_known = { all_known = true }
+3_starts = { all_known = true, starts_s = [0, 5, 10, 15, 20] }
+4_near_misses = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5 }
+5_teacher = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5 }
+6_per_player = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5, per_player = true }
+7_movement = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, teacher = 0.5, per_player = true, movement = true }
+# One vector per player is what helped, so what else does it need?
+8_player_only = { per_player = true }
+9_player_no_teacher = { all_known = true, starts_s = [0, 5, 10, 15, 20], near_misses = 0.5, per_player = true }
+# The simplest one won, so add each technique to it alone.
+10_player_movement = { per_player = true, movement = true }
+11_player_starts = { per_player = true, starts_s = [0, 5, 10, 15, 20] }
+12_player_near_misses = { per_player = true, near_misses = 0.5 }
+13_player_teacher = { per_player = true, teacher = 0.5 }
+# Movement and several starts helped, so both together, then with more snapshots as well.
+14_player_movement_starts = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20] }
+15_player_more_snapshots = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20], snapshots = 10 }
+# Extra snapshots didn't help. All of these did badly when a sketch had the wrong length,
+# so train on wrong lengths too, and for longer.
+16_wrong_lengths_long = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20], wrong_length = 2.0, steps = 9000 }

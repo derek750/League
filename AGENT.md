@@ -6,7 +6,7 @@ Guide for coding agents working on Ghostline.
 
 A coach sketches a League of Legends play on the minimap, and Ghostline finds similar moments from pro games. The user is a busy pro coach, so favour a few core features that are fast and obvious.
 
-Read `docs/plan.md` for the phases and design decisions. All development documents go in `docs/`.
+Read `docs/plan.md` for the phases and design decisions. All development documents go in `docs/`, except the viewer's plan in `viewer/AGENT.md`.
 
 ## Data rules
 
@@ -31,7 +31,16 @@ uv sync
 uv run pytest
 uv run ghostline profile --series 20
 uv run ghostline clean --series 20
+uv run ghostline windows --series 20
+uv run ghostline search sketches/01_bot_dive_4man.json --series 20
+uv run ghostline scoreboard
 ```
+
+The encoder steps are `train`, `embed`, `evaluate`, `grading-pack` and `grade`. A full `train` takes about 15 minutes on an M5 Mac.
+
+`ghostline trial` compares encoder versions from `config.toml` on validation games. Send its output to `artifacts/trials/run_<name>.txt`, and `uv run ghostline progress` shows how far it is.
+
+`uv run ghostline serve` opens the viewer. `viewer/AGENT.md` has its setup, and made-up games to try it without the data.
 
 Leave out `--series` to run on everything. Run on 20 series first.
 
@@ -46,6 +55,23 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/clean.py` | Phase 2: Parquet tables, dropped rows, reconciliation |
 | `src/ghostline/positions.py` | Track segments and interpolation |
 | `src/ghostline/roles.py` | Role inference |
+| `src/ghostline/windows.py` | Phase 3: per-second timeline, overlapping windows, date splits |
+| `src/ghostline/sketch.py` | The sketch JSON format |
+| `src/ghostline/search.py` | The simple search, filters, and merging of overlapping hits |
+| `src/ghostline/gamestate.py` | The situation at every second, from cleaned events only |
+| `src/ghostline/situation.py` | Which seconds are in the situation a sketch asks for |
+| `src/ghostline/scoreboard.py` | Grades the game state and the search by situation |
+| `src/ghostline/distance.py` | Straight-line distance. Add walking distance here |
+| `src/ghostline/tokens.py` | Encoder inputs and simulated sketches |
+| `src/ghostline/encoder.py` | The learned search |
+| `src/ghostline/teacher.py` | The simple search's costs in bulk, for the encoder to copy |
+| `src/ghostline/trials.py` | Compares encoder versions |
+| `src/ghostline/progress.py` | Live view of the trials |
+| `src/ghostline/evaluate.py` | Comparison of the first encoder and the simple search |
+| `src/ghostline/grading.py` | Blind grading of the simple search against the mix |
+| `src/ghostline/render.py` | Minimap pictures |
+| `src/ghostline/api/`, `viewer/` | The viewer's server and web app. See `viewer/AGENT.md` |
+| `sketches/` | 20 realistic sketches, written by hand |
 | `artifacts/clean/` | Cleaned tables and `summary.json` (ignored by git) |
 
 ## Easy mistakes
@@ -54,8 +80,12 @@ Leave out `--series` to run on everything. Run on 20 series first.
 - **Mirror with `geometry.mirror_uv`.** A 180 degree turn swaps the dragon and Baron pits.
 - **Order by game clock**, not by line order or `occurredAt`.
 - **Never join positions across segments.** Use `positions.position_at`, which returns nothing when a position isn't known. About half of player-time is unknown.
+- **Tune and pick models on validation games only.** The test games are the newest ones.
 - **Never feed champion, player, team or patch into the encoder.** They are filters only. Snapshot density also hints at the champion, so thin dense windows.
 - **Join on IDs**, never on names.
+- **Keep the answer key apart.** Only `scoreboard.py` reads the feed's full-state snapshots. The code that builds game state must never read them.
+- **Gold means gold earned** (`totalMoneyEarned`), not `netWorth`, which falls when items are used up.
+- **A countdown can be set before 0:00.** It counts from 0:00, not from the clock it was set at.
 - **Don't invent field names or fill gaps silently.** If the data disagrees with the plan, say so.
 
 ## Working style

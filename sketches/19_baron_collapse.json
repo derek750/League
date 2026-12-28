@@ -1,0 +1,16 @@
+{
+  "name": "They are on Baron and we collapse",
+  "clock": ["20:00", "45:00"],
+  "seconds": 15,
+  "us": [
+    {"role": "jungle", "path": [[0.28, 0.6], [0.33, 0.67]]},
+    {"role": "support", "path": [[0.3, 0.58], [0.34, 0.66]]},
+    {"role": "bot", "path": [[0.36, 0.54], [0.37, 0.63]]},
+    {"role": "mid", "path": [[0.42, 0.54], [0.39, 0.64]]}
+  ],
+  "them": [
+    {"role": "jungle", "path": [[0.34, 0.7]]},
+    {"role": "bot", "path": [[0.35, 0.71]]},
+    {"role": "support", "path": [[0.36, 0.72]]}
+  ]
+}

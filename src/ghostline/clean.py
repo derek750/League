@@ -34,7 +34,8 @@ SCHEMAS = {
     "events": {
         "series_id": S, "session": I, "game_id": S, "seq": I, "event_id": S, "occurred_at": S, "clock_s": I,
         "type": S, "kind": S, "team_id": S, "actor_type": S, "actor_id": S, "target_type": S, "target_id": S,
-        "assist_ids": pl.List(S), "x": F, "y": F, "u": F, "v": F,
+        "assist_ids": pl.List(S), "x": F, "y": F, "u": F, "v": F, "monster": S, "seconds": I,
+        "blue_gold": I, "red_gold": I,
     },
     "positions": {
         "series_id": S, "session": I, "game_id": S, "player_id": S, "team_id": S, "side": S, "clock_s": I,
@@ -59,7 +60,10 @@ KINDS = [(re.compile(p), k) for p, k in (
     (r"completed-slayRiftScuttler", "scuttle"),
     (r"respawned-player$", "respawn"),
     (r"respawned-tower$", "tower_respawn"),
+    (r"respawned-fortifier$", "inhibitor_respawn"),
     (r"used-ability$", "ultimate"),
+    (r"game-respawned-[SAB]TierNPC$", "spawn"),
+    (r"game-set-npcRespawnClock$", "countdown"),
 )]  # fmt: skip
 
 
@@ -68,6 +72,23 @@ def kind_of(event_type: str) -> str:
     if "multikilled" in event_type:
         return "other"
     return next((k for pattern, k in KINDS if pattern.search(event_type)), "other")
+
+
+def countdown(event: dict) -> tuple[str, int]:
+    """The monster and the seconds a respawn clock was set to."""
+    (npc,) = event["actor"]["stateDelta"]["nonPlayerCharacters"]
+    return npc["id"], npc["respawnClock"]["currentSeconds"]
+
+
+def gold_earned(ge: GameEvent, side: dict[str, str]) -> tuple[int | None, int | None]:
+    """All the gold blue and red have earned so far, spent or not, as this event says it.
+
+    Full-state snapshots are left out: `ghostline scoreboard` grades the game state with them.
+    """
+    if ge.event.get("includesFullState"):
+        return None, None
+    earned = {side.get(t["id"]): t.get("totalMoneyEarned") for t in ge.game.get("teams") or []}
+    return earned.get("blue"), earned.get("red")
 
 
 class GameRecord:
@@ -226,15 +247,17 @@ def clean_game(row, session, game_id, rec, final, info, undone, out, drop, check
         spot = None
         if kind == "kill":
             spot = player_positions(g.game).get(target["id"])
-        elif kind in ("tower", "inhibitor", "nexus", "tower_respawn"):
+        elif kind in ("tower", "inhibitor", "nexus", "tower_respawn", "inhibitor_respawn"):
             spot = rec.structures.get(target["id"])
         helpers = rec.credited(e) if kind == "kill" else []
+        monster, seconds = countdown(e) if kind == "countdown" else (target["id"] if kind == "spawn" else None, None)
         if kind == "kill" and (wrong := len(assisters(e)) - len(helpers)):
             drop("assists", session, game_id, "credited to the victim's own team", wrong, e["id"])
         out["events"].append((
             *key, g.seq, e["id"], g.occurred_at, g.clock, e["type"], kind, rec.team_acting(e), actor["type"],
             actor["id"], target["type"], target["id"], helpers,
-            *(spot or (None, None)), *(to_uv(*spot) if spot else (None, None)),
+            *(spot or (None, None)), *(to_uv(*spot) if spot else (None, None)), monster, seconds,
+            *gold_earned(g, side),
         ))  # fmt: skip
 
     # Positions: observed only, one per player per game second.

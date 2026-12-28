@@ -1,17 +1,50 @@
 """Command line: one command per pipeline step."""
 
 import argparse
+import sys
+from pathlib import Path
 
 
 def main() -> None:
+    # Tables and bars are drawn with characters a Windows console can't encode by default.
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="ghostline", description=__doc__)
     steps = parser.add_subparsers(dest="step", required=True)
     for name, text in (
         ("profile", "measure what the feeds contain"),
         ("clean", "write the cleaned Parquet tables"),
+        ("windows", "cut the clean games into overlapping windows"),
+        ("train", "train the encoder on simulated sketches"),
+        ("embed", "turn every window into a vector with the trained encoder"),
+        ("tune", "try settings for the simple search on validation games"),
+        ("evaluate", "compare the two searches on simulated sketches"),
+        ("grading-pack", "export mixed, unlabelled results to grade by eye"),
+        ("grade", "score your grades and say which search is better"),
+        ("scoreboard", "score game-state search: facts right, play found, play kept"),
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
+    steps.add_parser("demo", help="write a few made-up games, to try the viewer without the real data")
+    steps.add_parser("art", help="fetch Riot's map and champion pictures for the viewer (optional)")
+    serve = steps.add_parser("serve", help="open the games in the viewer, on this computer only")
+    serve.add_argument("--port", type=int, default=8000)
+    which = serve.add_mutually_exclusive_group()
+    which.add_argument("--series", type=int, help="show the small sample with this many series")
+    which.add_argument("--demo", action="store_true", help="show the made-up games")
+    trial = steps.add_parser("trial", help="train encoder versions and compare them on validation games")
+    trial.add_argument("versions", nargs="*", help="names from config.toml, or nothing for all that are missing")
+    trial.add_argument("--mix", action="store_true", help="try adding one trained version to the simple search")
+    trial.add_argument("--lengths", action="store_true", help="score one trained version on sketches of the wrong length")
+    trial.add_argument("--all-games", action="store_true", help="time one trained version over every game, and check it for champion bias")
+    trial.add_argument("--test", action="store_true", help="score one chosen version on the test games")
+    trial.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
+    progress = steps.add_parser("progress", help="watch the encoder trials as they run")
+    progress.add_argument("--once", action="store_true", help="print it once instead of updating")
+    progress.add_argument("--series", type=int, help="watch the trials on the small sample")
+    find = steps.add_parser("search", help="find moments that look like a sketch")
+    find.add_argument("sketch", type=Path, help="sketch JSON file")
+    find.add_argument("-k", type=int, default=10, help="how many moments to show")
+    find.add_argument("--series", type=int, help="search the small sample with this many series")
     args = parser.parse_args()
 
     if args.step == "profile":
@@ -22,3 +55,53 @@ def main() -> None:
         from ghostline import clean
 
         clean.run(args.series)
+    elif args.step == "windows":
+        from ghostline import windows
+
+        windows.run(args.series)
+    elif args.step == "demo":
+        from ghostline import demo
+
+        demo.run()
+    elif args.step == "art":
+        from ghostline import art
+
+        art.run()
+    elif args.step == "serve":
+        from ghostline.api.app import serve as start
+
+        start("demo" if args.demo else args.series, args.port)
+    elif args.step == "search":
+        from ghostline import search
+
+        search.run(args.sketch, args.k, args.series)
+    elif args.step == "progress":
+        from ghostline import progress as view
+
+        view.run(args.series, args.once)
+    elif args.step == "trial":
+        from ghostline import trials
+
+        checks = {"mix": trials.mixes, "lengths": trials.lengths, "all_games": trials.all_games, "test": trials.final}
+        if chosen := [run for flag, run in checks.items() if getattr(args, flag)]:
+            if len(args.versions) != 1 or len(chosen) != 1:
+                parser.error("a check needs exactly one version, and one check at a time")
+            chosen[0](args.versions[0], args.series)
+        else:
+            trials.run(args.versions, args.series)
+    elif args.step == "scoreboard":
+        from ghostline import scoreboard
+
+        scoreboard.run(args.series)
+    elif args.step in ("train", "embed"):
+        from ghostline import encoder
+
+        (encoder.train if args.step == "train" else encoder.embed)(args.series)
+    elif args.step in ("grading-pack", "grade"):
+        from ghostline import grading
+
+        (grading.pack if args.step == "grading-pack" else grading.grade)(args.series)
+    else:
+        from ghostline import evaluate
+
+        (evaluate.tune if args.step == "tune" else evaluate.run)(args.series)
