@@ -31,7 +31,7 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 |---|---|
 | `src/ghostline/demo.py` | The made-up games |
 | `src/ghostline/api/library.py` | Games and clips: positions with their source, the running score, buildings, timers |
-| `src/ghostline/api/finder.py` | Search from a scene |
+| `src/ghostline/api/finder.py` | Search from a scene. Adds the encoder when a trained one is here |
 | `src/ghostline/api/scenes.py` | Saved scenes, and turning one into a sketch |
 | `src/ghostline/api/rules.toml` | Spawn times and minion waves by patch |
 | `viewer/src/playback.ts` | What a clip shows at one moment. The honesty rules live here |
@@ -155,18 +155,18 @@ viewer/ (Vite, React, TypeScript)  ->  HTTP on 127.0.0.1  ->  src/ghostline/api/
 - **Map:** Canvas 2D for the moving layers, ordinary HTML for the HUD. Move to PixiJS only if it is measurably slow.
 - **Playback:** the API sends a clip once. The browser animates it, so scrubbing makes no requests.
 - **Python stays the source of truth** for geometry, sketch rules and search. Don't reimplement search in TypeScript.
-- **Startup:** load the timeline and windows once.
+- **Startup:** load the timeline and windows once. The best encoder's vectors for all windows take about 3.8 GB, so cache them to disk, and fall back to the simple search when there is no model. `ghostline embed` only covers the first encoder today.
 - New commands: `serve`, `demo` and `art`.
 
 ## API
 
 | Method and path | Does |
 |---|---|
-| `GET /api/health` | What is loaded |
+| `GET /api/health` | What is loaded: data, search methods, optional fields |
 | `GET /api/games?text=` | List and filter by league, team, date, patch |
 | `GET /api/map` | Every building, for an empty scene |
 | `GET /api/games/{game_id}/clip?start=&end=&view=` | Per-second positions with their source, events, HUD state |
-| `POST /api/search` | Scene, k and filters. Returns moments with score, coverage and events |
+| `POST /api/search` | Sketch, method, k and filters. Returns moments with score, coverage and events |
 | `GET`, `POST /api/scenes` | List and create scenes |
 | `GET`, `PUT`, `DELETE /api/scenes/{id}` | Read, save and delete one |
 | `POST /api/feedback`, `DELETE /api/feedback/{id}` | Not built. Mark a result, or undo |
@@ -195,7 +195,7 @@ Each phase ends with something usable. Merge when tests and a run on 20 series p
 | 3. Grade | Blind grading screen | Grades match what `ghostline grade` reads |
 | 4. Full HUD and layers | Scoreboard, feed, timers, toggles, fields found in phase 0 | Presets work |
 | 5. Practice tool | Forking, wards, dummies, shapes and labels, structure and rift controls, SIM minions and camps, undo | A forked clip can be edited, saved and searched |
-| Later | "Not this" feedback, per-player match highlighting | |
+| Later | "Not this" feedback, a map of the encoder vectors, per-player match highlighting | |
 
 **The grading screen needs a change first.** `answer_key.json` holds only ranks, not which window each image shows. `grading-pack` must also write a `moments.json` (window and view), and list it in `OURS` in `grading.py`. Never regenerate a pack that already has grades. If grading is urgent, do it from the pictures now and don't wait for this.
 

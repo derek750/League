@@ -72,6 +72,8 @@ def test_search_filters_by_time_and_event(client):
 
 def test_search_says_what_is_wrong(client):
     assert "at least one player" in client.post("/api/search", json={"scene": {}}).json()["detail"]
+    clip = client.get("/api/games/demo-game-0/clip", params={"start": 400, "end": 430}).json()
+    assert client.post("/api/search", json={"scene": drawn(clip, [2]), "method": "mixed"}).status_code == 409
 
 
 def test_an_empty_map_has_every_building_standing(client):

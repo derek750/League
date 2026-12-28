@@ -256,6 +256,8 @@ export interface components {
             demo: boolean;
             /** Games */
             games: number;
+            /** Methods */
+            methods: ("simple" | "mixed")[];
             /**
              * Art
              * @description Whether Riot's pictures were fetched with `ghostline art`
@@ -592,6 +594,11 @@ export interface components {
         /** SearchRequest */
         SearchRequest: {
             scene: components["schemas"]["SceneDraft"];
+            /**
+             * Method
+             * @description Leave out for the best one available
+             */
+            method?: ("simple" | "mixed") | null;
             /**
              * K
              * @default 10

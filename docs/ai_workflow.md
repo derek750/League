@@ -53,8 +53,12 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 
 **People decided**
 - To build a frontend to replay, edit and search scenes, with a spectator-style HUD and practice-tool toggles, and to plan it before building.
+
 - To start building it, one commit per feature.
 
 **AI did**
 - Wrote the plan in `viewer/AGENT.md`: what the data can show, the API, and the phases.
 - Built replay, the scene editor and search from a scene, tested on made-up games because the dataset wasn't on that computer.
+
+**Mistakes caught by checks**
+- The encoder's search crashed on an M1 Mac, whose graphics chip lacks one operation. Rewritten with the same result.

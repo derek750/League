@@ -1,13 +1,14 @@
-import type { Scene } from "./api";
+import type { Method, Scene } from "./api";
 
 const EVENTS = { kill: "a kill", tower: "a tower", dragon: "a dragon", baron: "Baron", herald: "Herald", grub: "Voidgrubs" };
+const METHODS: Record<Method, string> = { mixed: "Best", simple: "Simple" };
 
 type Props = {
-  scene: Scene; change: (scene: Scene) => void;
+  scene: Scene; change: (scene: Scene) => void; methods: Method[]; method: Method; setMethod: (m: Method) => void;
   anyRole: boolean; setAnyRole: (any: boolean) => void; busy: boolean; onSearch: () => void;
 };
 
-export function SearchPanel({ scene, change, anyRole, setAnyRole, busy, onSearch }: Props) {
+export function SearchPanel({ scene, change, methods, method, setMethod, anyRole, setAnyRole, busy, onSearch }: Props) {
   const searched = scene.players.filter((p) => !p.hidden).length;
   const minute = (i: 0 | 1, value: string) => {
     if (value === "") return change({ ...scene, clock: null });
@@ -37,6 +38,14 @@ export function SearchPanel({ scene, change, anyRole, setAnyRole, busy, onSearch
           {Object.entries(EVENTS).map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}
         </select>
       </label>
+      {methods.length > 1 && (
+        <label className="row">
+          Search
+          <select value={method} onChange={(e) => setMethod(e.target.value as Method)}>
+            {methods.map((m) => <option key={m} value={m}>{METHODS[m]}</option>)}
+          </select>
+        </label>
+      )}
     </section>
   );
 }

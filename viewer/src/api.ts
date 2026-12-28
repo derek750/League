@@ -17,6 +17,7 @@ export type Keyframe = Schemas["Keyframe"];
 export type Ward = Schemas["Ward"];
 export type Team = Clip["players"][number]["team"];
 export type Role = Clip["players"][number]["role"];
+export type Method = Health["methods"][number];
 export type View = Clip["view"];
 
 /** A scene as the editor holds it, with every field the server would otherwise fill in. */
@@ -44,7 +45,7 @@ export const api = {
   map: () => call<Building[]>("/map"),
   games: (text: string) => call<GameSummary[]>(`/games?text=${encodeURIComponent(text)}`),
   game: (id: string, view: View) => call<Clip>(`/games/${encodeURIComponent(id)}/clip?view=${view}`),
-  search: (scene: Scene) => call<Moment[]>("/search", "POST", { scene }),
+  search: (scene: Scene, method: Method) => call<Moment[]>("/search", "POST", { scene, method }),
   scenes: () => call<SceneSummary[]>("/scenes"),
   scene: (id: string) => call<SavedScene>(`/scenes/${id}`),
   saveScene: (scene: Scene, id: string | null) => call<SavedScene>(id ? `/scenes/${id}` : "/scenes", id ? "PUT" : "POST", scene),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Building, type Clip, type Health, type Moment, type Scene, type SceneSummary, type View } from "./api";
+import { api, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type View } from "./api";
 import { ClipView, type Range } from "./ClipView";
 import { GameList } from "./GameList";
 import { amend, begin, commit, redo, undo } from "./history";
@@ -13,6 +13,7 @@ import { SearchPanel } from "./SearchPanel";
 
 const TABS = { games: "Games", scenes: "Scenes", results: "Results" };
 const COPY_S = 30;
+const ANYTHING: Method = "simple";
 
 /** A search result, with the scene that found it. */
 type Found = { moment: Moment; scene: Scene };
@@ -31,6 +32,7 @@ export function App() {
   const [opened, setOpened] = useState(0); // counts scenes opened, so each starts with a fresh clock
   const [scenes, setScenes] = useState<SceneSummary[]>([]);
   const [results, setResults] = useState<{ moments: Moment[]; scene: Scene } | null>(null);
+  const [method, setMethod] = useState<Method | null>(null);
   const [anyRole, setAnyRole] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export function App() {
   const search = () => {
     const wanted = anyRole ? { ...scene, players: scene.players.map((p) => ({ ...p, role: null })) } : scene;
     setBusy(true);
-    api.search(wanted)
+    api.search(wanted, method ?? health?.methods[0] ?? ANYTHING)
       .then((moments) => {
         setResults({ moments, scene });
         setTab("results");
@@ -142,7 +144,7 @@ export function App() {
           </div>
           {scene.origin && <p className="notice">Edited copy of a moment, not what happened</p>}
           <SearchPanel
-            scene={scene} change={change}
+            scene={scene} change={change} methods={health?.methods ?? []} method={method ?? health?.methods[0] ?? ANYTHING} setMethod={setMethod}
             anyRole={anyRole} setAnyRole={setAnyRole} busy={busy} onSearch={search}
           />
         </SceneView>

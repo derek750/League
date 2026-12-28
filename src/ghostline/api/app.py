@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ghostline import art, demo
-from ghostline.api.finder import Finder
+from ghostline.api.finder import Finder, Method
 from ghostline.api.library import Library, UnknownGame, empty_map
 from ghostline.api.scenes import SceneStore, UnknownScene
 from ghostline.api.schemas import Building, Clip, GameSummary, Moment, Scene, SceneDraft, SceneSummary
@@ -23,11 +23,13 @@ BUILT = Path(__file__).resolve().parents[3] / "viewer" / "dist"
 class Health(BaseModel):
     demo: bool
     games: int
+    methods: list[Method]
     art: bool = Field(description="Whether Riot's pictures were fetched with `ghostline art`")
 
 
 class SearchRequest(BaseModel):
     scene: SceneDraft
+    method: Method | None = Field(None, description="Leave out for the best one available")
     k: int = Field(10, ge=1, le=50)
 
 
@@ -47,7 +49,7 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> Health:
-        return Health(demo=library.n == demo.NAME, games=library.games.height, art=pictures.exists())
+        return Health(demo=library.n == demo.NAME, games=library.games.height, methods=finder.methods, art=pictures.exists())
 
     @app.get("/api/games")
     def games(text: str = "", limit: int = 100) -> list[GameSummary]:
@@ -63,8 +65,11 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
 
     @app.post("/api/search")
     def search(request: SearchRequest) -> list[Moment]:
+        method = request.method or finder.methods[0]
+        if method not in finder.methods:
+            raise HTTPException(409, "That search needs a trained encoder, and there isn't one here")
         try:
-            return finder.find(request.scene, request.k)
+            return finder.find(request.scene, method, request.k)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
