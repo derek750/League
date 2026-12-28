@@ -1,6 +1,6 @@
 # Search by movement and game state
 
-**Status:** Proposal, in four steps. Nothing is built yet. Each step is useful by itself, and what we learn from one decides the details of the next.
+**Status:** Steps 1 to 3 are built and pass `ghostline scoreboard`. Step 4 is not started, because it needs coaches. Coaches have not yet seen steps 1 to 3 either, so we don't know whether they are useful. See [Results](#results) and [Decisions](#decisions).
 
 ## Why
 
@@ -35,7 +35,7 @@ Add one line to each result:
 
 Below it, list who took what during the window, such as "18:12 · They took dragon" and "18:17 · We destroyed a tower".
 
-**Where it comes from.** Replay each game's events once and keep the state for every second.
+**Where it comes from.** `ghostline windows` replays each game's cleaned events once and keeps the state for every second.
 
 | Signal | Source |
 |---|---|
@@ -50,7 +50,7 @@ Below it, list who took what during the window, such as "18:12 · They took drag
 - Every dragon, Baron and Herald kill had a spawn event before it.
 - Of about 2,250 elemental drake spawns, 25 had no countdown. Show "unknown" for those.
 - On respawns, the spawn event comes about 6 seconds before the countdown ends for dragons, and 20 seconds before for Baron.
-- `clean.py` keeps the spawn events but drops the countdown's monster and seconds, so it needs a small change.
+- `clean.py` keeps the countdown's monster and seconds in the `events` table.
 
 **Keep every signal as a plain value**, such as 3 drakes or 30 seconds, not as a vector. Then it can be checked exactly and shown beside the result. Vectors are only for movement.
 
@@ -61,7 +61,7 @@ Below it, list who took what during the window, such as "18:12 · They took drag
 
 **Done when** the line is right on a set of moments checked by hand, and coaches say it helps them judge a result.
 
-**Decide in this step:** does "spawned" mean the spawn event or the end of the countdown? Check a few against video if we can.
+**Decided:** "spawned" means the end of the countdown. See [Decisions](#decisions).
 
 ## Step 2: filter by situation
 
@@ -117,9 +117,7 @@ Step 1 avoids all this by describing the start of the window and saying so. From
 
 **Done when** the example at the top returns setups that fit, including ones where nobody took dragon.
 
-**Decide in this step**
-- Does `elemental_drakes: 2` mean exactly two, or at least two?
-- Both teams often take some of the grubs (24 of 45 games in a sample). How should "who took grubs" work?
+**Decided:** `elemental_drakes: 2` means exactly two, and `[2, 4]` means two to four. For grubs, `us` means we took at least one, whatever they did. See [Decisions](#decisions).
 
 **Tests:** a trade between two sides, an event exactly at the start or end of a play, an event inside the window but outside the play, a tower that respawned, an unknown timer, and swapped sides. Reject misspelt fields, which `sketch.py` ignores today. Changing later events must never change an earlier state.
 
@@ -154,11 +152,11 @@ score = 0.7 × movement similarity + 0.3 × situation similarity
 
 - **Movement** is whichever search we use after the blind grading: the simple search, or its mix with encoder v16. Its cost must first be converted to a 0 to 1 scale.
 - **Situation** is the average over the preferred conditions only. Conditions under `state` have already done their job as filters.
-- **The weights are a first guess.** With no preferences, skip this score and keep the current ranking.
+- **The weights are a first guess** and have not been tuned. With no preferences, the score is skipped and the ranking is the old one.
 
 Keep the situation out of the encoder, so it doesn't need retraining. A learned situation vector is worth trying only if this simple score falls short.
 
-**Decide in this step:** what to tune the weights on. Simulated sketches have no situation yet, but could take one from the moment they were made from.
+**Still open:** what to tune the weights on. Simulated sketches have no situation of their own, and one copied from the hidden moment would only reward asking about it. Coaches' judgements are the honest source.
 
 **Done when** a blind grading asks "does the movement match?" and "does the situation match?", and more of the top ten satisfy both than with movement alone, without making the movement matches worse.
 
@@ -202,6 +200,7 @@ Measured on a sample of 20 series.
 
 One vector per team could help find similar formations. Try it only if movement search misses matches that look obvious to a coach. A coach often draws two or three players, and one vector would sum up all five. The first encoder had a similar problem with one vector for all ten players: it found the original moment in the top 10 for 60% of test sketches, against 85% for v16. See `encoder_trials.md`.
 
+@RESULTS@
 ## Data rules
 
 Tests use made-up games. State timelines and any trained weights stay in `artifacts/`.

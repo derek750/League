@@ -134,13 +134,14 @@ class Situations:
     towers: np.ndarray  # [rows, side] that side's towers now down
     taken: np.ndarray  # [rows, len(TAKEN), side] how many taken up to and including this second, all games so far
     last: np.ndarray  # [rows] the last row of the same game
+    newest: np.ndarray  # [rows] the game's place, 0 for the newest
 
     @classmethod
     def empty(cls, rows: int) -> "Situations":
         small = lambda *shape: np.full((rows, *shape), UNKNOWN, np.int8)
         return cls(
             small(3), np.full((rows, 3), UNKNOWN, np.int16), small(2), small(2), small(2),
-            np.zeros((rows, len(TAKEN), 2), np.int32), np.arange(rows),
+            np.zeros((rows, len(TAKEN), 2), np.int32), np.arange(rows), np.zeros(rows, np.int32),
         )  # fmt: skip
 
     def save(self, out: Path) -> None:
@@ -165,8 +166,10 @@ class Situations:
 
 
 def build(rows: int, games: list[dict], events: dict[str, list[dict]], sides: dict[str, dict]) -> Situations:
-    """games need game_id, offset and duration_s. Each game's events must be in game-clock order."""
+    """games need game_id, offset and duration_s, oldest first. Events are in game-clock order."""
     out = Situations.empty(rows)
+    for place, game in enumerate(reversed(games)):
+        out.newest[game["offset"] : game["offset"] + game["duration_s"] + 1] = place
     for game in games:
         first, length, key = game["offset"], game["duration_s"] + 1, game["game_id"]
         replay, todo, at = Replay(sides[key]), events.get(key, []), 0

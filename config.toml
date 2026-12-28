@@ -97,9 +97,14 @@ baron = 20
 first_herald = 3
 herald = 3
 
+[prefer]              # ranking by situation: how much movement counts against it
+movement_weight = 0.7
+timer_reach_s = 60    # a preferred spawn timer this far off scores nothing
+
 [scoreboard]
 sketches = 2000       # hidden plays, all from validation games
 timer_slack_s = 10    # "dragon in 30s" asks for 20 to 40
+workers = 10          # searches run at once, each on one core
 
 # Encoder versions to compare on validation games with `ghostline trial`. Each adds one
 # technique to the one before. The test games are not used here.

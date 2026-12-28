@@ -14,7 +14,7 @@ import polars as pl
 import torch
 
 from ghostline import config, gamestate, search, sketch as sk
-from ghostline.evaluate import fake_sketches, load_part, rank_of
+from ghostline.evaluate import fake_sketches, load_part, load_situations, rank_of
 from ghostline.feed import game_events, read_envelopes
 from ghostline.parallel import run_all
 from ghostline.windows import folder, split_of
@@ -176,26 +176,26 @@ def _chunk(job: tuple) -> list[tuple]:
     torch.set_num_threads(1)
     timeline, index = load_part(n, "validation")
     items = fake_sketches(timeline, index, config.load()["scoreboard"]["sketches"])[first:last]
-    states = search.load_situation(n, "validation") if hasattr(search, "load_situation") else None
-    method = search.Baseline(timeline, index) if states is None else search.Baseline(timeline, index, states)
+    states = load_situations(n, "validation")
+    method = search.Baseline(timeline, index, states)
     everything, most, out = np.ones(len(index.row), bool), max(config.load()["evaluate"]["ks"]), []
     for item in items:
-        plain = rank_of(index.distinct(method.costs(item["sketch"]), everything, most), index, item)
-        asked, kept, rank = None, None, plain
-        if states is not None:
-            window = int(np.flatnonzero(showing(index, item))[0])
-            row = int(index.row[window] - index.start[window]) + item["play"][0]
-            asked = situation_of(states.read(row), item["view"])
-            costs = method.costs(replace(item["sketch"], state=sk.parse_state(asked)))
-            kept = bool(np.isfinite(costs[item["view"]][showing(index, item)]).any())
-            rank = rank_of(index.distinct(costs, everything, most), index, item)
-        out.append((plain or 10**6, rank or 10**6, kept, len(asked or {})))
+        points = method.point_costs(item["sketch"])  # the same drawing, searched twice
+        plain = rank_of(index.distinct(method.match(item["sketch"], points).cost, everything, most), index, item)
+        here = showing(index, item)
+        window = int(np.flatnonzero(here)[0])
+        row = int(index.row[window] - index.start[window]) + item["play"][0]
+        asked = situation_of(states.read(row), item["view"])
+        costs = method.match(replace(item["sketch"], state=sk.parse_state(asked)), points).cost
+        kept = bool(np.isfinite(costs[item["view"]][here]).any())
+        rank = rank_of(index.distinct(costs, everything, most), index, item)
+        out.append((plain or 10**6, rank or 10**6, kept, len(asked)))
     return out
 
 
 def plays(n: int | None) -> dict:
     """Hide a real play, then search for it with a rough sketch, without and with its situation."""
-    total, workers = config.load()["scoreboard"]["sketches"], config.load()["workers"]
+    total, workers = config.load()["scoreboard"]["sketches"], config.load()["scoreboard"]["workers"]
     cuts = np.linspace(0, total, 4 * workers + 1).astype(int)
     with ProcessPoolExecutor(workers) as pool:
         found = [r for chunk in pool.map(_chunk, [(n, a, b) for a, b in zip(cuts, cuts[1:])]) for r in chunk]
@@ -204,7 +204,7 @@ def plays(n: int | None) -> dict:
     draws = np.random.default_rng(config.load()["seed"]).integers(0, len(found), (2000, len(found)))
     gain = (asked <= 10).astype(float) - (plain <= 10)
     low, high = np.quantile(gain[draws].mean(1), [0.025, 0.975])
-    kept = [r[2] for r in found if r[2] is not None]
+    kept = [r[2] for r in found]
     return {
         "sketches": len(found), "movement": float((plain <= 10).mean()), "situation": float((asked <= 10).mean()),
         "gain": [float(gain.mean()), float(low), float(high)],
@@ -225,19 +225,21 @@ def report(result: dict) -> str:
         total = sum(c.values())
         if total:
             lines.append(f"  {name:<30}{c['right'] / total:8.2%}  of {total:>6}   wrong {c['wrong']:>5}  unknown {c['unknown']:>5}")
-    built = p["kept"][1] > 0
     lines.append(f"\nPlay found in the top 10, {p['sketches']} simulated sketches of validation games")
     lines.append(f"  movement alone                {p['movement']:8.1%}")
-    lines.append(f"  movement and situation        {p['situation']:8.1%}" if built else "  movement and situation        not built")
+    lines.append(f"  movement and situation        {p['situation']:8.1%}")
     gain, low, high = p["gain"]
-    lines.append(f"  gain {gain:+.1%}, 95% interval {low:+.1%} to {high:+.1%}   {verdict(built and low > 0)}")
-    lines.append(f"\nPlay kept by the situation filter")
-    share = p["kept"][0] / p["kept"][1] if built else 0
-    lines.append(f"  {p['kept'][0]} of {p['kept'][1]}   {share:.2%}   {verdict(built and share >= 0.99)}" if built else "  not built   FAIL")
+    lines.append(f"  gain {gain:+.1%}, 95% interval {low:+.1%} to {high:+.1%}   {verdict(low > 0)}")
+    share = p["kept"][0] / p["kept"][1]
+    lines.append("\nPlay kept by the situation filter")
+    lines.append(f"  {p['kept'][0]} of {p['kept'][1]}   {share:.2%}   {verdict(share >= 0.99)}")
     return "\n".join(lines)
 
 
 def run(n: int | None) -> None:
-    result = {"facts": facts(n), "plays": plays(n)}
+    with ProcessPoolExecutor(1) as beside:  # the two checks don't depend on each other
+        checking = beside.submit(facts, n)
+        found = plays(n)
+        result = {"facts": checking.result(), "plays": found}
     (folder(n, "scoreboard") / "results.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     print(report(result))
