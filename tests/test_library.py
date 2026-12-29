@@ -24,6 +24,14 @@ def test_games_are_newest_first_and_can_be_searched(library):
     assert library.summaries("nobody") == []
 
 
+def test_patch_search_is_exact_across_match_and_riot_names(library):
+    assert library.summaries("patch 26.4") == library.summaries("16.4") == library.summaries()
+    library._rows[GAME]["patch"] = "16.14"
+    assert [g.id for g in library.summaries("26.1")] == []
+    assert [g.id for g in library.summaries("demo 26.14")] == [GAME]
+    assert library.clip(GAME, 0, 30).timer_patch == "16.1"
+
+
 def test_a_clip_covers_exactly_the_seconds_asked_for(library):
     clip = library.clip(GAME, 415, 445)
     assert (clip.start, clip.end) == (415, 445)
@@ -101,6 +109,10 @@ def test_rules_depend_on_the_patch():
     assert rules.for_patch("15.3")["first"]["grub"] == 360
     assert rules.for_patch("25.10")["first"]["grub"] == 480
     assert rules.for_patch("26.2")["first"]["baron"] == rules.for_patch("16.2")["first"]["baron"] == 1200
+    assert rules.for_patch("25.08")["first"]["atakhan"] == 1200
+    assert rules.for_patch("25.9")["first"]["baron"] == 1500
+    assert "atakhan" not in rules.for_patch("26.1")["first"]
+    assert rules.for_patch("17.1") is None
     assert rules.for_patch("14.1") is None and rules.for_patch(None) is None
 
 

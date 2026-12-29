@@ -58,14 +58,19 @@ def _patches() -> list[dict]:
     return tomllib.loads(Path(__file__).with_name("rules.toml").read_text())["patch"]
 
 
-def for_patch(patch: str | None) -> dict | None:
-    """The rules for a patch, or None if it is unknown or older than all we have.
-
-    2025 patches are written both 15.x and 25.x, and 2026 both 16.x and 26.x.
-    """
-    found = re.match(r"(\d+)\.(\d+)", patch or "")
+def patch_number(patch: str | None) -> tuple[int, int] | None:
+    """Compare match and Riot patch names, e.g. 16.1 and 26.1."""
+    found = re.fullmatch(r"(\d+)\.(\d+)(?:\.\d+)*", patch or "")
     if not found:
         return None
     major, minor = int(found[1]), int(found[2])
-    version = [major - 10 if major >= 25 else major, minor]
-    return next((p for p in reversed(_patches()) if p["from"] <= version), None)
+    return (major - 10 if major in (25, 26) else major, minor)
+
+
+def for_patch(patch: str | None) -> dict | None:
+    """Use the most recent rules in this season, never carry them into an unknown season."""
+    version = patch_number(patch)
+    if version is None:
+        return None
+    major, minor = version
+    return next((p for p in reversed(_patches()) if p["from"][0] == major and p["from"][1] <= minor), None)

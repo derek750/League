@@ -29,6 +29,7 @@ class Health(BaseModel):
 
 class SearchRequest(BaseModel):
     scene: SceneDraft
+    other_games: bool = False
     method: Method | None = Field(None, description="Leave out for the best one available")
     k: int = Field(10, ge=1, le=50)
 
@@ -69,7 +70,7 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
         if method not in finder.methods:
             raise HTTPException(409, "That search needs a trained encoder, and there isn't one here")
         try:
-            return finder.find(request.scene, method, request.k)
+            return finder.find(request.scene, method, request.k, other_games=request.other_games)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 

@@ -45,7 +45,7 @@ export const api = {
   map: () => call<Building[]>("/map"),
   games: (text: string) => call<GameSummary[]>(`/games?text=${encodeURIComponent(text)}`),
   game: (id: string) => call<Clip>(`/games/${encodeURIComponent(id)}/clip`),
-  search: (scene: Scene, method: Method) => call<Moment[]>("/search", "POST", { scene, method }),
+  search: (scene: Scene, method: Method, otherGames: boolean) => call<Moment[]>("/search", "POST", { scene, method, other_games: otherGames }),
   scenes: () => call<SceneSummary[]>("/scenes"),
   scene: (id: string) => call<SavedScene>(`/scenes/${id}`),
   saveScene: (scene: Scene, id: string | null) => call<SavedScene>(id ? `/scenes/${id}` : "/scenes", id ? "PUT" : "POST", scene),

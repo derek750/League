@@ -32,10 +32,13 @@ class Finder:
         """Best first."""
         return [m for m in ("mixed", "simple") if m in self.searches]
 
-    def find(self, scene: SceneDraft, method: Method, k: int) -> list[Moment]:
+    def find(self, scene: SceneDraft, method: Method, k: int, *, other_games: bool = False) -> list[Moment]:
         sketch = to_sketch(scene)
+        allowed = self.index.allowed(sketch)
+        if other_games and scene.origin:
+            allowed &= (self.index.table["game_id"] != scene.origin.game_id).to_numpy()
         with self._one_at_a_time:
-            hits = self.index.distinct(self.searches[method].costs(sketch), self.index.allowed(sketch), k)
+            hits = self.index.distinct(self.searches[method].costs(sketch), allowed, k)
         out = []
         for rank, h in enumerate(hits, 1):
             w = self.index.table.row(h.window, named=True)
