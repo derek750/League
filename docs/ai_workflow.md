@@ -240,3 +240,10 @@ reader and the majority against saved predictions, separating random and
 targeted games. On the random sample the combined joint model matched all
 13 majority holds and missed seven non-holds. No human answers were supplied.
 
+### Discovering strategies from movement
+
+The user allowed alternatives to the four rule labels. Added net displacement
+and deviation from team movement to the measured features. Rebuilt both the
+20-series and full train/validation measurements and retained the corresponding
+masked measurements for a second check on the new classifier.
+

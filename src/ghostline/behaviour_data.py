@@ -142,7 +142,8 @@ def run(n):
     hidden = positions.filter(keep[positions["row"].to_numpy()])
     del positions
     masked = build_timeline(size, hidden, segments=segments)
-    after = phase_labels(index, measurements(index, masked, segments, settings), settings)
+    hidden_values = measurements(index, masked, segments, settings)
+    after = phase_labels(index, hidden_values, settings)
     visits = index["visits"].to_numpy()
     report = {
         "approaches": count, "team_windows": len(index), "active_phases": int((visits >= 0).sum()),
@@ -152,6 +153,7 @@ def run(n):
     }
     index.write_parquet(out / "windows.parquet")
     np.savez_compressed(out / "measurements.npz", **values)
+    np.savez_compressed(out / "hidden_measurements.npz", **hidden_values)
     np.savez_compressed(out / "weak.npz", **targets)
     (out / "measurement.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report))

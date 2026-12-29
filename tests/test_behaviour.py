@@ -24,6 +24,8 @@ def test_grouping_and_individual_directions():
     result = measure(t, PIT, RADIUS)
     assert result["involved"].tolist() == [True, True, True, False, False]
     assert result["pit"][:3] == pytest.approx([2000, 1000, 0])
+    assert result["displacement"][:3] == pytest.approx([2000, 1000, 0])
+    assert result["divergence"][:3] == pytest.approx([5000 / 3, 4000 / 3, 1000 / 3])
     assert result["spread"][:3] == pytest.approx([3000, 3000, 2000])
     assert result["cohesion"][:3] == pytest.approx([2500, 2000, 1500])
     assert np.isnan(result["pit"][3:]).all()
@@ -65,6 +67,7 @@ def test_broken_tracks_never_look_like_leaving(break_kind):
         t.uv[5, 0] = to_uv(1000, 1000)
     result = measure(t, PIT, RADIUS)
     assert result["involved"][0]
+    assert np.isnan(result["divergence"][0]) and np.isnan(result["displacement"][0])
     assert np.isnan([result[key][0] for key in ("pit", "enemy", "cohesion", "spread")]).all()
     assert result["cohesion"][1:3] == pytest.approx([1000, 1000])
 

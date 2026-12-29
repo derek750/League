@@ -62,8 +62,12 @@ def measure(
         walking = (steps <= clean["jump_speed"] + clean["jump_slack"]).all(axis=0)
         tracked = involved & known[:, :5].all(axis=0) & walking
     spread = _spread(at, tracked)
-    enemy = _enemy_projection(xy[0], at[1] - at[0], known[0], radius)
+    movement = at[1] - at[0]
+    enemy = _enemy_projection(xy[0], movement, known[0], radius)
+    centre = np.where(tracked[:, None], movement, 0).sum(0) / max(1, tracked.sum())
     return {
+        "displacement": np.where(tracked, np.linalg.norm(movement, axis=1), np.nan),
+        "divergence": np.where(tracked, np.linalg.norm(movement - centre, axis=1), np.nan),
         "start_distance": distance[0],
         "end_distance": distance[1],
         "pit": np.where(tracked, distance[0] - distance[1], np.nan),
