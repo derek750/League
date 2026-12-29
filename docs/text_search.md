@@ -1,0 +1,169 @@
+# Search by sentence
+
+**Status:** Built on 28 December 2026, except that the language model has never been asked anything, because there is no key yet. See [Results](#results).
+
+## Why
+
+Coaches can search by drawing, or by writing a JSON situation. They think in sentences:
+
+> "back off from dragon and traded for baron"
+
+This adds a search box where a sentence finds the moments. Version 1 uses **only the sentence**. The drawing is ignored, and combining the two comes later.
+
+## Decisions
+
+| Question | Decision |
+|---|---|
+| How is the sentence understood? | Claude turns it into a strict query, reached through OpenRouter. It also decides what words like "traded" mean |
+| How does Ghostline get access? | An OpenRouter key, `OPENROUTER_API_KEY`, in the `.env` file at the repo root. Coaches never sign in |
+| May OpenRouter and the model's provider keep the sentence? | Yes. No privacy limits on routing |
+| What does "traded" usually mean? | Each side takes one: we took Baron while giving them dragon |
+| Where does the coach type it? | The viewer and the command line |
+| Are the tactic labels ready? | Assumed to work. They are being built separately, see [game-state search](game_state_search.md), step 4 |
+
+## How it works
+
+```
+sentence ──Claude, through OpenRouter──> query (fixed fields) ──local search──> moments
+```
+
+Only the sentence and our fixed instructions are sent. Match data, results and drawings never leave the computer.
+
+"Back off from dragon and traded for Baron" becomes:
+
+| Step | What must happen |
+|---|---|
+| 1 | We `back_off` at dragon |
+| 2, any order, within 120 s of step 1 | We take Baron **and** they take dragon |
+
+The coach sees this above the results, so a misreading is visible:
+
+> **Understood as:** we backed off from dragon → we took Baron and they took dragon
+> **Not searched:** any part of the sentence we can't search, such as "through the jungle"
+
+"Backed off and took Baron" has no "traded", so step 2 needs only our Baron.
+
+## What the current labels give
+
+Measured on 28 December 2026 on every game, with `sequence.parquet` from `ghostline behaviour-trial --geometry-only`:
+
+| Search | Matches | Possible |
+|---|---|---|
+| We backed off from dragon → we took Baron and they took dragon | **0** | 46 |
+| We backed off from dragon → we took Baron | 1 | 245 |
+| We backed off from dragon | 50 | not shown |
+| We took Baron and they took dragon, with no tactic | 353 | 0 |
+| We held at dragon → we took dragon | 2,250 | 1,941 |
+
+So **the example finds nothing certain today**. `back_off` is rare: 54 of 30,235 movement phases. The main reason is missing positions: 17,206 phases have too few tracked players to label at all.
+
+Results come in two groups, never mixed:
+1. **Matches**: every part is confirmed.
+2. **Possible**: the rest of the play is confirmed and we were at dragon, but the data can't tell what we did there. Each says so.
+
+A visit whose last phase is `hold`, `turn` or `split` is never "possible" for a back-off search. A search for a tactic alone has no "possible" group, because nothing about those moments would be confirmed.
+
+The trained geometry models label more back-offs (184 to 216 phases) and give the example 1 match and 44 possible. They were trained to copy the movement rules and no person has checked them, so the rules are the default. `tactics` in `config.toml` switches between them.
+
+Labels cover train and validation games only, so searches with a tactic leave out the 288 newest games, and say so. Searches for objectives alone cover every game.
+
+## Build
+
+### 1. The query and local search: new `src/ghostline/plays.py`
+
+- Pydantic `Query`:
+  - `steps`: in order. Each has `actions` (who, `hold`, `turn`, `back_off` or `split`, at dragon or Baron) and `taken` (kind, by `us`, `them`, `either` or `neither`). Everything in one step may happen in any order.
+  - `state`: team conditions, such as "enemy on three drakes".
+  - `from_minute`, `to_minute`: a game-time range.
+  - `ignored`: words that couldn't be searched.
+- `load_tactics(n)`: the **only** place that reads the tactic labels, from `artifacts/behaviour/<tactics_from>/sequence.parquet`. `[ask]` in `config.toml` names the folder and the column, so a better model is a settings change.
+- `Plays(states, games, tactics).find(query)`: checks both sides of every game.
+  - Each step must finish within `within_s` of the one before. Nothing crosses into another game.
+  - Two starts that lead to the same ending count once, keeping a confirmed start over an unclear one, then the later. Plays of one game that start within `merge_s` (60 s) are one moment, as in the other searches.
+  - Movement phases overlap by 5 s, so a team's next move may start up to one phase before its last one ended.
+  - Newest games first, the existing rule when nothing is drawn.
+- Reuse `Situations.taken` for who took what, `sketch.parse_state` and `situation.fits` for conditions (read when the play starts), and `search.TOOK` and `search.clock` for wording.
+- Asking for a tactic at Baron says that it isn't worked out yet. It is never quietly dropped.
+
+Each play has its game, side, start and end. A later version can turn those into rows for `Baseline` to filter on, the way `situation.happened` works now, to combine text with a drawing.
+
+### 2. Reading the sentence: new `src/ghostline/ask.py`
+
+- `read(sentence) -> Query`: one `httpx` POST to `https://openrouter.ai/api/v1/chat/completions`. `httpx` moves from a test dependency to a normal one. At most 300 characters. Repeated sentences are remembered while the server runs.
+- Model `anthropic/claude-opus-5.6` at low reasoning effort, both set in `config.toml`. OpenRouter lists hundreds of others, so trying a different one is a settings change plus another live reading check.
+- **The form:** `response_format` with a strict JSON schema made from `Query`. OpenRouter says some providers treat a schema only as a strong hint, so:
+  - Send `require_parameters: true`, which skips providers that don't support it.
+  - Check every reply against `Query` ourselves. One that doesn't fit is an error, never a guess.
+- **Routing:** any provider of the model that supports the form, so a search still works when one is down. On 28 December 2026 those were Anthropic, AWS, Google and Azure.
+- Never send the optional `HTTP-Referer` header. It creates a public page for the app on OpenRouter.
+- The instructions define each tactic and objective, "we" as the searching team, "traded" as each side taking one, and that anything it can't express goes in `ignored`.
+- The key comes from the environment, or else from `.env`, the way `config.data_dir` finds `STL_DATA_DIR`. It is sent only to OpenRouter, and never printed, logged or sent to the viewer.
+- Clear messages for: no key, a rejected key (401), no credits (402), blocked or over the key's limit (403), too many requests (429), model down (502), no provider available (503), no internet, a declined, cut-off or invalid answer, and nothing searchable.
+
+### 3. Command line
+
+```bash
+uv run ghostline ask "back off from dragon and traded for baron" -k 10 --series 20
+```
+
+It prints what was understood, then both groups with the time of each step.
+
+### 4. Server
+
+- `POST /api/ask` with `{text, k}` returns `understood`, `ignored`, `matches`, `possible`, the total of each, and `unchecked_games`: how many have no tactic labels.
+- `Moment` gains `steps`, such as "21:14 We backed off from dragon". `score` may be empty, because nothing was drawn.
+- Files: `api/schemas.py`, `api/app.py`, `api/finder.py`. `/api/search` keeps the same behaviour.
+
+### 5. Viewer
+
+- New `AskBox.tsx` at the top of the sidebar: a text box, Enter to search, and a note that the sentence is sent to Claude through OpenRouter and the drawing isn't used.
+- `MomentList.tsx` shows "Understood as", "Not searched", the two groups and each moment's steps.
+- Clicking a moment opens the replay from just before step 1 to just after the last step.
+- `App.tsx` must allow a result with no scene behind it. Then run `npm run types`.
+
+### 6. Settings and documents
+
+- `[ask]` in `config.toml`: `model`, `effort`, `max_tokens`, `timeout_s`, `longest`, `within_s = 120`, `lead_s = 5`, `tactics_from`, `tactics`. The 120 s is a first guess.
+- Update `AGENT.md`, `viewer/AGENT.md`, `game_state_search.md` and `ai_workflow.md`. State plainly that the sentence goes to OpenRouter and the provider it picks, and may be kept.
+
+## Not in version 1
+
+Drawing plus text, team or player names, spawn timers, tactics at Baron, and follow-up questions. Except for the drawing, asking for one puts it under "Not searched".
+
+## Done when
+
+1. **Search tests pass**, on made-up games with no network: the example sentence's query, the trade in either order, Baron too late, Baron before the back-off, sides swapped, "neither", unclear goes to "possible", `hold` never does, two starts with one ending, the end of a game, and missing label files.
+2. **Reading tests pass** with a fake client: each error message, the length limit, that only the sentence and the fixed instructions are sent, and that the key never appears in an error or a reply to the viewer.
+3. **A live reading check passes.** 30 hand-written sentences with expected queries, including the example and rewordings of it. The example and its rewordings must all be right, 27 of 30 overall, and no condition lost without being listed. It is skipped unless switched on with `GHOSTLINE_LIVE=1`, because it costs money (estimated at about a cent a sentence).
+4. **Real data agrees**, on 20 series first, then all. The example should give the counts above. Found plays are compared with the cleaned events: who took what, and when.
+5. **The viewer works**: `npm run check`, `npm test`, then the sentence typed in the running app and a result opened.
+6. **Nothing else moved**: the full `uv run pytest` passes, and the 20 sketches give the same results as before.
+
+## Results
+
+| Check | Result on 28 December 2026 |
+|---|---|
+| 1. Search tests | Pass |
+| 2. Reading tests, with a stand-in for OpenRouter | Pass |
+| 3. Live reading check | **Not run.** It needs a key: `GHOSTLINE_LIVE=1 uv run pytest tests/test_ask_live.py -s` |
+| 4. Real data | Who took dragon and Baron, and when, matched the cleaned events in all 60 plays compared: the 46 for the example and 14 others |
+| 5. Viewer | Works in Chrome with real games. The model's reply was a stand-in |
+| 6. Nothing else moved | All other tests pass. The top 10 for each of the 20 sketches are identical on 20 series |
+
+Until check 3 passes, we don't know how well sentences are understood. Coaches have not tried it.
+
+## Needed first
+
+- **An API key**, for the live check and real use. Everything else can be built and tested without it.
+  1. Create an account at https://openrouter.ai, add credits and create a key.
+  2. Add it to `.env` at the repo root, next to `STL_DATA_DIR`:
+
+     ```
+     OPENROUTER_API_KEY=your-key-here
+     ```
+
+  Git ignores `.env`. Never put the key in code, documents, the viewer or a chat. Set a low credit limit on the key, and give each person who runs Ghostline their own key, so one can be cancelled without affecting the others.
+
+A separate worktree needs its own `.env`.
+
+Checked against OpenRouter's documentation and model list on 28 December 2026. No request has been sent yet.

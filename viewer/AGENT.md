@@ -34,6 +34,7 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 | `src/ghostline/demo.py` | The made-up games |
 | `src/ghostline/api/library.py` | Games and clips: positions with their source, the running score, buildings, timers |
 | `src/ghostline/api/finder.py` | Search from a scene. Adds the encoder when a trained one is here |
+| `viewer/src/AskBox.tsx`, `MomentList.tsx` | Searching with a sentence, and what it found. See `docs/text_search.md` |
 | `src/ghostline/api/scenes.py` | Saved scenes, and turning one into a sketch |
 | `src/ghostline/api/rules.toml` | Spawn times and minion waves by patch |
 | `viewer/src/playback.ts` | What a clip shows at one moment. The honesty rules live here |
@@ -178,6 +179,7 @@ viewer/ (Vite, React, TypeScript)  ->  HTTP on 127.0.0.1  ->  src/ghostline/api/
 | `GET /api/map` | Every building, for an empty scene |
 | `GET /api/games/{game_id}/clip?start=&end=&view=` | Per-second positions with their source, events, HUD state |
 | `POST /api/search` | Sketch, method, k and filters. Returns moments with score, coverage and events |
+| `POST /api/ask` | A sentence and k. Returns how it was understood, what wasn't searched, and the certain and possible moments. The drawing isn't used |
 | `GET`, `POST /api/scenes` | List and create scenes |
 | `GET`, `PUT`, `DELETE /api/scenes/{id}` | Read, save and delete one |
 | `POST /api/feedback`, `DELETE /api/feedback/{id}` | Not built. Mark a result, or undo |
@@ -190,7 +192,7 @@ Define request and response types once with Pydantic and generate the TypeScript
 
 - The server binds to `127.0.0.1` only. Don't deploy it, tunnel it or load match data into a hosted service.
 - Scenes forked from real games, feedback and grades are derived data. Save them under `artifacts/viewer/`, never in git.
-- No analytics or error reporting that sends anything out.
+- No analytics or error reporting that sends anything out. The one thing sent is a sentence typed into the search box, which goes from the server to OpenRouter. The browser never gets the key.
 - UI tests use made-up fixtures.
 - Champion icons and the map are Riot's. Don't commit them: fetch them into `artifacts/assets/`, and keep a plain fallback like `render.py`. Check Riot's fan content policy and the hackathon rules before using them, and show Riot's notice.
 

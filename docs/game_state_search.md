@@ -6,6 +6,8 @@
 
 Our goal is to help coaches find and compare how pro teams respond to the same tactical situation. A coach can sketch a movement, specify which facts must match and review different decisions and outcomes side by side. For example, with the enemy on three drakes, when did teams keep attacking dragon, turn to fight or back away? Including failed attempts lets coaches study the choices teams made even when nobody secured the objective.
 
+To ask in plain words instead of JSON, see [search by sentence](text_search.md).
+
 A drawn path says where players moved, not why. The same four players walking into river could be setting up for dragon, contesting it, or chasing after a fight.
 
 A coach wants to ask:
