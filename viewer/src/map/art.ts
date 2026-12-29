@@ -4,6 +4,8 @@ export const portrait = (champion: string): string => `/art/champions/${slug(cha
 
 export const ultimate = (champion: string): string => `/art/ults/${slug(champion)}.png`;
 
+export const item = (name: string): string => `/art/items/${slug(name)}.png`;
+
 export const drake = (element: string): string => `/art/drakes/${element}.png`;
 
 const loaded = new Map<string, HTMLImageElement>();

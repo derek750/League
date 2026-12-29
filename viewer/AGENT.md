@@ -12,7 +12,7 @@ Read the root `AGENT.md` first. Its data rules apply here too. This file is both
 | 1. Replay | Built, on made-up games. Not yet run on real ones |
 | 2. Search | Built, on made-up games. Not yet run on real ones. Drawings and notes belong to scenes, so copy a clip to mark it |
 | 3. Grade | Not started |
-| 4. Full HUD and layers | Partly built: kill feed, pit timers and toggles. No bottom scoreboard, because gold, items and CS wait for phase 0 |
+| 4. Full HUD and layers | Partly built: kill feed, pit timers and toggles. Gold and items are on the player cards. No bottom scoreboard or CS |
 | 5. Practice tool | Partly built: copying a moment, wards, shapes, text, buildings, undo, simulated minions in replays. No dummies, jungle camps, elemental terrain or ward list |
 
 ## Run it
@@ -71,6 +71,8 @@ Only about half of player-time is known. Replay glides a champion across a gap o
 **Vision** (Blue, Red, All, on the playback bar; All means no fog) counts champions, standing towers and nexus, and wards placed in a scene, blocked by walls. Bushes are left out for now. Clips have no wards or minions, so it shows the least a team saw: players outside it are faded, never hidden. Walls are read from the black parts of Riot's map picture, so without the art nothing blocks sight.
 
 **Camps:** the feed records scuttle kills but no other jungle camp. Camps count down to their first spawn, scuttles also after a recorded kill, and clicking a camp starts a timer that is drawn in a different colour as the coach's own. A camp with no countdown may or may not be up.
+
+**Gold and items:** gold is each player's own, from the feed. Items are rebuilt from item events and the patch's recipes, because the feed never says a part was used up. Against the games' final inventories (20 series) about 9 in 10 items match; items that change by themselves don't. Stats are an estimate from base stats, level and items. Without `ghostline art` there are no items or stats.
 
 In a mirrored result the terrain and pit labels are reflected along with the players.
 

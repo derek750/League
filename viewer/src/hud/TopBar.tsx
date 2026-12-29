@@ -1,5 +1,6 @@
 import { memo, useState } from "react";
 import type { Clip, HudState, TeamState } from "../api";
+import { teamGold, thousands } from "../economy";
 import { drake } from "../map/art";
 import { clock } from "../playback";
 
@@ -17,13 +18,18 @@ function Drake({ element, art }: { element: string; art: boolean }) {
   return <img src={drake(element)} alt={name} title={name} onError={() => setMissing(true)} />;
 }
 
-function Side({ info, state, team, art }: { info: Clip["us"]; state: TeamState; team: "us" | "them"; art: boolean }) {
+function Side({ info, state, team, art, gold }: { info: Clip["us"]; state: TeamState; team: "us" | "them"; art: boolean; gold: number | null }) {
   return (
     <div className={`side ${team}`}>
       <div className="who" title={`${info.side} side`}>
         <strong>{info.name}</strong>
       </div>
       <div className="taken">
+        {gold !== null && (
+          <span title="Gold earned">
+            <b>{thousands(gold)}</b> Gold
+          </span>
+        )}
         <span title="Towers destroyed">
           <b>{state.towers ?? 0}</b> Towers
         </span>
@@ -40,14 +46,14 @@ function Side({ info, state, team, art }: { info: Clip["us"]; state: TeamState; 
 export const TopBar = memo(function TopBar({ clip, hud, second, art }: { clip: Clip; hud: HudState; second: number; art: boolean }) {
   return (
     <header className="topbar">
-      <Side info={clip.us} state={hud.us} team="us" art={art} />
+      <Side info={clip.us} state={hud.us} team="us" art={art} gold={teamGold(clip, "us", second)} />
       <div className="clock" title={`Game ${clip.game.game_number}${clip.game.patch ? `, patch ${clip.game.patch}` : ""}`}>
         <time>{clock(second)}</time>
         {clip.us.series_wins + clip.them.series_wins > 0 && (
           <span className="series" title="Games won in this series">{clip.us.series_wins} – {clip.them.series_wins}</span>
         )}
       </div>
-      <Side info={clip.them} state={hud.them} team="them" art={art} />
+      <Side info={clip.them} state={hud.them} team="them" art={art} gold={teamGold(clip, "them", second)} />
     </header>
   );
 });
