@@ -99,6 +99,11 @@ export function placePlayer(scene: Scene, id: string, t: number, spot: Spot): Sc
   });
 }
 
+/** Hold at the first known spot. A late sighting still starts late. */
+export function holdPositions(scene: Scene): Scene {
+  return { ...scene, players: scene.players.map((p) => ({ ...p, path: p.path.slice(0, 1) })) };
+}
+
 /** Make a player follow a drawn line over the whole scene, at a steady speed. */
 export function followLine(scene: Scene, id: string, line: Spot[]): Scene {
   const steps = line.slice(1).map((p, i) => Math.hypot(p.u - line[i].u, p.v - line[i].v));

@@ -226,3 +226,13 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - People saw some search results flipped. Results now show the real map, and the drawing is turned to match.
 - AI put each camp dot and pit countdown in the middle of its clearing or pool, checked against the map picture, and gave jungle timers their own switch.
 - A screenshot showed the red top inner turret on a wall. AI first centred the markers, then checked Postgame's demo after feedback and restored the lane offsets. Kill matching uses the original game positions.
+
+## 29 December: Analyze a replay
+
+- The coach asked to put editing, macro planning and search together before building the simulator. AI moved Analyze to the playback bar and added a way to clear movement, try another route and search other games.
+- AI checked search, opening a result, resuming the analysis and undoing a route change in the viewer.
+
+## 29 December: replay context and patches
+
+- The coach asked to keep timers and the feed in Analyze. AI linked them to the source clock and checked that a manual clear and a kill carried over.
+- After the coach spotted Atakhan, AI checked the recorded patch against game metadata and added visible patch labels, exact patch search and a panel showing which rules supply the timers and stats.

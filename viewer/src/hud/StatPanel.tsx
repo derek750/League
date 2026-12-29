@@ -73,7 +73,7 @@ export function StatPanel({ anchor, team, champion, name, level, stats, patch, a
           <Row key={key} picture={picture} name={label} value={write(stats[key])} art={art} />
         ))}
       </dl>
-      <footer title="From base stats, level and items. Runes, passives and buffs are not counted.">Estimated · patch {patch && patchName(patch)}</footer>
+      <footer title="From base stats, level and items. Runes, passives and buffs are not counted.">Estimated · {patch ? `stats patch ${patchName(patch)}` : "stats patch unknown"}</footer>
     </div>,
     document.body,
   );

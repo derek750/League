@@ -1,3 +1,6 @@
+import { scenePicture } from "./map/picture";
+import { emptyScene } from "./scene";
+import type { Layers } from "./map/layers";
 import { describe, expect, test } from "vitest";
 import type { Clip } from "./api";
 import { campsAt, toggleCamp, type Cleared } from "./camps";
@@ -31,5 +34,29 @@ describe("camp timers", () => {
 
   test("can't be cleared before it has spawned", () => {
     expect(toggleCamp(clip, 30, {}, at(30, "blue-red"))).toEqual({});
+  });
+});
+
+describe("replay layers in Analyze", () => {
+  const scene = { ...emptyScene(), origin: { game_id: "example", start: 205, view: 0 as const } };
+  const source = { ...clip, end: 300, countdowns: [{ kind: "dragon", start: 0, spawns: 280 }] };
+  const layers = { camps: true, campTimers: true, objectives: true } as Layers;
+
+  test("uses the replay time for recorded and manual clears and pit timers, even after rewinding", () => {
+    const picture = (t: number) => scenePicture(scene, [], t, layers, null, source, { "blue-blue": [200] });
+    const later = picture(25);
+    expect(later.camps.find((c) => c.id === "scuttle-top")?.left).toBe(140);
+    expect(later.camps.find((c) => c.id === "blue-blue")).toMatchObject({ left: 270, yours: true });
+    expect(later.timers).toEqual([{ kind: "dragon", left: 50 }]);
+    expect(picture(0).camps.find((c) => c.id === "scuttle-top")?.left).toBe(5);
+    expect(picture(96).timers).toEqual([]);
+  });
+
+  test("respects layer choices and keeps blank scenes free of recorded timers", () => {
+    const hidden = scenePicture(scene, [], 0, { ...layers, campTimers: false, objectives: false }, null, source);
+    expect(hidden.camps.every((c) => c.left === null)).toBe(true);
+    expect(hidden.timers).toEqual([]);
+    expect(scenePicture(scene, [], 0, { ...layers, camps: false }, null, source).camps).toEqual([]);
+    expect(scenePicture(emptyScene(), [], 0, layers).camps.every((c) => c.left === null)).toBe(true);
   });
 });

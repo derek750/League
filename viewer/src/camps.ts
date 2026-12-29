@@ -1,5 +1,6 @@
 /** When each jungle camp is due. Only scuttle kills are recorded, so the other camps are timed by the coach. */
 import type { Clip } from "./api";
+import type { Spot } from "./playback";
 import { CAMPS, type Camp } from "./map/terrain";
 
 /** Camps the coach marked as cleared, by camp id: the game seconds. */
@@ -33,4 +34,14 @@ export function toggleCamp(clip: Clip, t: number, cleared: Cleared, camp: Camp):
   const times = cleared[camp.id] ?? [];
   const next = mine === undefined ? [...times, Math.floor(t)].sort((a, b) => a - b) : times.filter((at) => at !== mine);
   return { ...cleared, [camp.id]: next };
+}
+
+/** Manual timers follow the original game clock in both the replay and its editable scenes. */
+export type CampControls = {
+  cleared?: Cleared;
+  onCamp: (clip: Clip, t: number, camp: Camp) => void;
+};
+
+export function campAt(camps: CampState[], at: Spot, reach: number): CampState | undefined {
+  return camps.find((c) => Math.hypot(c.spot.u - at.u, c.spot.v - at.v) <= reach);
 }

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team } from "./api";
+import { toggleCamp, type CampControls, type Cleared } from "./camps";
 import { ClipView, type Range } from "./ClipView";
 import { GameList } from "./GameList";
 import { amend, begin, commit, redo, undo } from "./history";
@@ -7,7 +8,9 @@ import { LayerMenu } from "./LayerMenu";
 import { useLayers } from "./map/layers";
 import { VisionToggle } from "./hud/VisionToggle";
 import { MomentList } from "./MomentList";
-import { copyClip, otherSide, emptyScene, fromSaved } from "./scene";
+import { clock } from "./playback";
+import { Patch } from "./hud/Patch";
+import { LONGEST_S, setSeconds, copyClip, otherSide, emptyScene, fromSaved } from "./scene";
 import { SceneList } from "./SceneList";
 import { SceneView } from "./SceneView";
 import { SearchPanel } from "./SearchPanel";
@@ -26,7 +29,10 @@ export function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [tab, setTab] = useState<keyof typeof TABS>("games");
-  const [mode, setMode] = useState<"watch" | "practice">("watch");
+  const [mode, setMode] = useState<"watch" | "analyze">("watch");
+  const [panel, setPanel] = useState<"plan" | "search" | "matches">("plan");
+  const [source, setSource] = useState<Clip | null>(null);
+  const [clears, setClears] = useState<Record<string, Cleared>>({});
   const [watching, setWatching] = useState<Watching | null>(null);
   const [history, setHistory] = useState(() => begin(emptyScene()));
   const [saved, setSaved] = useState<Saved>(() => ({ id: null, scene: history.now }));
@@ -35,6 +41,8 @@ export function App() {
   const [results, setResults] = useState<{ moments: Moment[]; scene: Scene } | null>(null);
   const [method, setMethod] = useState<Method | null>(null);
   const [anyRole, setAnyRole] = useState(false);
+  const [otherGames, setOtherGames] = useState(true);
+  const searchId = useRef(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [layers, toggleLayer] = useLayers();
@@ -65,14 +73,39 @@ export function App() {
       setMode("watch");
     }, onProblem);
 
+  // Saved scenes carry the start time and game id. Reuse the open replay when possible.
+  const gameId = scene.origin?.game_id;
+  useEffect(() => {
+    if (!gameId || source?.game.id === gameId) return;
+    let current = true;
+    api.game(gameId).then((clip) => {
+      if (current) setSource(clip);
+    }, (e) => {
+      if (current) onProblem(e);
+    });
+    return () => { current = false; };
+  }, [gameId, source, onProblem]);
+
+  const markCamp: CampControls["onCamp"] = (clip, t, camp) => {
+    const id = clip.game.id;
+    setClears((old) => ({ ...old, [id]: toggleCamp(clip, t, old[id] ?? {}, camp) }));
+  };
+
   const change = useCallback((next: Scene, again = false) => setHistory((h) => (again ? amend(h, next) : commit(h, next))), []);
 
   const edit = (next: Scene, id: string | null) => {
+    if (id && id === saved.id) return setMode("analyze");
     if (unsaved && !window.confirm("This scene has changes that aren't saved. Leave them?")) return;
+    setSource(watching && watching.clip.game.id === next.origin?.game_id ? watching.clip : null);
     setHistory(begin(next));
     setOpened((n) => n + 1);
     setSaved({ id, scene: next });
-    setMode("practice");
+    if (tab === "results") setTab("games");
+    searchId.current++;
+    setBusy(false);
+    setResults(null);
+    setPanel("plan");
+    setMode("analyze");
   };
 
   const save = () =>
@@ -89,94 +122,150 @@ export function App() {
     }, onProblem);
   };
 
-  const search = () => {
+  const search = async () => {
     const wanted = anyRole ? { ...scene, players: scene.players.map((p) => ({ ...p, role: null })) } : scene;
+    const id = ++searchId.current;
     setBusy(true);
-    api.search(wanted, method ?? health?.methods[0] ?? ANYTHING)
-      .then((moments) => {
-        setResults({ moments, scene });
-        setTab("results");
-      }, onProblem)
-      .finally(() => setBusy(false));
+    setPanel("matches");
+    setResults(null);
+    try {
+      const moments = await api.search(wanted, method ?? health?.methods[0] ?? ANYTHING, otherGames);
+      if (id === searchId.current) setResults({ moments, scene });
+    } catch (e) {
+      if (id === searchId.current) {
+        setPanel("search");
+        onProblem(e);
+      }
+    } finally {
+      if (id === searchId.current) setBusy(false);
+    }
   };
 
+  const controls = (
+    <>
+      {(mode === "watch" || scene.origin) && (
+        <div className="tray">
+          <button aria-pressed={layers.campTimers} disabled={!layers.camps} onClick={() => toggleLayer("campTimers")}>Jungle timers</button>
+        </div>
+      )}
+      <VisionToggle vision={vision} onChange={setVision} />
+    </>
+  );
+
+  const matches = (
+    <MomentList
+      moments={results?.moments ?? null} open={watching?.found?.moment ?? null}
+      onOpen={(moment) => {
+        if (!results) return;
+        // Windows are 30 s, but a longer scene was matched over its whole length.
+        const end = Math.min(moment.game.duration_s, Math.max(moment.end, moment.start + Math.ceil(results.scene.seconds)));
+        setTab("results");
+        watch(moment.game.id, { start: moment.start, end }, { moment, scene: results.scene });
+      }}
+    />
+  );
+
   return (
-    <div className="app">
+    <div className={`app ${mode}`}>
       <nav className="sidebar">
         <h1>Ghostline</h1>
         {health?.demo && <p className="notice">Made-up games, not real matches</p>}
-        <div className="switch" role="group" aria-label="Mode">
-          <button aria-pressed={mode === "watch"} onClick={() => setMode("watch")}>Watch</button>
-          <button aria-pressed={mode === "practice"} onClick={() => setMode("practice")}>Practice</button>
-        </div>
-        <div className="tabs" role="tablist">
-          {(Object.keys(TABS) as (keyof typeof TABS)[]).map((name) => (
-            <button key={name} role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>{TABS[name]}</button>
-          ))}
-        </div>
-        {tab === "games" && <GameList openId={watching?.clip.game.id ?? null} onOpen={(id) => watch(id, null, null)} onProblem={onProblem} />}
-        {tab === "scenes" && (
-          <SceneList
-            scenes={scenes} openId={saved.id} onNew={() => edit(emptyScene(), null)} onDelete={remove}
-            onOpen={(id) => api.scene(id).then((s) => edit(fromSaved(s), s.id), onProblem)}
-          />
-        )}
-        {tab === "results" && (
-          <MomentList
-            moments={results?.moments ?? null} open={watching?.found?.moment ?? null}
-            onOpen={(moment) => {
-              // Windows are 30 s, but a longer scene was matched over its whole length.
-              const end = Math.min(moment.game.duration_s, Math.max(moment.end, moment.start + Math.ceil(results!.scene.seconds)));
-              watch(moment.game.id, { start: moment.start, end }, { moment, scene: results!.scene });
-            }}
-          />
+        {mode === "analyze" ? (
+          <>
+            <button className="back" onClick={() => setMode("watch")}>← {watching ? "Back to replay" : "Back to games"}</button>
+            <h2 className="analysis-title">Analyze</h2>
+            <div className="naming">
+              <input aria-label="Scene name" value={scene.name} onChange={(e) => change({ ...scene, name: e.target.value })} />
+              <button onClick={save} disabled={!unsaved && saved.id !== null}>{!unsaved && saved.id ? "Saved" : "Save"}</button>
+            </div>
+            {scene.origin && (
+              <div className="source">
+                <span>Edited · <time>{clock(scene.origin.start)}</time></span>
+                {source && <Patch clip={source} />}
+              </div>
+            )}
+            <div className="switch" role="group" aria-label="Analysis tools">
+              <button aria-pressed={panel === "plan"} onClick={() => setPanel("plan")}>Macro plan</button>
+              <button aria-pressed={panel !== "plan"} onClick={() => setPanel(results || busy ? "matches" : "search")}>Search games</button>
+            </div>
+            {panel === "plan" ? (
+              <section className="plan">
+                <h2>Plan a rotation</h2>
+                <p>Select Path and drag from a player. Press play to review the route.</p>
+                <label className="row">
+                  Duration
+                  <input type="number" min={1} max={LONGEST_S} value={scene.seconds} onChange={(e) => e.target.value && change(setSeconds(scene, Number(e.target.value)))} /> s
+                </label>
+                <label className="notes">
+                  Notes
+                  <textarea rows={5} placeholder="What does the team gain or give up?" value={scene.notes} onChange={(e) => change({ ...scene, notes: e.target.value })} />
+                </label>
+              </section>
+            ) : panel === "matches" ? (
+              <>
+                <div className="match-heading">
+                  <h2>{busy ? "Searching…" : `${results?.moments.length ?? 0} matches`}</h2>
+                  <button className="quiet" onClick={() => setPanel("search")}>Filters</button>
+                </div>
+                {results && <p className="sub">Open a replay to compare paths.</p>}
+                {results && matches}
+              </>
+            ) : (
+              <>
+                <SearchPanel
+                  scene={scene} change={change} methods={health?.methods ?? []} method={method ?? health?.methods[0] ?? ANYTHING} setMethod={setMethod}
+                  otherGames={otherGames} setOtherGames={setOtherGames}
+                  anyRole={anyRole} setAnyRole={setAnyRole} busy={busy} onSearch={search}
+                />
+                {results && <button onClick={() => setPanel("matches")}>Show last results</button>}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {opened > 0 && <button className="resume" onClick={() => setMode("analyze")}>Resume analysis <span className="sub">{scene.name}</span></button>}
+            <div className="tabs" role="tablist">
+              {(Object.keys(TABS) as (keyof typeof TABS)[]).map((name) => (
+                <button key={name} role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>{TABS[name]}</button>
+              ))}
+            </div>
+            {tab === "games" && <GameList openId={watching?.clip.game.id ?? null} onOpen={(id) => watch(id, null, null)} onProblem={onProblem} />}
+            {tab === "scenes" && (
+              <SceneList
+                scenes={scenes} openId={saved.id} onNew={() => edit(emptyScene(), null)} onDelete={remove}
+                onOpen={(id) => api.scene(id).then((s) => edit(fromSaved(s), s.id), onProblem)}
+              />
+            )}
+            {tab === "results" && matches}
+          </>
         )}
         <LayerMenu layers={layers} toggle={toggleLayer} art={art} />
       </nav>
-      {mode === "practice" ? (
+      {mode === "analyze" ? (
         <SceneView
-          key={opened} scene={scene} buildings={buildings} layers={layers} art={art} vision={vision} controls={<VisionToggle vision={vision} onChange={setVision} />} change={change}
+          key={opened} scene={scene} buildings={buildings} layers={layers} art={art} vision={vision} controls={controls} change={change}
+          source={source?.game.id === gameId ? source : null} cleared={gameId ? clears[gameId] : undefined} onCamp={markCamp}
           canUndo={history.past.length > 0} canRedo={history.future.length > 0}
           onUndo={() => setHistory(undo)} onRedo={() => setHistory(redo)}
-        >
-          <div className="naming">
-            <input aria-label="Scene name" value={scene.name} onChange={(e) => change({ ...scene, name: e.target.value })} />
-            <button onClick={save} disabled={!unsaved && saved.id !== null}>{!unsaved && saved.id ? "Saved" : "Save"}</button>
-          </div>
-          {scene.origin && <p className="notice">Edited copy of a moment, not what happened</p>}
-          <SearchPanel
-            scene={scene} change={change} methods={health?.methods ?? []} method={method ?? health?.methods[0] ?? ANYTHING} setMethod={setMethod}
-            anyRole={anyRole} setAnyRole={setAnyRole} busy={busy} onSearch={search}
-          />
-        </SceneView>
-      ) : watching ? (
-        <ClipView
-          clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} compare={watching.found && (watching.found.moment.view ? otherSide(watching.found.scene) : watching.found.scene)}
-          controls={
-            <>
-              <div className="tray">
-                <button aria-pressed={layers.campTimers} disabled={!layers.camps} onClick={() => toggleLayer("campTimers")}>Jungle timers</button>
-              </div>
-              <VisionToggle vision={vision} onChange={setVision} />
-            </>
-          }
-          actions={(t) => (
-            <div className="actions">
-              <button
-                className="quiet"
-                title={watching.range ? "Edit a copy of this moment in Practice" : `Edit a copy of the next ${COPY_S} s in Practice`}
-                onClick={() => {
-                  const [from, to] = watching.range ? [watching.range.start, watching.range.end] : [t, Math.min(t + COPY_S, watching.clip.end)];
-                  edit(copyClip(watching.clip, from, to), null);
-                }}
-              >
-                Edit a copy
-              </button>
-            </div>
-          )}
         />
-      ) : (
-        <main className="stage blank"><p>Choose a game to watch, or build a scene in Practice.</p></main>
+      ) : !watching && (
+        <main className="stage blank">
+          <h2>Watch a replay</h2>
+          <p>Choose Analyze during playback to edit a moment or find similar games.</p>
+          <button className="main" onClick={() => edit(emptyScene(), null)}>New analysis</button>
+        </main>
+      )}
+      {watching && (
+        <ClipView
+          active={mode === "watch"}
+          clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} compare={watching.found && (watching.found.moment.view ? otherSide(watching.found.scene) : watching.found.scene)}
+          controls={controls} cleared={clears[watching.clip.game.id]} onCamp={markCamp}
+          onAnalyze={(t, range) => {
+            const from = range?.start ?? Math.min(t, watching.clip.end - 1);
+            const to = range?.end ?? Math.min(from + COPY_S, watching.clip.end);
+            edit(copyClip(watching.clip, from, to), null);
+          }}
+        />
       )}
       {problem && <div className="problem" role="alert">{problem} <button onClick={() => setProblem(null)}>Close</button></div>}
     </div>

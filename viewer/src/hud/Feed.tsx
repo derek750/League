@@ -36,13 +36,13 @@ function Who({ clip, slot, art }: { clip: Clip; slot: number | null | undefined;
 
 const SHOWN = 6;
 
-export const Feed = memo(function Feed({ clip, second, art, onSeek }: { clip: Clip; second: number; art: boolean; onSeek: (t: number) => void }) {
+export const Feed = memo(function Feed({ clip, second, art, from = clip.start, onSeek }: { clip: Clip; second: number; art: boolean; from?: number; onSeek: (t: number) => void }) {
   const recent = clip.events.filter((e) => IN_FEED(e) && e.t <= second && e.t > second - 45).slice(-SHOWN).reverse();
   return (
     <ol className="feed" aria-label="Kill feed">
       {recent.map((e, i) => (
         <li key={`${e.t}-${i}`} className={e.team ?? ""}>
-          <button onClick={() => onSeek(e.t)} title={describe(clip, e)} aria-label={`${clock(e.t)} ${describe(clip, e)}`}>
+          <button disabled={e.t < from} onClick={() => onSeek(e.t)} title={describe(clip, e)} aria-label={`${clock(e.t)} ${describe(clip, e)}`}>
             <time>{clock(e.t)}</time>
             <Who clip={clip} slot={e.actor} art={art} />
             {e.kind === "kill" ? (

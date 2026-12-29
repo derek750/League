@@ -4,8 +4,9 @@ import type { Player } from "./hud/usePlayer";
 const TYPING = "input:not([type=range]):not([type=checkbox]), textarea, select";
 
 /** Keys for playback, plus any others the view adds. Ignored while typing. */
-export function useKeys(player: Player, others?: (e: KeyboardEvent) => boolean): void {
+export function useKeys(player: Player | null, others?: (e: KeyboardEvent) => boolean): void {
   useEffect(() => {
+    if (!player) return;
     const press = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest?.(TYPING)) return;
       if (others?.(e)) return e.preventDefault();

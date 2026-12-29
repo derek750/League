@@ -72,6 +72,11 @@ Only about half of player-time is known. Replay glides a champion across a gap o
 
 **Camps:** the feed records scuttle kills but no other jungle camp. Camps count down to their first spawn, scuttles also after a recorded kill, and clicking a camp starts a timer that is drawn in a different colour as the coach's own. A camp with no countdown may or may not be up.
 
+**Analyze:** Scenes copied from games use the original replay clock for camps, objectives, kill and action feed, and event ticks. Manual camp marks follow the game while the viewer is open. A saved scene reloads the original game's events from its origin. Blank scenes have no original game.
+
+**Patches:** Click the version under the replay clock or by the scene's start time. It shows the match version, the first spawns from the timer rules and the stats version. Game search matches both 16.1 and 26.1 exactly. The server selects rules by the recorded game version, never by whether an objective was killed.
+
+
 **Gold and items:** gold is each player's own, from the feed. Items are rebuilt from item events and the patch's recipes, because the feed never says a part was used up. Against the games' final inventories (20 series) about 9 in 10 items match; items that change by themselves don't. Stats are an estimate from base stats, level and items; right-click a player card to see them. Without `ghostline art` there are no items or stats.
 
 The replay map is never mirrored: blue is always bottom-left. When a search matched the red team, the coach's drawing is turned to match instead.
@@ -115,7 +120,7 @@ A field with no data is left out. It is never shown as zero.
 
 Each can be switched on or off, and the choice is remembered: champions, names, trails, last-seen markers, structures, objectives, minions (SIM), jungle camps (SIM), timers, ranges, grid, wards (user-placed), coaching marks, HUD panels, and each player or team.
 
-Two modes: **Watch** (scoreboard on, editing off) and **Practice** (editing tools on).
+Choose **Analyze** at the right end of the replay bar to edit the next 30 seconds or the selected search window. **Macro plan** lets a coach redraw paths, set their duration and play them back. **Search games** compares visible players across matches and can exclude the source game. Open a result to watch it with the plan overlaid, then choose **Resume analysis** to keep editing.
 
 ## Editing
 

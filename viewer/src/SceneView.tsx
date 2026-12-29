@@ -1,24 +1,28 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Building, Scene, Team } from "./api";
+import type { Building, Clip, Scene, Team } from "./api";
+import { campAt, type CampControls } from "./camps";
+import { Feed } from "./hud/Feed";
+import { Timers } from "./hud/Timers";
 import { Timeline } from "./hud/Timeline";
 import { usePlayer } from "./hud/usePlayer";
 import type { Layers } from "./map/layers";
 import { MapView, type Gesture } from "./map/MapView";
 import { scenePicture } from "./map/picture";
-import type { Spot } from "./playback";
-import { addMark, LONGEST_S, setSeconds } from "./scene";
+import { clock, type Spot } from "./playback";
+import { addMark, holdPositions } from "./scene";
 import { SceneTeam } from "./SceneTeam";
 import { DRAWS, endOf, playerAt, TOOLS, use, type Stroke, type Tool } from "./tools";
 import { useKeys } from "./useKeys";
 
-type Props = {
-  scene: Scene; buildings: Building[]; layers: Layers; art: boolean; vision: Team | null; controls: ReactNode; children: ReactNode;
+type Props = CampControls & {
+  source: Clip | null;
+  scene: Scene; buildings: Building[]; layers: Layers; art: boolean; vision: Team | null; controls: ReactNode;
   canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void;
   /** again means this continues the last change, so both are one undo step. */
   change: (scene: Scene, again?: boolean) => void;
 };
 
-export function SceneView({ scene, buildings, layers, art, vision, controls, children, change, canUndo, canRedo, onUndo, onRedo }: Props) {
+export function SceneView({ scene, source, cleared, onCamp, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
   const player = usePlayer(0, scene.seconds);
   const [tool, setTool] = useState<Tool>("move");
   const [team, setTeam] = useState<Team>("us");
@@ -38,7 +42,19 @@ export function SceneView({ scene, buildings, layers, art, vision, controls, chi
     return chosen !== undefined;
   }, [onUndo, onRedo]));
 
-  const picture = useMemo(() => scenePicture(scene, buildings, player.t, layers, vision), [scene, buildings, player.t, layers, vision]);
+  // Drawings and paths use elapsed seconds. Recorded events keep their original game clock.
+  const start = scene.origin?.start ?? 0;
+  const gameTime = start + player.t;
+  const second = Math.floor(gameTime);
+  const replay = source && gameTime <= source.end ? source : null;
+  const picture = useMemo(
+    () => scenePicture(scene, buildings, player.t, layers, vision, source, cleared),
+    [scene, buildings, player.t, layers, vision, source, cleared],
+  );
+  const tapCamp = (spot: Spot, reach: number) => {
+    const camp = campAt(picture.camps, spot, reach);
+    if (camp && replay) onCamp(replay, gameTime, camp);
+  };
 
   const onGesture = (g: Gesture) => {
     if (tool === "text") {
@@ -57,8 +73,13 @@ export function SceneView({ scene, buildings, layers, art, vision, controls, chi
       change(next, now.changed);
       now.changed = true;
     }
-    if (g.end) stroke.current = null;
+    if (g.end) {
+      if (tool === "move" && !now.player && !now.changed && now.line.length === 1) tapCamp(g.spot, g.reach);
+      stroke.current = null;
+    }
   };
+
+  const moving = scene.players.filter((p) => p.path.length > 1).length;
 
   return (
     <main className="stage" onPointerDownCapture={(e) => (shift.current = e.shiftKey)}>
@@ -106,20 +127,34 @@ export function SceneView({ scene, buildings, layers, art, vision, controls, chi
           <SceneTeam scene={scene} team="us" change={change} />
           <SceneTeam scene={scene} team="them" change={change} />
         </aside>
-        <MapView picture={picture} art={art} panning={tool === "pan"} cursor={tool === "move" ? "default" : "crosshair"} onGesture={onGesture} />
+        <MapView picture={picture} art={art} panning={tool === "pan"} cursor={tool === "move" ? "default" : "crosshair"} onGesture={onGesture} onTap={tapCamp} />
         <aside>
-          {children}
-          <label className="row">
-            Length
-            <input type="number" min={1} max={LONGEST_S} value={scene.seconds} onChange={(e) => e.target.value && change(setSeconds(scene, Number(e.target.value)))} /> s
-          </label>
-          <label className="notes">
-            Notes
-            <textarea rows={5} value={scene.notes} onChange={(e) => change({ ...scene, notes: e.target.value })} />
-          </label>
+          {replay && (layers.feed || layers.objectives) && (
+            <section className="recording">
+              <h2>Original replay <time>{clock(second)}</time></h2>
+              {layers.objectives && <Timers clip={replay} second={second} />}
+              {layers.feed && <Feed clip={replay} second={second} art={art} from={start} onSeek={(t) => player.seek(t - start)} />}
+            </section>
+          )}
+
+          <section className="inspector">
+            <h2>{TOOLS[tool].name} <kbd>{TOOLS[tool].key.toUpperCase()}</kbd></h2>
+            <p>{TOOLS[tool].help}</p>
+          </section>
+          <section className="inspector">
+            <h2>Player paths</h2>
+            <p>{moving} moving · {scene.seconds} s</p>
+            <button disabled={!moving} onClick={() => {
+              if (player.playing) player.toggle();
+              player.seek(0);
+              change(holdPositions(scene));
+              setTool("path");
+            }}>Clear movement</button>
+            <p className="sub">Keep each player's first known position and draw new routes.</p>
+          </section>
         </aside>
       </div>
-      <Timeline player={player} clip={null} whole controls={controls} />
+      <Timeline player={player} clip={source} offset={start} whole controls={controls} />
     </main>
   );
 }

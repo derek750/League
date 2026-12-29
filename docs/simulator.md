@@ -1,6 +1,6 @@
 # Simulator: plan
 
-Status: planned, nothing built.
+Status: Analyze supports drawing and playing routes with a duration set by the coach. The two-plan comparison and reward calculations below are planned.
 
 ## Goal
 

@@ -1,11 +1,19 @@
 import { describe, expect, test } from "vitest";
 import type { Clip } from "./api";
 import { amend, begin, commit, redo, undo } from "./history";
-import { addMark, addPlayer, addWard, copyClip, emptyScene, erase, followLine, inGap, marksAt, placePlayer, positionAt, setRole, setSeconds, stretches, toggleBuilding, otherSide } from "./scene";
+import { addMark, addPlayer, addWard, copyClip, emptyScene, erase, followLine, holdPositions, inGap, marksAt, placePlayer, positionAt, setRole, setSeconds, stretches, toggleBuilding, otherSide } from "./scene";
 
 const withMid = () => addPlayer(emptyScene(), "us", "mid");
 
 describe("players", () => {
+  test("clearing movement keeps the first sighting and the original paths for undo", () => {
+    const scene = withMid();
+    const player = scene.players[0];
+    const moving = placePlayer(scene, player.id, 10, { u: 0.9, v: 0.9 });
+    const held = holdPositions(moving);
+    expect(held.players[0].path).toEqual(player.path);
+    expect(moving.players[0].path).toHaveLength(2);
+  });
   test("a team has one of each role", () => {
     expect(addPlayer(withMid(), "us", "mid").players).toHaveLength(1);
     expect(addPlayer(withMid(), "them", "mid").players).toHaveLength(2);
