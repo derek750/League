@@ -53,8 +53,18 @@ def world():
     state.status[:28, 1] = gamestate.ALIVE
     state.timer[28:, 1] = 360
     state.taken[28:, gamestate.TAKEN.index("baron"), 1] = 1
-    kills = pl.DataFrame({"row": [5, 25], "slot": [0, 6]})
-    return {"id": "m01", "place": "baron", "side": 1, "row": 20, "game_id": "secret", "back_off": True}, timeline, state, kills
+    state.second[:] = np.arange(41)
+    state.gold[:] = 2000
+    state.gold[21:] = 9000
+    state.towers[:] = [3, 1]  # each side's own, now down
+    state.barons[:] = [0, 1]
+    state.barons[8:, 0] = 1
+    kill = gamestate.TAKEN.index("kill")
+    state.taken[:, kill] = [700, 800]  # from the games before this one
+    state.taken[5:, kill, 1] += 1
+    acts = pl.DataFrame({"kind": ["kill", "kill", "ultimate", "ultimate"], "row": [5, 25, 24, 22], "slot": [0, 6, 2, 2]})
+    pick = {"id": "m01", "place": "baron", "side": 1, "row": 20, "game_id": "secret", "back_off": True}
+    return pick, timeline, state, acts, [f"C{i}" for i in range(10)]
 
 
 def test_a_moment_starts_ten_seconds_early_and_puts_our_team_first():
@@ -65,6 +75,24 @@ def test_a_moment_starts_ten_seconds_early_and_puts_our_team_first():
     assert shown["frames"][15][1] is None and shown["dead"][14] == [] and shown["dead"][15] == [1]
     assert shown["timer"][17] == 0 and shown["timer"][18] == 360
     assert shown["events"] == [(5, "Our jungle died"), (8, "We took Baron")]  # the death at 5 is before the clip
+    assert shown["ultimates"] == [(2, "Enemy mid used their ultimate")]  # cast twice, told once
+    assert shown["champions"] == ["C5", "C6", "C7", "C8", "C9", "C0", "C1", "C2", "C3", "C4"]
+
+
+def test_the_state_is_ours_first_and_from_before_the_part_to_judge():
+    state = moment(*world())["state"]
+    assert state["clock"] == 20 and state["gold"] == -2000  # blue is ahead and we are red. 9,000 comes later
+    assert state["towers"] == [3, 1] and state["barons"] == [1, 1] and state["kills"] == [1, 0]
+    assert state["recent"] == [[1, "Baron", 12]]
+    assert state["alive"] == [None, None] and state["monsters"][1] == ["baron", "alive", -1]
+
+
+def test_showing_more_keeps_answers_already_saved(tmp_path):
+    shown, keys = moment(*world()), []
+    for change in ({}, {"state": shown["state"] | {"gold": 5}, "more": 1}, {"events": []}):
+        write_page(tmp_path / "index.html", [shown | change])
+        keys.append((tmp_path / "index.html").read_text(encoding="utf-8").split("key='back-off-")[1][:16])
+    assert keys[0] == keys[1] != keys[2]
 
 
 def test_the_page_works_offline_and_keeps_our_label_out(tmp_path):
@@ -82,6 +110,8 @@ def test_scores_split_back_offs_from_the_rest():
     report = compare({"m01": "yes", "m02": "no", "m03": "unsure", "m04": "yes"}, KEY)
     assert report["back_offs"]["share_yes"] == 0.5 and report["back_offs"]["unsure"] == 1
     assert report["back_offs"]["disagree"] == ["m02"] and report["others"]["disagree"] == ["m04"]
+    undecided = compare({"m01": "yes", "m02": "ongoing", "m03": "unsure"}, KEY)["back_offs"]
+    assert undecided["ongoing"] == 1 and undecided["share_yes"] == 1 and undecided["disagree"] == []
     part = compare({"m03": "unsure"}, KEY)
     assert part["answered"] == 1 and part["back_offs"]["share_yes"] is None and part["others"]["range"] is None
 
@@ -101,16 +131,20 @@ def test_a_changed_rule_never_replaces_a_review_in_progress(tmp_path, monkeypatc
     monkeypatch.setattr(config, "artifacts", lambda name: tmp_path / name)
     for name in ("tactics", "windows", "clean"):
         (tmp_path / name).mkdir()
-    pick, timeline, state, kills = world()
+    pick, timeline, state, acts, _ = world()
     row = {k: pick[k] for k in ("game_id", "place", "side", "row")}
     facts = {"split": "validation", "phase_s": 20, "is_contest": 1, "pit_known": 5, "enemy_known": 5}
     pl.DataFrame([row | facts | {"is_back_off": 1}]).write_parquet(tmp_path / "tactics" / "sequence.parquet")
     pl.DataFrame({"game_id": ["secret"], "offset": [0], "duration_s": [40]}).write_parquet(tmp_path / "windows" / "games.parquet")
     timeline.save(tmp_path / "windows")
     state.save(tmp_path / "windows")
-    monkeypatch.setattr(tactic_review, "_events", lambda *_: kills.with_columns(kind=pl.lit("kill")))
+    monkeypatch.setattr(tactic_review, "_events", lambda *_: acts)
+    people = {"game_id": ["secret"] * 2, "side": ["blue", "red"], "role": ["top", "mid"], "champion": ["Blue top", "Red mid"]}
+    pl.DataFrame(people).write_parquet(tmp_path / "clean" / "participants.parquet")
     tactic_review.pack(None)
     tactic_review.pack(None)  # the same moments, so the page can be written again
+    html = (tmp_path / "tactic_review" / "index.html").read_text(encoding="utf-8")
+    assert '"champions":[null,null,"Red mid",null,null,"Blue top",null,null,null,null]' in html
     (tmp_path / "answers.json").write_text('{"m01": "no"}')
     tactic_review.grade(None, tmp_path / "answers.json")
     assert "you disagreed with the rule on 1" in capsys.readouterr().out

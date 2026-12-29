@@ -281,8 +281,18 @@ Open `artifacts/tactic_review/index.html`. It replays 40 validation moments from
 games and asks "did we back off?". 30 are random moments our rule calls a back-off.
 10 are random contests it doesn't. The page doesn't say which is which.
 
-The score gives the share of our back-offs you agreed with, and the range it is
-likely in. With 30 answers that range is wide: 20 yes out of 30 means somewhere from
+Beside the replay are the clock, gold lead, players alive, kills, towers, drakes,
+Barons and champions. They are from the start of the 10 seconds to judge, so they
+can't hint at how those end. Deaths, ultimates and takes are listed with their
+times. Team and player names are left out, so a favourite team can't sway the answer.
+
+Answer yes, no, still going or unsure. "Still going" is for a fight or standoff that
+isn't settled when the 10 seconds end. Fights often last longer than that, so it is a
+finding about the rule's short view and not a yes or a no. "Unsure" is for not being
+able to see what happened. The score counts both apart.
+
+The score gives the share of our back-offs you agreed with among the yes and no
+answers, and the range it is likely in. With 30 answers that range is wide: 20 yes out of 30 means somewhere from
 49% to 81%. The 10 others can show that the rule misses back-offs, not how many.
 
 Keep the page and the answers on this computer. They hold match data. If the rules

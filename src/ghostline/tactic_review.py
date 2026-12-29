@@ -22,7 +22,11 @@ from ghostline.tactics import YES
 from ghostline.windows import Timeline, folder
 
 BEFORE = 10  # seconds shown before the part to judge
-ANSWERS = ("yes", "no", "unsure")
+# "ongoing" is a clear view of something undecided. "unsure" is not being able to tell what happened.
+ANSWERS = ("yes", "no", "ongoing", "unsure")
+RECENT_S = 180  # a Baron or Elder this recent is worth mentioning
+# The browser finds saved answers by these fields. Showing more about a moment must not lose them.
+IDENTITY = ("id", "place", "frames", "dead", "timer", "events")
 LANES = [[(0.1, 0.1), (0.9, 0.9)], [(0.1, 0.1), (0.08, 0.92), (0.9, 0.92)], [(0.1, 0.1), (0.92, 0.08), (0.9, 0.9)]]
 
 
@@ -51,16 +55,50 @@ def sample(index: pl.DataFrame, back_offs: int, others: int, seed: int) -> pl.Da
     return pl.DataFrame([{"id": f"m{n:02}"} | picks[i] for n, i in enumerate(order, 1)])
 
 
-def moment(pick: dict, timeline: Timeline, state: gamestate.Situations, kills: pl.DataFrame) -> dict:
-    """What the page may show: positions around the pit, deaths and takes. Never names or our label."""
+def situation(state: gamestate.Situations, row: int, side: int) -> dict:
+    """The game at one second, our team first in every pair. None where the feed doesn't say."""
+    now, pair = state.read(row), lambda x: [None if v == gamestate.UNKNOWN else int(v) for v in (x[side], x[1 - side])]
+    kill, start = gamestate.TAKEN.index("kill"), row - int(state.second[row])
+    recent = []
+    for name, count in (("Baron", state.barons), ("Elder", state.elders)):
+        first = max(start, row - RECENT_S)
+        for who, team in enumerate((side, 1 - side)):
+            if len(gained := np.flatnonzero(np.diff(count[first : row + 1, team]) > 0)):
+                recent.append([who, name, row - first - 1 - int(gained[-1])])
+    return {
+        "clock": int(state.second[row]),
+        "gold": None if now["gold"] is None else now["gold"] * (1 if side == 0 else -1),
+        "alive": pair(now["alive"]),
+        "kills": pair(state.taken[row, kill] - state.taken[start, kill]),  # the count runs on over all games
+        # A side's own fallen buildings are counted, so what we took is what they lost.
+        "towers": pair(now["towers"])[::-1], "inhibitors": pair(now["inhibitors"])[::-1],
+        "drakes": pair(now["drakes"]), "elders": pair(now["elders"]), "barons": pair(now["barons"]),
+        "heralds": pair(now["heralds"]), "grubs": pair(now["grubs"]), "recent": recent,
+        "monsters": [[m, gamestate.STATUS[now[m]] if now[m] >= 0 else None, now[f"{m}_in"]] for m in ("dragon", "baron")],
+    }  # fmt: skip
+
+
+def moment(pick: dict, timeline: Timeline, state: gamestate.Situations, acts: pl.DataFrame, champions: list[str | None]) -> dict:
+    """What the page may show: movement, the game's state, and what happened. Never team or player names or our label.
+
+    The state is from the start of the part to judge, so it can't hint at how that part ends.
+    """
     c, side, start = config.load(), pick["side"], pick["row"] - BEFORE
     seconds = BEFORE + c["behaviour"]["phase_s"]
     rows, slots = slice(start, start + seconds + 1), (np.arange(10) + side * 5) % 10
     monster, taken = gamestate.MONSTERS.index(pick["place"]), gamestate.TAKEN.index(pick["place"])
-    events = [
-        (e["row"] - pick["row"], f"{'Our' if e['slot'] // 5 == side else 'Enemy'} {ROLES[e['slot'] % 5]} died")
-        for e in kills.filter(pl.col("row").is_between(start, start + seconds)).iter_rows(named=True)
-    ]
+    acts = acts.filter(pl.col("row").is_between(start, start + seconds))
+
+    def told(kind: str, what: str) -> list[tuple[int, str]]:
+        return [
+            (row - pick["row"], f"{'Our' if slot // 5 == side else 'Enemy'} {ROLES[slot % 5]} {what}")
+            for row, slot in acts.filter(kind=kind).select("row", "slot").iter_rows()
+        ]
+
+    events = told("kill", "died")
+    casts = {}  # some ultimates are cast again within seconds
+    for second, text in sorted(told("ultimate", "used their ultimate")):
+        casts.setdefault(text, second)
     for team, who in ((side, "We"), (1 - side, "They")):
         gained = np.flatnonzero(np.diff(state.taken[rows, taken, team].astype(int)) > 0)
         events += [(int(t) + 1 - BEFORE, f"{who} took {pick['place'].capitalize()}") for t in gained]
@@ -70,7 +108,8 @@ def moment(pick: dict, timeline: Timeline, state: gamestate.Situations, kills: p
         "frames": clip(timeline, start, side, tuple(c["approaches"][PLACES[pick["place"]]]), seconds),
         "dead": [np.flatnonzero(~alive).tolist() for alive in timeline.alive[rows][:, slots]],
         "timer": [0 if here else int(t) for here, t in zip(up, state.timer[rows, monster])],
-        "events": sorted(events),
+        "events": sorted(events), "ultimates": [(second, text) for text, second in casts.items()],
+        "state": situation(state, pick["row"], side), "champions": [champions[s] for s in slots],
     }  # fmt: skip
 
 
@@ -93,9 +132,18 @@ def _ground() -> dict:
 def write_page(path: Path, moments: list[dict]) -> None:
     dump = lambda x: json.dumps(x, separators=(",", ":")).replace("<", r"\u003c")  # noqa: E731
     data = dump(moments)
-    key = hashlib.sha256(data.encode()).hexdigest()[:16]
+    key = hashlib.sha256(dump([{k: m[k] for k in IDENTITY} for m in moments]).encode()).hexdigest()[:16]
     page = PAGE.replace("@KEY@", key).replace("@BEFORE@", str(BEFORE)).replace("@ROLES@", dump(ROLES))
     path.write_text(page.replace("@GROUND@", dump(_ground())).replace("@DATA@", data), encoding="utf-8")
+
+
+def _champions(clean: Path, games: list[str]) -> dict[str, list[str | None]]:
+    """Each game's ten champions, blue first, in role order."""
+    out = {g: [None] * 10 for g in games}
+    people = pl.scan_parquet(clean / "participants.parquet").filter(pl.col("game_id").is_in(games))
+    for game, side, role, champion in people.select("game_id", "side", "role", "champion").collect().iter_rows():
+        out[game][ROLES.index(role) + 5 * (side == "red")] = champion
+    return out
 
 
 def pack(n: int | str | None) -> None:
@@ -109,9 +157,10 @@ def pack(n: int | str | None) -> None:
     if key.exists() and not pl.read_parquet(key).equals(picks):
         raise SystemExit(f"The tactics changed since {out} was made. Score its answers, then move that folder away to start again.")
     games = pl.read_parquet(data / "games.parquet")
-    kills = _events(folder(n, "clean"), games).filter(pl.col("kind") == "kill")
+    acts, champions = _events(folder(n, "clean"), games), _champions(folder(n, "clean"), picks["game_id"].to_list())
     timeline, state = Timeline.load(data), gamestate.Situations.load(data)
-    write_page(out / "index.html", [moment(p, timeline, state, kills) for p in picks.iter_rows(named=True)])
+    moments = [moment(p, timeline, state, acts, champions[p["game_id"]]) for p in picks.iter_rows(named=True)]
+    write_page(out / "index.html", moments)
     picks.write_parquet(key)
     print(f"{len(picks)} moments. Open {out / 'index.html'} in a browser on this computer.")
 
@@ -128,7 +177,7 @@ def compare(answers: dict, key: pl.DataFrame) -> dict:
     if not isinstance(answers, dict) or not answers or not set(answers) <= set(ids):
         raise ValueError("These answers don't belong to this review")
     if wrong := {k: v for k, v in answers.items() if v not in ANSWERS}:
-        raise ValueError(f"Answers must be yes, no or unsure: {wrong}")
+        raise ValueError(f"Answers must be one of {', '.join(ANSWERS)}: {wrong}")
     report = {"answered": len(answers), "moments": len(ids)}
     for name, rule in (("back_offs", True), ("others", False)):
         given = {i: answers[i] for i in key.filter(back_off=rule)["id"] if i in answers}
@@ -153,7 +202,7 @@ def grade(n: int | str | None, answers: Path) -> None:
     print(f"Answered {report['answered']} of {report['moments']}")
     for name, title in (("back_offs", "Moments the rule calls a back-off"), ("others", "Other contests")):
         r = report[name]
-        print(f"{title}: {r['yes']} yes, {r['no']} no, {r['unsure']} unsure")
+        print(f"{title}: {r['yes']} yes, {r['no']} no, {r['ongoing']} still going, {r['unsure']} unsure")
         if r["range"]:
             print(f"  yes in {r['share_yes']:.0%} of the decided ones (likely between {r['range'][0]:.0%} and {r['range'][1]:.0%})")
         if r["disagree"]:
@@ -173,8 +222,10 @@ button{background:#243740;color:inherit;border:1px solid #436272;border-radius:8
 button:hover{border-color:#89edcf}button[aria-pressed=true]{background:#29665b;border-color:#89edcf}button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid #ffe190;outline-offset:2px}
 .row{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}.row input{flex:1;min-width:120px}
-#answers button{flex:1;padding:14px 6px;font-weight:600}
+#answers button{flex:1;padding:14px 6px;font-weight:600;white-space:nowrap}
 .us{color:#5aa9ff}.them{color:#ff8a7f}.quiet{color:#b4c5ce;font-size:14px}#now{font-weight:600}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:3px 8px 3px 0;text-align:left;font-weight:400}
+thead th{font-weight:600}tbody th{color:#b4c5ce}tbody tr{border-top:1px solid #243740}#gold{font-size:18px;font-weight:600}
 @media(max-width:800px){main{display:block}}
 </style>
 <main><section>
@@ -185,20 +236,25 @@ button:hover{border-color:#89edcf}button[aria-pressed=true]{background:#29665b;b
 <p><b class="us">Blue is us.</b> <b class="them">Red is the enemy.</b>
 <span class="quiet">T top, J jungle, M mid, B bot, S support. A hollow circle is a position worked out between two sightings.</span></p>
 <p class="quiet" id="missing"></p>
+<h2>What happened</h2><ul id="events"></ul>
 </section><section>
 <h1 id="heading"></h1>
 <p class="quiet" id="progress"></p>
 <h2>Did we back off from <span id="pit"></span>?</h2>
 <p>Judge the 10 seconds with the yellow border. The 10 before are only there to show what led up to it.</p>
 <div class="row" id="answers">
-<button value="yes">Yes</button><button value="no">No</button><button value="unsure">Unsure</button></div>
+<button value="yes">Yes</button><button value="no">No</button><button value="ongoing">Still going</button><button value="unsure">Unsure</button></div>
 <p><b>Yes:</b> most of us chose to give ground to the enemy.</p>
 <p><b>No:</b> we held, set up, went in or split up. Also no if we left because someone had just died, or because we had just taken it.</p>
-<h2>What happened</h2><ul id="events"></ul>
+<p><b>Still going:</b> the fight or standoff isn't settled when the 10 seconds end, so it's too early to call.</p>
+<p><b>Unsure:</b> you can't tell what happened, for example because too few players are visible.</p>
 <div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="blank">Next unanswered</button></div>
+<h2>The game when the 10 seconds start</h2>
+<p id="gold"></p><p id="extra"></p>
+<table><thead><tr><th></th><th class="us">Us</th><th class="them">Enemy</th></tr></thead><tbody id="state"></tbody></table>
 <div class="row"><button id="save">Download answers</button></div>
 <p class="quiet" id="status">Answers are saved in this browser as you go. You can stop and come back, and download at any point.</p>
-<p class="quiet">Keys: Y, N, U to answer, arrows to move, space to play.</p>
+<p class="quiet">Keys: Y, N, S (still going), U to answer, arrows to move, space to play.</p>
 </section></main>
 <script type="application/json" id="moments">@DATA@</script>
 <script>
@@ -248,6 +304,27 @@ function draw(){
   $('objective').textContent=(m.place==='dragon'?'Dragon':'Baron')+(wait?' in '+wait+' s':' is up');
   $('missing').textContent=[['Dead',dead],['Not seen',hidden],['Off this view',off]].filter(x=>x[1].length).map(x=>x[0]+': '+x[1].join(', ')).join(' · ')||'Everyone is on the map.';
 }
+const time=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function rows(list){
+  return list.map(cells=>{
+    const tr=document.createElement('tr');
+    cells.forEach((text,i)=>{const cell=document.createElement(i?'td':'th');cell.textContent=text??'unknown';tr.append(cell)});
+    return tr;
+  });
+}
+function about(m){
+  const s=m.state, g=s.gold, monster=x=>x==='dragon'?'Dragon':'Baron';
+  $('gold').textContent=time(s.clock)+' · '+(g===null?'Gold unknown':g===0?'Gold even':Math.abs(g).toLocaleString('en')+' gold '+(g>0?'ahead':'behind'));
+  $('gold').className=g>0?'us':g<0?'them':'';
+  $('extra').textContent=[
+    ...s.monsters.filter(x=>x[0]!==m.place).map(([name,status,wait])=>monster(name)+(status==='alive'?' is up':status==='upcoming'&&wait>=0?' in '+time(wait):status==='gone'?' is gone':': unknown')),
+    ...s.recent.map(([who,name,ago])=>(who?'They':'We')+' took '+name+' '+time(ago)+' ago')].join(' · ');
+  const lines=[['Players alive',s.alive],['Kills',s.kills],['Towers destroyed, still down',s.towers],['Drakes',s.drakes],['Barons',s.barons],
+    ['Inhibitors destroyed, still down',s.inhibitors],['Elders',s.elders],['Heralds',s.heralds],['Grubs',s.grubs]];
+  const always=6, shown=lines.filter(([,v],i)=>i<always||v.some(x=>x));
+  $('state').replaceChildren(...rows([...shown.map(([name,v])=>[name,...v]),
+    ...roles.map((r,i)=>[r[0].toUpperCase()+r.slice(1),m.champions[i],m.champions[i+5]])]));
+}
 function step(now){
   if(playing){
     if(last!==null)t=Math.min(END,t+(now-last)/1000*speeds[speed]);
@@ -260,10 +337,11 @@ function label(){$('play').textContent=playing?'Pause':t>=END?'Replay':'Play'}
 function toggle(){if(!playing&&t>=END)t=-BEFORE;playing=!playing;label()}
 function show(i){
   index=i;t=-BEFORE;playing=true;last=null;
-  const m=moments[i],done=moments.filter(x=>answers[x.id]).length;
+  const m=moments[i],done=moments.filter(x=>answers[x.id]).length,did=[...m.events,...m.ultimates].sort((a,b)=>a[0]-b[0]);
+  about(m);
   $('heading').textContent='Moment '+(i+1)+' of '+moments.length;$('pit').textContent=m.place==='dragon'?'dragon':'Baron';
   $('progress').textContent=done+' answered';
-  $('events').replaceChildren(...(m.events.length?m.events:[[null,'No deaths and nothing taken']]).map(([s,text])=>{
+  $('events').replaceChildren(...(did.length?did:[[null,'No deaths, ultimates or takes']]).map(([s,text])=>{
     const li=document.createElement('li');li.textContent=(s===null?'':(s<0?'−':'+')+Math.abs(s)+' s: ')+text;return li}));
   for(const b of $('answers').children)b.setAttribute('aria-pressed',answers[m.id]===b.value);
   $('prev').disabled=!i;$('next').disabled=i===moments.length-1;$('blank').disabled=done===moments.length;$('save').disabled=!done;
@@ -291,7 +369,7 @@ $('save').onclick=()=>{
 };
 onkeydown=e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  const pick={y:'yes',n:'no',u:'unsure'}[e.key.toLowerCase()];
+  const pick={y:'yes',n:'no',s:'ongoing',u:'unsure'}[e.key.toLowerCase()];
   if(pick&&!e.repeat)answer(pick);
   else if(e.target.id==='time')return;
   else if(e.key==='ArrowLeft'&&index)show(index-1);
