@@ -47,18 +47,20 @@ time, .score, .kills, .taken b { font-variant-numeric: tabular-nums; }
 .map { min-width: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .map canvas { border-radius: 14px; box-shadow: 0 0 0 1px var(--edge); touch-action: none; display: block; }
 
-.topbar { display: grid; grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr); min-height: 64px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; }
-.side { display: flex; align-items: center; gap: 16px; padding: 8px 16px; }
+.topbar { display: grid; grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr); min-height: 48px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; }
+.side { display: flex; align-items: center; gap: 12px; padding: 5px 14px; min-width: 0; }
 .side.them { flex-direction: row-reverse; text-align: right; }
-.who { display: grid; min-width: 0; }
-.who strong { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.taken { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 13px; color: var(--soft); }
+.summary { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.who { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.taken { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 12px; color: var(--soft); }
 .them .taken { flex-direction: row-reverse; }
-.taken b { color: var(--ink); font-size: 15px; }
+.taken > span[title] { display: inline-flex; align-items: center; gap: 3px; white-space: pre; }
+.taken img { width: 16px; height: 16px; object-fit: contain; }
+.taken b { color: var(--ink); font-size: 13px; }
 .drakes { display: inline-flex; align-items: center; gap: 4px; }
 .drakes i { width: 12px; height: 12px; border-radius: 50%; }
-.drakes img { width: 22px; height: 22px; object-fit: contain; }
-.kills { font-size: 30px; font-weight: 750; line-height: 1; color: var(--us); }
+.drakes img { width: 18px; height: 18px; object-fit: contain; }
+.kills { font-size: 26px; font-weight: 750; line-height: 1; color: var(--us); }
 .them .kills { color: var(--them); }
 .clock { display: grid; place-content: center; text-align: center; border-inline: 1px solid var(--edge); }
 .clock time { font-size: 23px; letter-spacing: -0.02em; font-weight: 700; line-height: 1.1; }
@@ -148,7 +150,7 @@ time, .score, .kills, .taken b { font-variant-numeric: tabular-nums; }
   .feed button { gap: 4px; padding: 4px 6px; }
   .topbar { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); }
   .search .row { flex-wrap: wrap; }
-  .side { gap: 10px; padding: 6px 10px; }
+  .side { gap: 8px; padding: 4px 10px; }
 }
 
 .switch, .tabs { display: flex; }

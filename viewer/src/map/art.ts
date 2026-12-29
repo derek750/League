@@ -6,6 +6,8 @@ export const ultimate = (champion: string): string => `/art/ults/${slug(champion
 
 export const item = (name: string): string => `/art/items/${slug(name)}.png`;
 
+/** A scoreboard icon, such as "tower-100" or "gold". */
+export const icon = (name: string): string => `/art/icons/${name}.png`;
 export const drake = (element: string): string => `/art/drakes/${element}.png`;
 
 const loaded = new Map<string, HTMLImageElement>();

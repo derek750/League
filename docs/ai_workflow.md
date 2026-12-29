@@ -211,3 +211,7 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - Summoner spells were asked for too. The feed records only ultimate casts, so they are left out.
 - A doubled support item was fixed by allowing only one.
 - Seen on screen, only the player badges and the time controls were worth copying, so the earlier scoreboard came back, with gold.
+
+## 29 December: a smaller scoreboard
+
+- People asked for a scoreboard that takes less room, with icons for the counts. AI put each side on two lines, using the game's own icons fetched by `ghostline art`.

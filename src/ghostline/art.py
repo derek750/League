@@ -16,6 +16,12 @@ SOURCE = "https://ddragon.leagueoflegends.com"
 # Riot publishes no dragon icons, so these come from CommunityDragon's copy of the game's files.
 DRAKE_SOURCE = "https://raw.communitydragon.org/latest/game/assets/ux/scoreboard"
 DRAKES = ("infernal", "ocean", "mountain", "cloud", "hextech", "chemtech", "elder")
+# Scoreboard icons, also from CommunityDragon. The "-100" ones are blue (us) and "-200" red (them).
+ICON_SOURCE = "https://raw.communitydragon.org/latest"
+_HISTORY = "plugins/rcp-fe-lol-match-history/global/default"
+ICONS = {f"{kind}-{team}": f"{_HISTORY}/{kind}-{team}.png" for kind in ("tower", "inhibitor", "herald", "baron") for team in (100, 200)}
+_MINIMAP = "game/assets/ux/minimap/icons"
+ICONS |= {"gold": f"{_HISTORY}/icon_gold.png", "grubs": f"{_MINIMAP}/grub.png", "atakhan": f"{_MINIMAP}/atakhan_r.png"}
 
 
 def slug(champion: str) -> str:
@@ -70,6 +76,8 @@ def run() -> None:
         list(pool.map(fetch, champions))
     for drake in DRAKES:
         (config.artifacts("assets", "drakes") / f"{drake}.png").write_bytes(_get(f"_{drake}drake.png", DRAKE_SOURCE))
+    for name, path in ICONS.items():
+        (config.artifacts("assets", "icons") / f"{name}.png").write_bytes(_get(path, ICON_SOURCE))
     (folder() / "ults.json").write_text(json.dumps({slug(c["name"]): c["spells"][3]["cooldown"] for c in champions}))
     fetch_stats(versions)
     print(f"Fetched the map and {len(champions)} champions from patch {version}. They belong to Riot Games.")
