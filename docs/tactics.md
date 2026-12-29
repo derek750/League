@@ -131,8 +131,28 @@ same step must share the same phase, including actions by opposing teams.
 The search checks both perspectives. A possible result needs a confirmed event
 and missing evidence elsewhere. Contradictions exclude the phase. Nearby starts
 merge within 60 s with confirmed results preferred. The tree uses no later
-outcomes to classify movement. The one thing it reads about the take is whether
+outcomes to classify movement. The search does look forward, as described below. The one thing it reads about the take is whether
 the team itself took the objective during the phase, which rules out backing off. A successful trade is a separate search condition.
+
+### Following a fight forward
+
+One 10 s clip can't show whether a team really left. So the search joins a team's
+clips at one pit into a fight, as long as they are at most 30 s apart, and follows
+any kind of retreat to the end of it. Each result then says one of three things:
+
+- they didn't go back in
+- they went back in later: turned on the opponents, held the pit or took the objective
+- there are too few positions to tell
+
+If a team steps back, goes in again and then leaves for good, the search returns
+the last one. Nothing is thrown out for going back in, because teams often step back
+and forth while they set up. If the query says what the team does there next, such as "we backed off, then
+turned on them", the result leaves this out.
+
+Of 1,493 confirmed back-offs, 535 stayed away, 532 came back and 426 can't be
+told. The blind AI labels [below](#blind-ai-labels-at-both-pits) support the split: readers called it a back-off
+in 16 of 21 that stayed away, 5 of 13 that came back and 11 of 18 that can't be told.
+They saw only the clip, not what followed.
 
 ## Choosing the component source
 
@@ -294,6 +314,19 @@ able to see what happened. The score counts both apart.
 The score gives the share of our back-offs you agreed with among the yes and no
 answers, and the range it is likely in. With 30 answers that range is wide: 20 yes out of 30 means somewhere from
 49% to 81%. The 10 others can show that the rule misses back-offs, not how many.
+
+**First answers, 29 December 2026.** The project's owner judged all 40:
+
+| | Yes | No | Still going |
+|---|---:|---:|---:|
+| 30 back-offs by our rule | 13 | 1 | 16 |
+| 10 other contests | 2 | 3 | 5 |
+
+More than half were still going. A yes or no about 10 seconds is often the wrong
+question: many of these moments are teams setting up or stepping back and forth, and
+not a decision to leave. Of the 7 back-offs after which the team stayed away, 5 were a yes.
+Of the 8 after which it came back, 1 was. The other 15 can't be followed for lack of
+positions.
 
 Keep the page and the answers on this computer. They hold match data. If the rules
 change, the command stops instead of replacing a review you have started.

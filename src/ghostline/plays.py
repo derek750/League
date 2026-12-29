@@ -98,6 +98,12 @@ class Query(_Strict):
     ignored: list[str] = Field(description="Parts of the sentence that no other field can hold, in the coach's words")
 
 
+AFTER = {
+    tree.YES: " and didn't go back in", tree.NO: ", but went back in later",
+    tree.UNKNOWN: ", then too few positions to tell if they went back in",
+}  # fmt: skip
+
+
 class Event(NamedTuple):
     """One thing that happened, in timeline rows."""
 
@@ -107,6 +113,7 @@ class Event(NamedTuple):
     sure: bool = True
     overlap: int = 0  # how long before the last step ended this may start
     context: bool = False  # it only describes the moment of a step, so it can't confirm a play alone
+    returned: int = 0  # they gave ground here but went back in, in a fight that ended at this row
 
 
 @dataclass(frozen=True)
@@ -133,9 +140,14 @@ class _Chain:
         return all(e.sure for e in self.events)
 
     @property
-    def rank(self) -> tuple[bool, int]:
-        """Of two that end together, the sure one is better, then the one that starts later."""
-        return self.sure, self.start
+    def returned(self) -> int:
+        """Where the last fight ended in which a team gave ground but went back in, or 0."""
+        return max(e.returned for e in self.events)
+
+    @property
+    def rank(self) -> tuple[bool, bool, int]:
+        """Of two that end together, the sure one is better, then one where giving ground lasted, then the later start."""
+        return self.sure, not self.returned, self.start
 
 
 def load_tactics(n: int | str | None) -> pl.DataFrame | None:
@@ -255,6 +267,7 @@ class Plays:
     ) -> None:  # fmt: skip
         self.states, self.tactics, self.areas = states, tactics, areas
         self.games = games.sort("offset").to_dicts()
+        self._fights: dict[tuple[str, int, str], dict[int, tree.Fight]] = {}  # worked out as games are searched
 
     @property
     def _tree(self):
@@ -267,6 +280,12 @@ class Plays:
         for i, (game, side, place, second) in enumerate(self.tactics.select("game_id", "side", "place", "phase_s").iter_rows()):
             by_game[game, side, place][second] = _Row(column, i)
         return by_game
+
+    def _fight(self, key: tuple[str, int, str], second: int) -> tree.Fight:
+        """The whole fight this phase is part of, and whether the team stayed away after it."""
+        if key not in self._fights:
+            self._fights[key] = tree.follow(self._phases[key])
+        return self._fights[key][second]
 
     @cached_property
     def _visits(self) -> dict[tuple[str, int], list[list[tuple[int, int]]]]:
@@ -345,9 +364,9 @@ class Plays:
         within = config.load()["ask"]["within_s"]
         last = game["offset"] + game["duration_s"]
         chains: list[_Chain] | None = None
-        for step, true in zip(query.steps, holds):
+        for i, (step, true) in enumerate(zip(query.steps, holds)):
             if self._tree and step.actions:
-                options = [self._movement(step.actions, game, view)]
+                options = [self._movement(step.actions, game, view, query.steps[i + 1 :])]
             else:
                 options = [self._actions(a, game, view) for a in step.actions]
             anyone = lambda t: Take(kind=t.kind, by="either") if t.by == "neither" else t
@@ -453,12 +472,19 @@ class Plays:
         text = " and ".join([_where(p) for p in step.present] + [_asked(c) for c in step.state])
         return [Event(row, row, text[0].upper() + text[1:]) for row in (rows.start + at).tolist()]
 
-    def _movement(self, actions: list[Action], game: dict, view: int) -> list[Event]:
-        """Conjoin the requested facts. A contradiction always rules the phase out."""
+    def _movement(self, actions: list[Action], game: dict, view: int, later: list[Step]) -> list[Event]:
+        """Conjoin the requested facts. A contradiction always rules the phase out.
+
+        Giving ground is followed to the end of the fight, unless a later step says what the
+        team does there next.
+        """
         required = defaultdict(list)
         for a in actions:
             required[view if a.who == "us" else 1 - view, a.at].append(a.did)
         phases = {(side, at): self._phases.get((game["game_id"], side, at), {}) for side, at in required}
+        told = {(view if a.who == "us" else 1 - view, a.at) for step in later for a in step.actions}
+        told |= {(view if t.by == "us" else 1 - view, t.kind) for step in later for t in step.taken if t.by in ("us", "them")}
+        ends = [key for key, names in required.items() if tree.RETREATS.intersection(names) and key not in told]
         width = config.load()["behaviour"]["phase_s"]
         out = []
         for second in next(iter(phases.values())):
@@ -467,16 +493,22 @@ class Plays:
             votes = [phases[key][second]["is_" + name] for key, names in required.items() for name in names]
             if tree.NO in votes:
                 continue
-            parts = []
+            parts, returned = [], 0
             for (side, at), names in required.items():
                 row = phases[side, at][second]
                 who = "We" if side == view else "They"
                 movement = " and ".join(f"{DID[name]} {_name(at)}" for name in names)
                 if any(row["is_" + name] == tree.UNKNOWN for name in names):
                     movement = "possibly " + movement
-                parts.append(f"{who} {movement} ({tree.evidence(row, names)})")
+                after = ""
+                if (side, at) in ends:
+                    fight = self._fight((game["game_id"], side, at), second)
+                    after = AFTER[fight.stayed_away]
+                    if fight.stayed_away == tree.NO:
+                        returned = max(returned, game["offset"] + fight.end)
+                parts.append(f"{who} {movement}{after} ({tree.evidence(row, names)})")
             start = game["offset"] + second
-            out.append(Event(start, start + width, ". ".join(parts), tree.UNKNOWN not in votes, width))
+            out.append(Event(start, start + width, ". ".join(parts), tree.UNKNOWN not in votes, width, returned=returned))
         return out
 
     def _actions(self, a: Action, game: dict, view: int) -> list[Event]:
@@ -516,9 +548,14 @@ class Plays:
         return sorted(out)
 
     def _distinct(self, found: list[tuple[_Chain, int]], game: dict, query: Query) -> list[Play]:
-        """Plays of one game that start close together are one moment, as in the other searches."""
+        """Plays of one game that start close together are one moment, as in the other searches.
+
+        So are giving ground, going back in, and giving ground for good later in the same fight.
+        """
         near, kept = config.load()["search"]["merge_s"], []
-        for chain, view in sorted(found, key=lambda f: (not f[0].sure, f[0].start, f[1])):
+        for chain, view in sorted(found, key=lambda f: (not f[0].sure, f[0].returned > 0, f[0].start, f[1])):
+            if any(chain.start < other.start < chain.returned and view == seen for other, seen in kept):
+                continue
             if all(abs(chain.start - other.start) >= near for other, _ in kept):
                 kept.append((chain, view))
         first = game["offset"]

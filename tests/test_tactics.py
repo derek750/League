@@ -110,6 +110,19 @@ def test_running_onto_the_pit_is_not_a_retreat():
     assert phase([-1500] * 5, pit=[np.nan] * 3 + [0, 0])["is_fall_back"] == t.UNKNOWN
 
 
+def test_clips_join_into_fights_and_are_followed_forward():
+    def clip(turn=t.NO, hold=t.NO, took=False):
+        return {"is_turn": turn, "is_hold": hold, "took": took}
+
+    fights = t.follow({10: clip(), 15: clip(turn=t.YES), 20: clip(), 60: clip(), 101: clip(hold=t.YES)})
+    assert [fights[s][:2] for s in (10, 20, 60, 101)] == [(10, 70), (10, 70), (10, 70), (101, 111)]  # 30 s apart joins, 31 doesn't
+    assert fights[10].stayed_away == t.YES  # the turn at 15 overlaps the clip at 10, so it isn't later
+    assert t.follow({10: clip(), 20: clip(hold=t.YES)})[10].stayed_away == t.NO
+    assert t.follow({10: clip(), 20: clip(took=True)})[10].stayed_away == t.NO
+    assert t.follow({10: clip(), 20: clip(turn=t.UNKNOWN)})[10].stayed_away == t.UNKNOWN
+    assert t.follow({10: clip(), 20: clip(turn=t.UNKNOWN), 30: clip(turn=t.YES)})[10].stayed_away == t.NO
+
+
 def test_a_fight_needs_a_death_and_both_teams():
     assert phase([0] * 5)["is_fight"] == t.NO
     assert phase([0] * 5, enemy_deaths=1)["is_fight"] == phase([0] * 5, own_deaths=2)["is_fight"] == t.YES

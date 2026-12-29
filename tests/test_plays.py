@@ -351,6 +351,35 @@ def test_while_means_during_the_movement_and_not_after_it(second, found):
     assert bool(tree_world([LEAVING], [event(second, "tower", target="blue-turret-mid-1")]).find(query)) is found
 
 
+def test_giving_ground_is_followed_to_the_end_of_the_fight():
+    """A clip lasts 10 s and a new one starts every 5 s, so the clip two later is the first that doesn't overlap."""
+    back_off = ask([did("back_off")])
+    (left,) = tree_world([STILL, LEAVING], took=[False] * 2).find(back_off)
+    assert "didn't go back in" in left.steps[0]
+    (back,) = tree_world([LEAVING, STILL, CLOSING]).find(back_off)
+    assert "but went back in later" in back.steps[0]  # still shown, and it says so
+    for between in (1, 14):  # also when the fight goes on for longer than a minute
+        (later,) = tree_world([LEAVING, *[CLOSING] * between, STILL, LEAVING]).find(back_off)
+        assert later.start == 110 + 5 * between and "didn't go back in" in later.steps[0]  # the one that lasted
+    w = tree_world([LEAVING, STILL, STILL])
+    w.tactics = w.tactics.with_columns(is_hold=pl.lit(tactics.UNKNOWN))
+    (unclear,) = w.find(back_off)
+    assert unclear.sure and "too few positions to tell if they went back in" in unclear.steps[0]
+
+
+def test_a_play_told_by_giving_ground_that_lasted_is_preferred():
+    query, events = ask([did("back_off")], [took("dragon", "them")]), [event(160, "dragon", "R")]
+    (play,) = tree_world([LEAVING, CLOSING, STILL, LEAVING], events).find(query)
+    assert play.start == 115 and "didn't go back in" in play.steps[0]
+
+
+def test_going_back_in_is_found_when_asked_for():
+    fight, events = [LEAVING, STILL, CLOSING], [event(130, "dragon", "B")]
+    for steps in ([[did("back_off")], [did("turn")]], [[did("back_off")], [took("dragon")]], [[did("withdrawing")]]):
+        (play,) = tree_world(fight, events).find(ask(*steps))
+        assert "went back in" not in play.steps[0]  # asked for, or only a movement
+
+
 def test_while_nobody_died():
     query = ask([did("back_off"), during(took("kill", "neither"))])
     assert tree_world([LEAVING], [event(140, "kill", target="b1")]).find(query)

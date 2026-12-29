@@ -333,4 +333,16 @@ live translation checks skipped.
 - Mixed in 10 other contests, so the page doesn't give the rule's answer away.
 
 **Checked along the way**
-- Answering, saving, downloading and drawing every moment work in a real browser. Nobody has answered it yet.
+- Answering, saving, downloading and drawing every moment work in a real browser. 
+## 29 December 2026: the first 40 human answers
+
+**People decided**
+- Judged all 40 moments: 15 yes, 4 no and 21 still going.
+- Forcing plays into categories removes nuance. The direction gets rethought around components and learned encodings.
+- A search should follow a play forward through the next clips.
+
+**AI did**
+- Joined clips into fights. A result now says whether a team that gave ground went back in.
+
+**Checked along the way**
+- Dropping every retreat that didn't last removed the worked trade example, so nothing is dropped. The result says it instead.

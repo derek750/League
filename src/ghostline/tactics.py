@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 import polars as pl
@@ -108,6 +109,44 @@ def catalogue():
             for kind in kinds
         },
     }
+
+# Giving ground. One clip can't show whether a team really left, so these are followed forward.
+RETREATS = frozenset({
+    "fall_back", "back_off", "forced_retreat", "coordinated_retreat", "regrouping_retreat",
+    "dispersed_retreat", "break_away", "disengage",
+})  # fmt: skip
+
+
+class Fight(NamedTuple):
+    """The whole fight that one clip belongs to, and what the team did after that clip."""
+
+    start: int
+    end: int
+    stayed_away: int  # NO if they later turned back in, held the pit or took it. UNKNOWN if we can't tell
+
+
+def follow(clips) -> dict[int, Fight]:
+    """second -> its fight, for one team's clips at one pit, given as second -> facts."""
+    c = config.load()
+    width, gap = c["behaviour"]["phase_s"], c["tactics"]["fight_gap_s"]
+    groups: list[list[int]] = []
+    for second in sorted(clips):
+        if groups and second - (groups[-1][-1] + width) <= gap:
+            groups[-1].append(second)
+        else:
+            groups.append([second])
+    out = {}
+    for group in groups:
+        for second in group:
+            stayed = YES
+            for later in (clips[s] for s in group if s >= second + width):  # overlapping clips are the same movement
+                if later["took"] or YES in (later["is_turn"], later["is_hold"]):
+                    stayed = NO
+                    break
+                if UNKNOWN in (later["is_turn"], later["is_hold"]):
+                    stayed = UNKNOWN
+            out[second] = Fight(group[0], group[-1] + width, stayed)
+    return out
 
 
 def evidence(row, actions):
