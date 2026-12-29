@@ -171,3 +171,14 @@ epochs = 20
 batch_size = 512
 learning_rate = 0.003
 review_size = 48
+
+[ask]                 # search by a sentence. See docs/text_search.md
+model = "anthropic/claude-opus-5.6"  # any OpenRouter model that supports structured outputs
+effort = "low"        # how long it may think
+max_tokens = 4000     # thinking and answer together
+timeout_s = 30
+longest = 300         # characters in a sentence
+within_s = 120        # each step of a play must finish within this many seconds of the one before
+lead_s = 5            # shown before the play starts and after it ends
+tactics_from = "geometry"   # the behaviour-trial output to read: geometry or comparison
+tactics = "rules_tactic"    # and its column: the movement rules, or a model such as geometry_joint_tactic
