@@ -28,6 +28,15 @@ def main() -> None:
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
     steps.add_parser("demo", help="write a few made-up games, to try the viewer without the real data")
+    behaviour = steps.add_parser("behaviour-trial", help="cluster search windows and compare behaviour classifiers")
+    behaviour.add_argument("--series", type=int)
+    inputs = behaviour.add_mutually_exclusive_group()
+    inputs.add_argument("--checkpoint", type=Path, help="frozen v16 model.pt")
+    inputs.add_argument("--geometry-only", action="store_true", help="run without encoder weights")
+    review = steps.add_parser("behaviour-review", help="prepare a blind local review or grade downloaded answers")
+    review.add_argument("--series", type=int)
+    review.add_argument("--geometry-only", action="store_true")
+    review.add_argument("--answers", type=Path)
     steps.add_parser("art", help="fetch Riot's map and champion pictures for the viewer (optional)")
     serve = steps.add_parser("serve", help="open the games in the viewer, on this computer only")
     serve.add_argument("--port", type=int, default=8000)
@@ -96,6 +105,17 @@ def main() -> None:
         from ghostline import scoreboard
 
         scoreboard.run(args.series)
+    elif args.step == "behaviour-review":
+        from ghostline import behaviour_grade
+
+        if args.answers:
+            behaviour_grade.grade(args.series, args.geometry_only, args.answers)
+        else:
+            behaviour_grade.pack(args.series, args.geometry_only)
+    elif args.step == "behaviour-trial":
+        from ghostline import behaviour_trial
+
+        behaviour_trial.run(args.series, args.checkpoint, args.geometry_only)
     elif args.step == "behaviour":
         from ghostline import behaviour_data
 

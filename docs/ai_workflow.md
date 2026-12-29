@@ -216,3 +216,8 @@ intervals with existing regular window IDs. Each team gets three ordered phases
 within one input. Synthetic tests cover game boundaries, masking and mirrored
 views. Earlier pilot totals above apply only to the superseded sampling method.
 
+Added training-only clustering, direct, component and joint heads and a local blind
+review. On validation games the geometry joint model reproduced the rule labels
+with macro F1 0.603. No human judgements were used. The review samples one
+window per game and reports random and targeted cases separately.
+
