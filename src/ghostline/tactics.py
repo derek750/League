@@ -31,6 +31,8 @@ COMPONENTS = {
     "numbers_down": Node("had fewer players alive at", "Fewer living players than the opponents, anywhere on the map"),
     "lost_player": Node("lost a player at", "A teammate died nearby during the phase or in the 10 s before it"),
     "no_losses": Node("lost nobody at", "No teammate died nearby during the phase or in the 10 s before it"),
+    "lost_player_first": Node("had just lost a player at", "A teammate died nearby in the 10 s before the phase or its first 5 s"),
+    "no_loss_first": Node("had not just lost a player at", "No teammate died nearby in the 10 s before the phase or its first 5 s"),
     "got_kill": Node("killed an opponent at", "An opponent died nearby during the phase or in the 10 s before it"),
     "used_ultimates": Node("used an ultimate at", "At least one teammate nearby used their ultimate"),
     "setup": Node("set up at", "Enough living players near the pit at the start"),
@@ -38,6 +40,7 @@ COMPONENTS = {
     "all_alive_present": Node("brought every living player to", "Every living teammate near the pit at the start"),
     "approaching": Node("approached", "Majority moved closer to the pit"),
     "pit_steady": Node("maintained distance from", "Majority kept roughly the same pit distance"),
+    "not_onto_pit": Node("did not move onto", "The team as a whole did not get clearly closer to the pit"),
     "leaving": Node("moved away from", "Majority moved outward from the pit"),
     "closing": Node("closed on opponents at", "Majority moved towards opponents"),
     "enemy_steady": Node("made little progress toward or away from opponents at", "Majority had little motion along the enemy direction"),
@@ -63,9 +66,9 @@ BRANCHES = {
     "engage": Node("moved to engage at", "An advance during a contest, without inferring damage", ("turn",)),
     "maintain_control": Node("kept a presence at", "A group held the pit through a hold or partial turn", ("hold", "partial_turn"), True),
     "split": Node("split up at", "Some stayed while others moved out", ("setup", "divided")),
-    "fall_back": Node("pulled away from opponents at", "Most pulled away from nearby opponents, for any reason", ("contest", "withdrawing")),
-    "back_off": Node("backed off from", "Chose to pull away: nobody on the team had just died there and they had not just taken it", ("fall_back", "no_losses", "not_taken")),
-    "forced_retreat": Node("were forced away after losing a player at", "Pulled away during or right after a teammate's death", ("fall_back", "lost_player")),
+    "fall_back": Node("pulled away from opponents at", "Most pulled away from nearby opponents, for any reason, and not by moving onto the pit", ("contest", "withdrawing", "not_onto_pit")),
+    "back_off": Node("backed off from", "Chose to pull away: nobody on the team had just died there and they had not just taken it", ("fall_back", "no_loss_first", "not_taken")),
+    "forced_retreat": Node("were forced away after losing a player at", "Pulled away right after a teammate's death", ("fall_back", "lost_player_first")),
     "coordinated_retreat": Node("retreated together from", "Withdrawal with maintained spacing", ("fall_back", "cohesion_steady")),
     "regrouping_retreat": Node("regrouped while withdrawing from", "Withdrawal while grouping", ("fall_back", "grouping")),
     "dispersed_retreat": Node("spread out while withdrawing from", "Withdrawal while spreading", ("fall_back", "spreading")),
@@ -83,7 +86,7 @@ AXES = {
 # Things one team can't do in the same phase.
 EXCLUSIVE = (
     *AXES.values(), ("partial_turn", "full_turn"), ("objective_up", "before_spawn"), ("numbers_up", "numbers_down"),
-    ("lost_player", "no_losses"), ("back_off", "forced_retreat"), ("grouped", "scattered"),
+    ("lost_player", "no_losses"), ("lost_player_first", "no_loss_first"), ("back_off", "forced_retreat"), ("grouped", "scattered"),
 )
 
 
@@ -126,6 +129,10 @@ def evidence(row, actions):
     for team, wanted in (("own", {"lost_player", "no_losses"}), ("enemy", {"got_kill"})):
         if leaves & wanted:
             details.append(f"{row[team + '_deaths']} {team} deaths nearby")
+    if leaves & {"lost_player_first", "no_loss_first"}:
+        details.append(f"{row['early_deaths']} own deaths just before")
+    if "not_onto_pit" in leaves and row["is_not_onto_pit"] != UNKNOWN:
+        details.append(f"{abs(row['pit_change']):.0f} units {'closer to' if row['pit_change'] > 0 else 'farther from'} the pit on average")
     if "used_ultimates" in leaves:
         details.append(f"{row['ultimates']} ultimates")
     if leaves & {"numbers_up", "numbers_down"}:
@@ -194,6 +201,8 @@ def evaluate(index, v, *, source="measured"):
         "numbers_up": certain(alive > enemy_alive), "numbers_down": certain(alive < enemy_alive),
         "lost_player": certain(index["own_deaths"].to_numpy() > 0),
         "no_losses": certain(index["own_deaths"].to_numpy() == 0),
+        "lost_player_first": certain(index["early_deaths"].to_numpy() > 0),
+        "no_loss_first": certain(index["early_deaths"].to_numpy() == 0),
         "got_kill": certain(index["enemy_deaths"].to_numpy() > 0),
         "used_ultimates": at_least(ultimates, index["ultimates_unplaced"].to_numpy(), 1),
         "setup": at_least(near, missing, players),
@@ -227,6 +236,12 @@ def evaluate(index, v, *, source="measured"):
             if source == "multitask":
                 pred = index["model_" + axis].to_numpy()
                 facts[name] = np.where((known >= minimum) & (pred >= 0), pred == i, UNKNOWN).astype(np.int8)
+
+    # The nearest opponent can be behind someone who runs onto the pit. That isn't a retreat.
+    known = np.isfinite(v["pit"]).sum(1)
+    onto = np.nansum(v["pit"], axis=1) > motion * known
+    facts["not_onto_pit"] = np.where(known < minimum, UNKNOWN, np.where(onto, NO, YES)).astype(np.int8)
+    counts["pit_change"] = np.nansum(v["pit"], axis=1) / np.maximum(known, 1)
 
     # How far apart they are, as well as how that changes. Both ends use the same teammates.
     apart = np.stack([v["spread"], v["spread"] - v["cohesion"]])

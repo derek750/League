@@ -95,12 +95,12 @@ def _fighting(index: pl.DataFrame, events: pl.DataFrame, timeline: Timeline, pla
     width, before = c["behaviour"]["phase_s"], c["tactics"]["death_before_s"]
     pit, scale = c["approaches"][PLACES[place]], from_uv(1, 0)[0] - from_uv(0, 0)[0]
 
-    def count(at, team, first):
-        """Events of our team (or theirs) in (first, end of the phase]."""
+    def count(at, team, first, until=width):
+        """Events of our team (or theirs) after first, and up to this many seconds into the phase."""
         out = np.zeros(len(index), np.int16)
         for ours in (0, 1):
             mine, times = side == ours, np.sort(at[team == ours])
-            out[mine] = np.searchsorted(times, rows[mine] + width, "right") - np.searchsorted(times, first[mine], "right")
+            out[mine] = np.searchsorted(times, rows[mine] + until, "right") - np.searchsorted(times, first[mine], "right")
         return out
 
     kills = events.filter(pl.col("kind") == "kill")
@@ -109,7 +109,8 @@ def _fighting(index: pl.DataFrame, events: pl.DataFrame, timeline: Timeline, pla
     at, team = kills["row"].to_numpy()[near], kills["slot"].to_numpy()[near] // 5
     # A game's first rows can't reach back into the one before.
     since = np.maximum(rows - before, rows - index["phase_s"].to_numpy()) - 1
-    out = {"own_deaths": count(at, team, since), "enemy_deaths": count(at, 1 - team, since)}
+    out = {"own_deaths": count(at, team, since), "enemy_deaths": count(at, 1 - team, since),
+           "early_deaths": count(at, team, since, c["tactics"]["death_until_s"])}
 
     casts = events.filter(pl.col("kind") == "ultimate")
     at, slot = casts["row"].to_numpy(), casts["slot"].to_numpy()

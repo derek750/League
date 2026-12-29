@@ -271,7 +271,7 @@ def tree_world(movement, events=(), side=0, place="dragon", **columns):
         "game_id": ["a"] * count, "split": ["train"] * count, "side": [side] * count,
         "phase_s": np.arange(count) * 5 + 100, "alive_count": [5] * count,
         "enemy_alive": [5] * count, "enemy_near": [3] * count, "enemy_seen": [5] * count, "place": [place] * count,
-        "up": [True] * count, "took": [False] * count, "own_deaths": [0] * count, "enemy_deaths": [0] * count,
+        "up": [True] * count, "took": [False] * count, "own_deaths": [0] * count, "early_deaths": [0] * count, "enemy_deaths": [0] * count,
         "ultimates": [0] * count, "ultimates_unplaced": [0] * count,
     } | columns)
     enemy, cohesion = np.array(movement, dtype=float).transpose(1, 0, 2)

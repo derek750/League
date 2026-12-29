@@ -114,6 +114,11 @@ def test_deaths_near_the_pit_during_or_just_before(files):
     # The death at 0:52 is up to 10 s before the phases that start by 1:02.
     assert [at(index, s)["own_deaths"] for s in (50, 60, 65, 75)] == [1, 1, 0, 0]
     assert [at(index, s)["enemy_deaths"] for s in (50, 60, 65)] == [1, 1, 0]
+    # Only a death by 5 s into the phase can be why they left.
+    assert [at(index, s)["early_deaths"] for s in (50, 60, 65)] == [1, 1, 0]
+    events(files / "clean", [(58, "kill", "p0", "p5", DRAGON)])
+    index, _ = load(None)
+    assert at(index, 50)["own_deaths"] == 1 and at(index, 50)["early_deaths"] == 0
     events(files / "clean", [(130, "kill", "p5", "p0", BARON)])
     index, _ = load(None)
     assert at(index, 120, "baron")["own_deaths"] == 1 and at(index, 120, "baron")["enemy_deaths"] == 0

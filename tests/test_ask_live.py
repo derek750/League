@@ -87,9 +87,9 @@ COMBINED = {
     "fought at dragon, then took baron while 2k ahead": [
         ([{did("fight")}, {took("baron"), ("state", *has("us", "gold_lead", 2000, None))}], set(), False)],
     "we contested baron with only three": [([{did("contest", at="baron"), there("us", "baron", 3, 3)}], set(), False)],
+    # Backing off only means nobody had just died. Someone can still die late in it.
     "backed off baron without losing anyone, then they took it": [
-        ([{did("back_off", at="baron"), *extra}, {took("baron", "them")}], set(), False)
-        for extra in ((), (did("no_losses", at="baron"),))],  # backing off already means nobody died
+        ([{did("back_off", at="baron"), did("no_losses", at="baron")}, {took("baron", "them")}], set(), False)],
     "four of us grouped mid, then took a tower": [([{there("us", "mid", 4, high)}, {took("tower")}], set(), False) for high in (None, 4)],
     "they were forced off dragon after losing someone and we took it": [
         ([{did("forced_retreat", "them")}, {took("dragon")}], set(), False)],

@@ -14,7 +14,7 @@ def phase(enemy, *, pit=None, cohesion=None, opposed=2, seen=5, source="measured
     index = pl.DataFrame({
         "enemy_near": [opposed], "enemy_alive": [5], "enemy_seen": [seen],
         "model_pit": [-1], "model_enemy": [model], "model_cohesion": [-1],
-        **{k: [v] for k, v in (dict(alive_count=5, up=True, took=False, own_deaths=0, enemy_deaths=0, ultimates=0, ultimates_unplaced=0) | facts).items()},
+        **{k: [v] for k, v in (dict(alive_count=5, up=True, took=False, own_deaths=0, enemy_deaths=0, early_deaths=0, ultimates=0, ultimates_unplaced=0) | facts).items()},
     })
     values = dict(start_distance=np.full((1, 5), 1400), end_distance=1400 - pit, pit=pit,
                   enemy=enemy, involved=np.ones_like(known),
@@ -93,11 +93,21 @@ def test_backing_off_is_a_choice():
     """Leaving after a death, or with the objective already taken, is another thing."""
     left = phase([-800] * 5)
     assert left["is_back_off"] == left["is_fall_back"] == t.YES and left["is_forced_retreat"] == t.NO
-    died = phase([-800] * 5, own_deaths=1)
+    died = phase([-800] * 5, own_deaths=1, early_deaths=1)
     assert died["is_forced_retreat"] == died["is_fall_back"] == died["is_disengage"] == t.YES and died["is_back_off"] == t.NO
-    assert "1 own deaths nearby" in t.evidence(died, ["forced_retreat"])
+    assert "1 own deaths just before" in t.evidence(died, ["forced_retreat"])
+    late = phase([-800] * 5, own_deaths=1)  # someone was caught while the team was already leaving
+    assert late["is_back_off"] == late["is_lost_player"] == t.YES and late["is_forced_retreat"] == t.NO
     took = phase([-800] * 5, took=True)
     assert took["is_back_off"] == t.NO and took["is_fall_back"] == t.YES
+
+
+def test_running_onto_the_pit_is_not_a_retreat():
+    """The nearest opponent can be behind a team that moves in."""
+    onto = phase([-1500] * 5, pit=[1300, 1200, 900, 1000, 0])
+    assert onto["is_withdrawing"] == t.YES and onto["is_fall_back"] == onto["is_back_off"] == onto["is_disengage"] == t.NO
+    assert phase([-1500] * 5, pit=[1300, 0, 0, 0, 0])["is_back_off"] == t.YES  # one player doesn't decide it
+    assert phase([-1500] * 5, pit=[np.nan] * 3 + [0, 0])["is_fall_back"] == t.UNKNOWN
 
 
 def test_a_fight_needs_a_death_and_both_teams():
