@@ -11,7 +11,7 @@ from ghostline.api.library import Library
 from ghostline.api.scenes import to_sketch
 from ghostline.api.schemas import Answer, Moment, SceneDraft
 from ghostline.encoder import Learned, Mixed, embed_windows, read_model
-from ghostline.plays import Play, Plays, describe, load_tactics
+from ghostline.plays import Play, Plays, describe, load_areas, load_tactics
 from ghostline.search import Baseline, Index, device
 from ghostline.tokens import Tokenizer
 from ghostline.trials import versions
@@ -26,7 +26,7 @@ class Finder:
         self.searches = {"simple": Baseline(library.timeline, self.index)}
         data = folder(library.n, "windows")
         built = (data / "situations.npz").exists()  # older windows don't have it
-        self.plays = Plays(gamestate.Situations.load(data), library.games, load_tactics(library.n)) if built else None
+        self.plays = Plays(gamestate.Situations.load(data), library.games, load_tactics(library.n), load_areas(library.n)) if built else None
         self._one_at_a_time = threading.Lock()  # searches share the graphics chip
         if learned := self._learned():
             self.searches["mixed"] = Mixed(self.searches["simple"], learned, config.load()["trials"]["mix_weight"])

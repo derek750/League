@@ -1,13 +1,8 @@
 {
   "state": [],
   "steps": [
-    {
-      "actions": [
-        {"who": "us", "did": "closing", "at": "dragon"},
-        {"who": "us", "did": "grouping", "at": "dragon"}
-      ],
-      "taken": []
-    }
+    {"actions": [{"who": "us", "did": "closing", "at": "dragon"}, {"who": "us", "did": "grouping", "at": "dragon"}], "taken": [],
+     "meanwhile": [], "state": [], "present": []}
   ],
   "from_minute": null,
   "to_minute": null,

@@ -8,8 +8,10 @@ import pytest
 
 from ghostline import config, gamestate, tactics
 from ghostline.behaviour_data import NAMES
-from ghostline.plays import MEASURES, TACTICS, Plays, Query, describe, load_tactics
-from ghostline.sketch import COUNTS, TAKERS
+from ghostline.plays import MEASURES, TACTICS, WHERE, Plays, Query, describe, load_tactics
+from ghostline.roles import ROLES
+from ghostline.sketch import COUNTS, LEADS, TAKERS
+from ghostline.tactic_facts import AREAS, DEAD, PLACES, UNSEEN
 
 SIDES = {"B": 0, "R": 1} | {f"b{i}": 0 for i in range(5)} | {f"r{i}": 1 for i in range(5)}
 LENGTH = 1000  # rows per game
@@ -46,9 +48,28 @@ def took(kind, by="us"):
     return {"kind": kind, "by": by}
 
 
+def during(take):
+    return {"meanwhile": take}
+
+
+def there(area, low, high=None, who="us", role=None):
+    return {"who": who, "role": role, "area": area, "low": low, "high": high}
+
+
+def has(measure, low, high=None, who="us"):
+    return {"who": who, "measure": measure, "low": low, "high": high}
+
+
 def ask(*steps, state=(), **limits):
-    """Each step is a list of what happens in it."""
-    steps = [{"actions": [x for x in s if "did" in x], "taken": [x for x in s if "kind" in x]} for s in steps]
+    """Each step is a list of what happens in it. Things that hold meanwhile are wrapped by during()."""
+    steps = [
+        {
+            "actions": [x for x in s if "did" in x], "taken": [x for x in s if "kind" in x],
+            "meanwhile": [x["meanwhile"] for x in s if "meanwhile" in x],
+            "state": [x for x in s if "measure" in x], "present": [x for x in s if "area" in x],
+        }
+        for s in steps
+    ]  # fmt: skip
     return Query.model_validate({"steps": steps, "state": list(state), "from_minute": None, "to_minute": None, "ignored": []} | limits)
 
 
@@ -178,7 +199,8 @@ def test_minutes_limit_the_start():
 
 
 @pytest.mark.parametrize("query, words", [
-    (ask([did("back_off", at="baron")]), "at Baron isn't worked out"),
+    (ask([did("back_off", at="baron")]), "at Baron isn't worked out here yet"),
+    (ask([took("baron"), there("bot", 2)]), "Where players were"),
     (ask(), "Nothing in that can be searched"),
     (ask([]), "empty"),
     (ask([took("dragon", "neither")]), "can't begin with nobody"),
@@ -219,7 +241,10 @@ def test_the_query_allows_exactly_what_can_be_searched():
     assert values("Action", "did") == list(TACTICS)
     assert set(NAMES["tactic"]).issubset(TACTICS)
     assert values("Take", "kind") == list(gamestate.TAKEN) and values("Take", "by") == list(TAKERS)
-    assert set(values("Condition", "measure")) == {*COUNTS, "gold_lead"} == set(MEASURES)
+    assert set(values("Condition", "measure")) == {*COUNTS, *LEADS} == set(MEASURES)
+    assert values("Action", "at") == list(PLACES)
+    assert set(values("Presence", "area")) == set(WHERE) == {a for a in AREAS if "base" not in a} | {"own_base", "enemy_base"}
+    assert defs["Presence"]["properties"]["role"]["anyOf"][0]["enum"] == list(ROLES)
 
 
 def test_every_object_the_model_fills_in_is_strict():
@@ -238,19 +263,21 @@ def test_labels_are_read_from_the_chosen_column(tmp_path, monkeypatch):
     assert load_tactics(None)["tactic"].to_list() == [BACK_OFF]
 
 
-def tree_world(movement, events=(), side=0):
+def tree_world(movement, events=(), side=0, place="dragon", **columns):
     """Each entry describes a regular phase starting at 1:40, then 1:45, etc."""
     w = world(events)
     count = len(movement)
     index = pl.DataFrame({
         "game_id": ["a"] * count, "split": ["train"] * count, "side": [side] * count,
         "phase_s": np.arange(count) * 5 + 100, "alive_count": [5] * count,
-        "enemy_alive": [5] * count, "enemy_near": [3] * count, "enemy_seen": [5] * count,
-    })
+        "enemy_alive": [5] * count, "enemy_near": [3] * count, "enemy_seen": [5] * count, "place": [place] * count,
+        "up": [True] * count, "took": [False] * count, "own_deaths": [0] * count, "enemy_deaths": [0] * count,
+        "ultimates": [0] * count, "ultimates_unplaced": [0] * count,
+    } | columns)
     enemy, cohesion = np.array(movement, dtype=float).transpose(1, 0, 2)
     v = dict(start_distance=np.full_like(enemy, 1500), end_distance=np.full_like(enemy, 1500),
              pit=np.zeros_like(enemy), involved=np.ones_like(enemy, bool), enemy=enemy,
-             displacement=abs(enemy), cohesion=cohesion)
+             displacement=abs(enemy), cohesion=cohesion, spread=np.full_like(enemy, 1000))
     w.tactics = tactics.evaluate(index, v)
     return w
 
@@ -312,3 +339,149 @@ def test_unknown_phases_do_not_create_a_transition_by_themselves():
     visit = [([np.nan] * 5, [np.nan] * 5)] * 3
     w = tree_world(visit, [event(150, "baron", "B")])
     assert not w.find(ask([did("turn")], [did("disengage")], [took("baron")]))
+
+
+STILL, LEAVING, CLOSING = ([0] * 5, [0] * 5), ([-900] * 5, [0] * 5), ([900] * 5, [0] * 5)
+
+
+@pytest.mark.parametrize("second, found", [(94, False), (95, True), (104, True), (115, True), (116, False), (140, False)])
+def test_while_means_during_the_movement_and_not_after_it(second, found):
+    """The movement runs from 100 to 110, and may be up to 5 s off either way."""
+    query = ask([did("back_off"), during(took("tower", "them"))])
+    assert bool(tree_world([LEAVING], [event(second, "tower", target="blue-turret-mid-1")]).find(query)) is found
+
+
+def test_while_nobody_died():
+    query = ask([did("back_off"), during(took("kill", "neither"))])
+    assert tree_world([LEAVING], [event(140, "kill", target="b1")]).find(query)
+    assert not tree_world([LEAVING], [event(105, "kill", target="b1")]).find(query)
+
+
+def test_one_thing_taken_meanwhile_is_not_counted_twice():
+    both = ask([did("back_off"), during(took("kill", "either")), during(took("kill", "us"))])
+    one = event(105, "kill", target="r1")
+    assert not tree_world([LEAVING], [one]).find(both)
+    assert tree_world([LEAVING], [one, event(106, "kill", target="b1")]).find(both)
+
+
+def test_state_of_a_later_step_is_read_when_that_step_starts():
+    up = has("elemental_drakes", 1)
+    query = ask([did("back_off")], [took("baron"), up])
+    before, after = event(120, "dragon", "B"), event(150, "dragon", "B")
+    (play,) = tree_world([LEAVING], [before, event(140, "baron", "B")]).find(query)
+    assert play.sure and any("our elemental drakes 1" in s for s in play.steps)
+    assert not tree_world([LEAVING], [event(140, "baron", "B"), after]).find(query)
+    # The same condition on the whole play is read at its start instead.
+    assert not tree_world([LEAVING], [before, event(140, "baron", "B")]).find(ask([did("back_off")], [took("baron")], state=[up]))
+
+
+def test_a_player_up():
+    query = ask([took("baron"), has("alive_lead", 1)])
+    assert world([event(90, "kill", target="r1"), event(100, "baron", "B")]).find(query)
+    assert not world([event(100, "baron", "B")]).find(query)
+    assert not world([event(90, "kill", target="b1"), event(100, "baron", "B")]).find(query)
+
+
+def test_actions_at_baron_are_apart_from_actions_at_dragon():
+    w = tree_world([LEAVING], place="baron")
+    (play,) = w.find(ask([did("back_off", at="baron")]))
+    assert play.steps[0].startswith("1:40 · We backed off from Baron")
+    assert not w.find(ask([did("back_off")]))
+    with pytest.raises(ValueError, match="dragon and Baron in the same step"):
+        w.find(ask([did("setup"), did("hold", at="baron")]))
+
+
+def test_each_team_can_be_at_its_own_objective_at_once():
+    w = tree_world([LEAVING])
+    w.tactics = pl.concat([w.tactics, tree_world([STILL], side=1, place="baron").tactics])
+    assert w.find(ask([did("back_off"), did("setup", "them", "baron")]))
+    assert not w.find(ask([did("back_off", "them"), did("setup", at="dragon")]))
+
+
+def spots(w, where):
+    """where maps a slot to its area for the whole of both games. Everyone else is in the jungle."""
+    w.areas = np.full((2 * LENGTH, 10), AREAS.index("jungle"), np.int8)
+    for slot, area in where.items():
+        w.areas[:, slot] = AREAS.index(area) if isinstance(area, str) else area
+    return w
+
+
+@pytest.mark.parametrize("where, sure", [
+    ({5: "bot", 6: "bot"}, True), ({5: "bot"}, None), ({5: "bot", 6: UNSEEN}, False), ({5: "bot", 6: DEAD}, None),
+])  # fmt: skip
+def test_two_of_them_bot(where, sure):
+    """Someone who isn't seen could be there. Someone dead can't."""
+    found = spots(world([event(100, "baron", "B")]), where).find(ask([took("baron"), there("bot", 2, who="them")]))
+    assert [p.sure for p in found] == ([] if sure is None else [sure])
+
+
+def test_exactly_three_needs_everyone_else_seen_elsewhere():
+    query = ask([took("baron"), there("baron", 3, 3)])
+    three = {0: "baron", 1: "baron", 2: "baron"}
+    one = [event(100, "baron", "B")]
+    (play,) = spots(world(one), three).find(query)
+    assert play.sure and "1:40 · 3 of us are at Baron" in play.steps
+    assert not spots(world(one), three | {3: UNSEEN}).find(query)[0].sure
+    assert not spots(world(one), three | {3: "baron"}).find(query)
+
+
+def test_one_player_there_or_not_there():
+    missing = ask([took("baron"), there("baron", 0, 0, "them", "jungle")])
+    one = [event(100, "baron", "B")]
+    (play,) = spots(world(one), {6: "top"}).find(missing)
+    assert play.sure and "Their jungler is not at Baron" in play.steps[0] + play.steps[1]
+    assert not spots(world(one), {6: "baron"}).find(missing)
+    assert not spots(world(one), {6: UNSEEN}).find(missing)[0].sure
+
+
+def test_bases_follow_the_side():
+    query = ask([took("baron"), there("own_base", 1)])
+    assert spots(world([event(100, "baron", "B")]), {0: "blue_base"}).find(query)
+    assert not spots(world([event(100, "baron", "B")]), {0: "red_base"}).find(query)
+    assert spots(world([event(100, "baron", "R")]), {5: "red_base"}).find(query)
+
+
+def test_a_step_can_be_only_where_players_are():
+    query = ask([there("mid", 4)], [took("tower")])
+    w = spots(world([event(150, "tower", target="red-turret-mid-1")]), {})
+    w.areas[100:130, :4] = AREAS.index("mid")
+    w.areas[110:115, 0] = UNSEEN  # a gap is not a second start
+    (play,) = w.find(query)
+    assert (play.start, play.end) == (100, 150) and play.steps == ["1:40 · 4 of us are mid", "2:30 · We destroyed a tower"]
+    later = ask([took("tower")], [there("mid", 4)])
+    assert not w.find(later)
+    w.areas[160:170, :4] = AREAS.index("mid")
+    (play,) = w.find(later)
+    assert (play.start, play.end) == (150, 160)
+
+
+def test_context_alone_never_confirms_an_unreadable_movement():
+    unreadable = ([np.nan] * 5, [np.nan] * 5)
+    query = ask([did("back_off"), there("bot", 1, who="them"), has("alive_lead", 0)])
+    assert not spots(tree_world([unreadable]), {5: "bot"}).find(query)
+    assert spots(tree_world([LEAVING]), {5: "bot"}).find(query)[0].sure
+
+
+@pytest.mark.parametrize("query, words", [
+    (ask([took("dragon"), during(took("tower"))]), "needs a movement"),
+    (ask([took("dragon"), there("bot", 3, 1)]), "lowest first"),
+    (ask([took("dragon"), there("bot", None)]), "lowest or highest"),
+    (ask([did("lost_player"), did("no_losses")]), "contradictory"),
+    (ask([took("dragon"), has("barons", 1), has("barons", 2)]), "twice"),
+])  # fmt: skip
+def test_components_that_make_no_sense_are_refused(query, words):
+    with pytest.raises(ValueError, match=words):
+        spots(tree_world([STILL]), {}).find(query)
+
+
+def test_everything_in_a_step_is_said_back():
+    query = ask([did("back_off"), during(took("tower", "them")), there("bot", 2, who="them")], [took("baron"), has("gold_lead", 2000)])
+    assert describe(query) == (
+        "we backed off from dragon while they destroyed a tower and 2 or more of them are bot"
+        " → we took Baron while our gold lead: 2000 or more"
+    )
+
+
+def test_saved_queries_can_all_be_searched():
+    for path in (Path(__file__).parents[1] / "queries").glob("*.json"):
+        spots(tree_world([STILL]), {}).find(Query.model_validate_json(path.read_text(encoding="utf-8")))

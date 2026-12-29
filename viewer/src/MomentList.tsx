@@ -16,7 +16,7 @@ export function AnswerList({ answer, ...rest }: Open & { answer: Answer }) {
     <div className="answer">
       <p><span className="sub">Understood as</span> {answer.understood}</p>
       {answer.ignored.length > 0 && <p className="unsearched"><span className="sub">Not searched</span> {answer.ignored.join(", ")}</p>}
-      {answer.unchecked_games > 0 && <p className="sub">What teams did at dragon isn't known for {answer.unchecked_games} games, so they are left out.</p>}
+      {answer.unchecked_games > 0 && <p className="sub">What teams did at dragon and Baron isn't known for {answer.unchecked_games} games, so they are left out.</p>}
       {found === 0 && <p className="empty">Nothing fits. Try asking for less.</p>}
       {found > 0 && <Group title="Matches" total={answer.total_matches} moments={answer.matches} {...rest} />}
       {answer.total_possible > 0 && (

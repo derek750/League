@@ -1,12 +1,12 @@
 """Search for a play described in steps, such as "we backed off from dragon, then took Baron".
 
-Nothing is drawn. What teams did at dragon comes from `ghostline tactics`, and who took
-what from the game state. Everything here runs on this computer.
+Nothing is drawn. What teams did at dragon and Baron and where everyone was come from
+`ghostline tactics`, and who took what from the game state. Everything here runs on this computer.
 """
 
 from collections import defaultdict
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cache, cached_property
 from typing import Literal, NamedTuple
 
 import numpy as np
@@ -15,7 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ghostline import config, gamestate, situation, sketch as sk, tactics as tree
 from ghostline.behaviour_data import NAMES
+from ghostline.roles import ROLES
 from ghostline.search import TOOK, clock
+from ghostline.tactic_facts import AREAS, UNSEEN
 from ghostline.windows import folder
 
 ANY = 10**6  # stands in for "no limit" on a count or a gold lead
@@ -26,7 +28,13 @@ MEASURES = {
     "elemental_drakes": "elemental drakes", "elders": "Elder dragons", "barons": "Barons", "heralds": "Heralds",
     "grubs": "grubs", "atakhans": "Atakhans", "players_alive": "players alive", "towers_down": "towers lost",
     "inhibitors_down": "inhibitors down", "gold_lead": "gold lead",
+    "alive_lead": "lead in players alive",
 }  # fmt: skip
+WHERE = {
+    "dragon": "at dragon", "baron": "at Baron", "top": "top", "mid": "mid", "bot": "bot", "jungle": "in the jungle or river",
+    "own_base": "in their own base", "enemy_base": "in the enemy base",
+}  # fmt: skip
+PLAYER = {"top": "top laner", "jungle": "jungler", "mid": "mid laner", "bot": "bot laner", "support": "support"}
 
 
 class _Strict(BaseModel):
@@ -50,28 +58,41 @@ class Take(_Strict):
     by: Literal["us", "them", "either", "neither"]
 
 
-class Step(_Strict):
-    """Movements share one phase. Takes in a step may occur in either order."""
-
-    actions: list[Action]
-    taken: list[Take]
-
-
 class Condition(_Strict):
-    """What a team has when the play starts."""
+    """What a team has at one moment."""
 
     who: Literal["us", "them"]
     measure: Literal[
         "elemental_drakes", "elders", "barons", "heralds", "grubs", "atakhans", "players_alive",
-        "towers_down", "inhibitors_down", "gold_lead",
+        "towers_down", "inhibitors_down", "gold_lead", "alive_lead",
     ]  # fmt: skip
     low: int | None = Field(description="Smallest value allowed, or null for no lower limit")
     high: int | None = Field(description="Largest value allowed, or null for no upper limit")
 
 
+class Presence(_Strict):
+    """How many living players of a team are in one part of the map."""
+
+    who: Literal["us", "them"]
+    role: Literal["top", "jungle", "mid", "bot", "support"] | None = Field(description="Only this player, or null for the whole team")
+    area: Literal["dragon", "baron", "top", "mid", "bot", "jungle", "own_base", "enemy_base"]
+    low: int | None = Field(description="Fewest players there, or null for no lower limit")
+    high: int | None = Field(description="Most players there, or null for no upper limit")
+
+
+class Step(_Strict):
+    """One moment of the play. Movements share one phase. Takes may occur in either order."""
+
+    actions: list[Action]
+    taken: list[Take]
+    meanwhile: list[Take] = Field(description="Taken during the actions of this step, not after them")
+    state: list[Condition] = Field(description="What must be true when this step starts")
+    present: list[Presence] = Field(description="Where players must be when this step starts")
+
+
 class Query(_Strict):
     steps: list[Step] = Field(description="In order. Each happens after the one before")
-    state: list[Condition]
+    state: list[Condition] = Field(description="What must be true when the whole play starts")
     from_minute: int | None = Field(description="Earliest game minute the play may start, or null")
     to_minute: int | None = Field(description="Latest game minute the play may start, or null")
     ignored: list[str] = Field(description="Parts of the sentence that no other field can hold, in the coach's words")
@@ -85,6 +106,7 @@ class Event(NamedTuple):
     text: str
     sure: bool = True
     overlap: int = 0  # how long before the last step ended this may start
+    context: bool = False  # it only describes the moment of a step, so it can't confirm a play alone
 
 
 @dataclass(frozen=True)
@@ -104,6 +126,7 @@ class _Chain:
     start: int
     end: int
     events: tuple[Event, ...]
+    clear: bool = True  # whether the data shows anything of the last step
 
     @property
     def sure(self) -> bool:
@@ -129,32 +152,46 @@ def load_tactics(n: int | str | None) -> pl.DataFrame | None:
     return columns.rename({s["tactics"]: "tactic"}).sort("approach", "phase_s")
 
 
+def load_areas(n: int | str | None) -> np.ndarray | None:
+    """Which part of the map each player is in, every second. Read from disk only where it is needed."""
+    path = folder(n, "tactics") / "areas.npy"
+    return np.load(path, mmap_mode="r") if path.is_file() else None
+
+
 def check(query: Query) -> None:
     """Refuse what can't be searched, rather than quietly search for something else."""
-    if any(a.at == "baron" for step in query.steps for a in step.actions):
-        raise ValueError("What teams do at Baron isn't worked out yet, only at dragon. Who took Baron can be searched.")
-    if any(not step.actions and not step.taken for step in query.steps):
+    if any(not (step.actions or step.taken or step.meanwhile or step.state or step.present) for step in query.steps):
         raise ValueError("One step of the play is empty")
     for step in query.steps:
         for who in ("us", "them"):
             names = [a.did for a in step.actions if a.who == who]
-            exclusive = [*tree.AXES.values(), ("partial_turn", "full_turn")]
-            if len(set(names)) != len(names) or any(len(set(names).intersection(axis)) > 1 for axis in exclusive):
+            if len(set(names)) != len(names) or any(len(set(names).intersection(group)) > 1 for group in tree.EXCLUSIVE):
                 raise ValueError("Use separate steps for repeated or contradictory movement")
-    if query.steps and not query.steps[0].actions and all(t.by == "neither" for t in query.steps[0].taken):
+            if len({a.at for a in step.actions if a.who == who}) > 1:
+                raise ValueError("One team can't be at dragon and Baron in the same step. Use separate steps.")
+        if step.meanwhile and not step.actions:
+            raise ValueError("Something taken meanwhile needs a movement that it happened during")
+        for p in step.present:
+            low, high = _limits(p)
+            if not 0 <= low <= high or (low, high) == (0, ANY):
+                raise ValueError(f"How many players are {WHERE[p.area]} needs a lowest or highest number, lowest first")
+        _situation(step.state)
+    first = query.steps[0] if query.steps else None
+    if first and not first.actions and first.taken and all(t.by == "neither" for t in first.taken):
         raise ValueError("A play can't begin with nobody taking something. Say what happened first.")
     if not query.steps and not query.state:
         raise ValueError(
-            "Nothing in that can be searched. Try what a team did at dragon, what was taken, or the state of the game."
+            "Nothing in that can be searched. Try what a team did at dragon or Baron, what was taken, "
+            "where players were, or the state of the game."
         )
-    _situation(query)
+    _situation(query.state)
 
 
-def _situation(query: Query) -> sk.Sketch:
-    """The query's conditions, as the sketch that game-state search already reads."""
+def _situation(conditions: list[Condition]) -> sk.Sketch:
+    """Conditions on the game, as the sketch that game-state search already reads."""
     asked: dict[str, dict] = {}
-    for c in query.state:
-        floor = -ANY if c.measure == "gold_lead" else 0
+    for c in conditions:
+        floor = -ANY if c.measure in sk.LEADS else 0
         fields = asked.setdefault(c.who, {})
         if c.measure in fields:
             raise ValueError(f"{MEASURES[c.measure]} is asked for twice for the same team")
@@ -168,11 +205,13 @@ def describe(query: Query) -> str:
     steps = []
     for step in query.steps:
         parts = [f"{team[a.who]} {DID[a.did]} {_name(a.at)}" for a in step.actions]
-        steps.append(" and ".join(parts + [f"{team[t.by]} {TAKES[t.kind]}" for t in step.taken]))
+        parts += [f"{team[t.by]} {TAKES[t.kind]}" for t in step.taken]
+        during = [f"{team[t.by]} {TAKES[t.kind]}" for t in step.meanwhile]
+        during += [_where(p) for p in step.present] + [_asked(c) for c in step.state]
+        steps.append(" while ".join(filter(None, (" and ".join(parts), " and ".join(during)))))
     out = " → ".join(steps) or "any moment"
     if query.state:
-        asked = [f"{'our' if c.who == 'us' else 'their'} {MEASURES[c.measure]}: {_range(c)}" for c in query.state]
-        out += ", when " + " and ".join(asked)
+        out += ", when " + " and ".join(map(_asked, query.state))
     if query.from_minute is not None or query.to_minute is not None:
         until = "the end" if query.to_minute is None else f"{query.to_minute}:00"
         out += f", from {query.from_minute or 0}:00 to {until}"
@@ -183,7 +222,26 @@ def _name(objective: str) -> str:
     return "Baron" if objective == "baron" else objective
 
 
-def _range(c: Condition) -> str:
+def _asked(c: Condition) -> str:
+    return f"{'our' if c.who == 'us' else 'their'} {MEASURES[c.measure]}: {_range(c)}"
+
+
+def _where(p: Presence) -> str:
+    """Such as "2 or more of them are bot", or "our jungler is not at dragon"."""
+    if p.role is None:
+        return f"{_range(p)} of {p.who} {'is' if _limits(p) == (1, 1) else 'are'} {_place(p)}"
+    return f"{'our' if p.who == 'us' else 'their'} {PLAYER[p.role]} is {'' if _limits(p)[0] else 'not '}{_place(p)}"
+
+
+def _place(p: Presence) -> str:
+    return WHERE[p.area].replace("their", "our") if p.who == "us" else WHERE[p.area].replace("the enemy", "our")
+
+
+def _limits(p: Presence) -> tuple[int, int]:
+    return 0 if p.low is None else p.low, ANY if p.high is None else p.high
+
+
+def _range(c: Condition | Presence) -> str:
     if c.low is None and c.high is None:
         return "any"
     if c.low is None or c.high is None:
@@ -192,8 +250,10 @@ def _range(c: Condition) -> str:
 
 
 class Plays:
-    def __init__(self, states: gamestate.Situations, games: pl.DataFrame, tactics: pl.DataFrame | None) -> None:
-        self.states, self.tactics = states, tactics
+    def __init__(
+        self, states: gamestate.Situations, games: pl.DataFrame, tactics: pl.DataFrame | None, areas: np.ndarray | None = None
+    ) -> None:  # fmt: skip
+        self.states, self.tactics, self.areas = states, tactics, areas
         self.games = games.sort("offset").to_dicts()
 
     @property
@@ -201,11 +261,11 @@ class Plays:
         return self.tactics is not None and "is_setup" in self.tactics.columns
 
     @cached_property
-    def _phases(self):
-        """Allow simultaneous predicates only on the very same phase."""
-        by_game = defaultdict(dict)
-        for row in self.tactics.iter_rows(named=True):
-            by_game[row["game_id"], row["side"]][row["phase_s"]] = row
+    def _phases(self) -> dict[tuple[str, int, str], dict[int, "_Row"]]:
+        """(game, side, objective) -> second -> that phase. Actions together must share the very same second."""
+        by_game, column = defaultdict(dict), cache(lambda name: self.tactics[name].to_list())
+        for i, (game, side, place, second) in enumerate(self.tactics.select("game_id", "side", "place", "phase_s").iter_rows()):
+            by_game[game, side, place][second] = _Row(column, i)
         return by_game
 
     @cached_property
@@ -239,17 +299,24 @@ class Plays:
                 "What teams did at dragon hasn't been worked out here yet. "
                 "Run `ghostline behaviour`, then `ghostline tactics` (legacy: `ghostline behaviour-trial --geometry-only`)."
             )
+        if self._tree and "place" not in self.tactics.columns:
+            raise ValueError("The tactics were built by an older version. Run ghostline tactics again.")
+        if not self._tree and any(a.at == "baron" for step in query.steps for a in step.actions):
+            raise ValueError("What teams did at Baron isn't worked out here yet. Enable ask.use_tree and run ghostline tactics.")
         if not self._tree and any(a.did not in NAMES["tactic"] for step in query.steps for a in step.actions):
             raise ValueError("This action requires the component tree. Enable ask.use_tree and run ghostline tactics.")
-        asked = _situation(query)
+        if any(step.present for step in query.steps) and (self.areas is None or len(self.areas) != len(self.states.last)):
+            raise ValueError("Where players were hasn't been worked out here yet. Run ghostline tactics.")
+        asked = _situation(query.state)
         allowed = [self._allowed(query, asked, view) for view in (0, 1)]
+        holds = [[situation.fits(self.states, _situation(s.state), view) if s.state else None for s in query.steps] for view in (0, 1)]
         out = []
         for game in reversed(self.games):
             found = []
             for view in (0, 1):
-                chains = self._chains(query, game, view, allowed[view]) if query.steps else self._begins(allowed[view], game, query)
+                chains = self._chains(query, game, view, allowed[view], holds[view]) if query.steps else self._begins(allowed[view], game, query)
                 # With nothing confirmed, a play is only a visit we can't read. That finds nothing for the coach.
-                found += [(c, view) for c in chains if allowed[view][c.start] and any(e.sure for e in c.events)]
+                found += [(c, view) for c in chains if allowed[view][c.start] and any(e.sure and not e.context for e in c.events)]
             out += self._distinct(found, game, query)
         return out
 
@@ -273,61 +340,138 @@ class Plays:
             for row in (first + np.flatnonzero(inside & ~np.concatenate([[False], inside[:-1]]))).tolist()
         ]
 
-    def _chains(self, query: Query, game: dict, view: int, allowed: np.ndarray) -> list[_Chain]:
+    def _chains(self, query: Query, game: dict, view: int, allowed: np.ndarray, holds: list[np.ndarray | None]) -> list[_Chain]:
         """Every way the steps happen in order. Of those that end together, only the best is kept."""
         within = config.load()["ask"]["within_s"]
         last = game["offset"] + game["duration_s"]
         chains: list[_Chain] | None = None
-        for step in query.steps:
+        for step, true in zip(query.steps, holds):
             if self._tree and step.actions:
                 options = [self._movement(step.actions, game, view)]
             else:
                 options = [self._actions(a, game, view) for a in step.actions]
+            anyone = lambda t: Take(kind=t.kind, by="either") if t.by == "neither" else t
+            moves, during = len(options), [(t, self._taken(anyone(t), game, view)) for t in step.meanwhile]
+            if not step.actions and not step.taken:
+                options = [self._moments(step, game, view, true, first=chains is None)]
             options += [self._taken(t, game, view) for t in step.taken if t.by != "neither"]
-            nobody = [self._taken(Take(kind=t.kind, by="either"), game, view) for t in step.taken if t.by == "neither"]
+            nobody = [self._taken(anyone(t), game, view) for t in step.taken if t.by == "neither"]
             quiet = [f"Nobody {TAKES[t.kind]} within {within}s" for t in step.taken if t.by == "neither"]
             best: dict[int, _Chain] = {}
             for before in [None] if chains is None else chains:
                 for events in _together(options, before.end if before else None, within):
                     if self._tree and before and step.actions and not events[0].sure:
                         # Two consecutive unreadable movements cannot establish a transition.
-                        if not before.events[-1].sure:
+                        if not before.clear:
                             continue
                     start = min(e.start for e in events) if events else before.end
                     if before is None and not allowed[start]:
                         continue
+                    if true is not None and not true[start]:
+                        continue
+                    clear = not events or any(e.sure for e in events)
+                    context = self._context(step, events[:moves], during, start, view)
+                    if context is None:
+                        continue
+                    if not step.actions and not step.taken:
+                        # The conditions are the step itself, told with the numbers they really had.
+                        events, context = tuple(e._replace(context=False) for e in context), ()
                     limit = min((before.end if before else start) + within, last)
                     if any(start < e.start <= limit for taken in nobody for e in taken):
                         continue
-                    events += tuple(Event(start, start, text) for text in quiet)
+                    events += tuple(Event(start, start, text) for text in quiet) + context
                     new = _Chain(
                         before.start if before else start, max(e.end for e in events),
-                        (before.events if before else ()) + tuple(sorted(events)),
+                        (before.events if before else ()) + tuple(sorted(events)), clear,
                     )  # fmt: skip
                     if new.end not in best or new.rank > best[new.end].rank:
                         best[new.end] = new
             chains = list(best.values())
         return chains or []
 
+    def _context(
+        self, step: Step, moves: tuple[Event, ...], during: list[tuple[Take, list[Event]]], start: int, view: int
+    ) -> tuple[Event, ...] | None:  # fmt: skip
+        """What else was going on in this step, or None if something asked for wasn't."""
+        out = []
+        if during:
+            slack = config.load()["ask"]["while_slack_s"]
+            first, last = min(e.start for e in moves) - slack, max(e.end for e in moves) + slack
+            # "Either" goes last, so it can't use up the one thing that a named team took.
+            for take, events in sorted(during, key=lambda d: d[0].by == "either"):
+                inside = [e for e in events if first <= e.start <= last and e not in out]
+                if take.by == "neither":
+                    if inside:
+                        return None
+                    out.append(Event(start, start, f"Nobody {TAKES[take.kind]} meanwhile", context=True))
+                elif not inside:
+                    return None
+                else:
+                    out.append(inside[0])
+        for p in step.present:
+            vote, text = self._present(p, start, view)
+            if vote == tree.NO:
+                return None
+            out.append(Event(start, start, text, vote == tree.YES, context=True))
+        if step.state:
+            out.append(Event(start, start, "With " + self._values(step.state, start, view), context=True))
+        return tuple(out)
+
+    def _votes(self, p: Presence, rows: slice, view: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Per second: whether enough and not too many are there, how many are, and how many could be."""
+        side = view if p.who == "us" else 1 - view
+        slots = slice(5 * side, 5 * side + 5) if p.role is None else [5 * side + ROLES.index(p.role)]
+        base = {"own_base": ("blue_base", "red_base")[side], "enemy_base": ("red_base", "blue_base")[side]}
+        at = self.areas[rows][:, slots]
+        there, unseen = (at == AREAS.index(base.get(p.area, p.area))).sum(1), (at == UNSEEN).sum(1)
+        low, high = _limits(p)
+        yes, no = (there >= low) & (there + unseen <= high), (there > high) | (there + unseen < low)
+        return np.where(yes, tree.YES, np.where(no, tree.NO, tree.UNKNOWN)), there, unseen
+
+    def _present(self, p: Presence, row: int, view: int) -> tuple[int, str]:
+        (vote,), (there,), (unseen,) = self._votes(p, slice(row, row + 1), view)
+        whose = "us" if p.who == "us" else "them"
+        if p.role is not None:
+            named = _where(p)
+            return vote, named[0].upper() + named[1:] + (" (position not known)" if vote == tree.UNKNOWN else "")
+        return vote, f"{there} of {whose} {'is' if there == 1 else 'are'} {_place(p)}" + (f", {unseen} not seen" if unseen else "")
+
+    def _moments(self, step: Step, game: dict, view: int, true: np.ndarray | None, first: bool) -> list[Event]:
+        """A step with nothing but conditions: when they begin to hold, or any second they do after an earlier step."""
+        rows = slice(game["offset"], game["offset"] + game["duration_s"] + 1)
+        votes = [self._votes(p, rows, view)[0] for p in step.present]
+        if true is not None:
+            votes.append(np.where(true[rows], tree.YES, tree.NO))
+        vote = tree.combine(votes)
+        if first:
+            # Seconds without positions don't end a stretch, or each gap would start a new one.
+            known = np.flatnonzero(vote != tree.UNKNOWN)
+            before = np.concatenate([[tree.NO], vote[known][:-1]])
+            at = known[(vote[known] == tree.YES) & (before != tree.YES)]
+        else:
+            at = np.flatnonzero(vote == tree.YES)
+        text = " and ".join([_where(p) for p in step.present] + [_asked(c) for c in step.state])
+        return [Event(row, row, text[0].upper() + text[1:]) for row in (rows.start + at).tolist()]
+
     def _movement(self, actions: list[Action], game: dict, view: int) -> list[Event]:
         """Conjoin the requested facts. A contradiction always rules the phase out."""
         required = defaultdict(list)
         for a in actions:
-            required[view if a.who == "us" else 1 - view].append(a.did)
-        phases = {side: self._phases.get((game["game_id"], side), {}) for side in required}
+            required[view if a.who == "us" else 1 - view, a.at].append(a.did)
+        phases = {(side, at): self._phases.get((game["game_id"], side, at), {}) for side, at in required}
         width = config.load()["behaviour"]["phase_s"]
         out = []
         for second in next(iter(phases.values())):
             if not all(second in rows for rows in phases.values()):
                 continue
-            votes = [phases[s][second]["is_" + name] for s, names in required.items() for name in names]
+            votes = [phases[key][second]["is_" + name] for key, names in required.items() for name in names]
             if tree.NO in votes:
                 continue
             parts = []
-            for side, names in required.items():
-                row = phases[side][second]
+            for (side, at), names in required.items():
+                row = phases[side, at][second]
                 who = "We" if side == view else "They"
-                movement = " and ".join(DID[name] + " dragon" for name in names)
+                movement = " and ".join(f"{DID[name]} {_name(at)}" for name in names)
                 if any(row["is_" + name] == tree.UNKNOWN for name in names):
                     movement = "possibly " + movement
                 parts.append(f"{who} {movement} ({tree.evidence(row, names)})")
@@ -382,19 +526,35 @@ class Plays:
         for chain, view in sorted(kept, key=lambda f: f[0].start):
             steps = [f"{clock(e.start - first)} · {e.text}" for e in chain.events]
             if query.steps and query.state:
-                parts = []
-                for condition in query.state:
-                    side = view if condition.who == "us" else 1 - view
-                    if condition.measure == "gold_lead":
-                        value = int(self.states.gold[chain.start]) * (1 if side == 0 else -1)
-                    else:
-                        field = sk.COUNTS[condition.measure]
-                        value = int(getattr(self.states, field)[chain.start, side])
-                    owner = "our" if condition.who == "us" else "their"
-                    parts.append(f"{owner} {MEASURES[condition.measure]} {value}")
-                steps[0] += " · At start, " + ", ".join(parts)
+                steps[0] += " · At start, " + self._values(query.state, chain.start, view)
             out.append(Play(game["game_id"], view, chain.start - first, chain.end - first, steps, chain.sure))
         return out
+
+    def _values(self, conditions: list[Condition], row: int, view: int) -> str:
+        """What each condition's number really was."""
+        parts = []
+        for c in conditions:
+            side = view if c.who == "us" else 1 - view
+            if c.measure == "gold_lead":
+                value = int(self.states.gold[row]) * (1 if side == 0 else -1)
+            elif c.measure == "alive_lead":
+                value = int(self.states.alive[row, side]) - int(self.states.alive[row, 1 - side])
+            else:
+                value = int(getattr(self.states, sk.COUNTS[c.measure])[row, side])
+            parts.append(f"{'our' if c.who == 'us' else 'their'} {MEASURES[c.measure]} {value}")
+        return ", ".join(parts)
+
+
+class _Row:
+    """One phase of the tactics table, read by column. A dict for each of them would take far more memory."""
+
+    __slots__ = ("column", "i")
+
+    def __init__(self, column, i: int) -> None:
+        self.column, self.i = column, i
+
+    def __getitem__(self, name: str):
+        return self.column(name)[self.i]
 
 
 def _together(options: list[list[Event]], after: int | None, within: int) -> list[tuple[Event, ...]]:

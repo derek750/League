@@ -164,7 +164,7 @@ export interface components {
             ignored: string[];
             /**
              * Unchecked Games
-             * @description Games where nobody has worked out what teams did at dragon yet
+             * @description Games where nobody has worked out what teams did at dragon and Baron yet
              */
             unchecked_games: number;
             /**

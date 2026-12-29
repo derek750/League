@@ -20,6 +20,11 @@ def _conditions(states: Situations, asked: dict, view: int):
                 if name == "gold_lead":  # kept as blue's lead
                     yield states.gold * (1 if _side(key, view) == 0 else -1), states.gold != NO_GOLD, low, high
                     continue
+                if name == "alive_lead":
+                    known = (states.alive != UNKNOWN).all(1)
+                    side = _side(key, view)
+                    yield states.alive[:, side] - states.alive[:, 1 - side], known, low, high
+                    continue
                 values = getattr(states, COUNTS[name])[:, _side(key, view)]
                 yield values, values != UNKNOWN, low, high
         else:

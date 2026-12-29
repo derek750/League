@@ -14,9 +14,10 @@ from ghostline.api.library import Library
 from ghostline.api.scenes import SceneStore
 
 SECRET = "sk-or-made-up"
+REST = {"meanwhile": [], "state": [], "present": []}
 SENTENCE = "they took dragon and we took baron"
 QUERY = {
-    "steps": [{"actions": [], "taken": [{"kind": "dragon", "by": "us"}]}], "state": [],
+    "steps": [{"actions": [], "taken": [{"kind": "dragon", "by": "us"}]} | REST], "state": [],
     "from_minute": None, "to_minute": None, "ignored": ["through the jungle"],
 }  # fmt: skip
 
@@ -93,7 +94,7 @@ def test_a_sentence_of_the_wrong_length_is_never_sent(openrouter, sentence):
     (httpx.Response(200, json=[]), "made no sense"),
     (httpx.Response(200, json={"choices": []}), "made no sense"),
     (answer("I think the coach means"), "made no sense"),
-    (answer(QUERY | {"steps": [{"actions": [{"who": "us", "did": "retreat", "at": "dragon"}], "taken": []}]}), "made no sense"),
+    (answer(QUERY | {"steps": [{"actions": [{"who": "us", "did": "retreat", "at": "dragon"}], "taken": []} | REST]}), "made no sense"),
     (answer(QUERY | {"extra": 1}), "made no sense"),
     (answer(QUERY, finish_reason="length"), "ran out of room"),
     (answer(QUERY, finish_reason="content_filter"), "declined"),
@@ -151,7 +152,7 @@ def test_the_viewer_is_told_what_went_wrong(client, openrouter):
     failed = client.post("/api/ask", json={"text": SENTENCE})
     assert failed.status_code == 502 and "didn't accept the key" in failed.json()["detail"] and SECRET not in failed.text
     assert client.post("/api/ask", json={"text": " "}).status_code == 422
-    openrouter.reply = answer(QUERY | {"steps": [{"actions": [{"who": "us", "did": "back_off", "at": "dragon"}], "taken": []}]})
+    openrouter.reply = answer(QUERY | {"steps": [{"actions": [{"who": "us", "did": "back_off", "at": "dragon"}], "taken": []} | REST]})
     unlabelled = client.post("/api/ask", json={"text": "we backed off"})  # the demo has no labels
     assert unlabelled.status_code == 422 and "behaviour-trial" in unlabelled.json()["detail"]
 
