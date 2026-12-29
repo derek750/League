@@ -2,7 +2,7 @@ import numpy as np
 import polars as pl
 
 from ghostline import config, gamestate
-from ghostline.behaviour_data import intervals, labels, stability
+from ghostline.behaviour_data import labels, select_windows, stability
 from ghostline.windows import Timeline
 
 
@@ -25,15 +25,20 @@ def test_majority_and_independent_tactic_votes():
 def test_interval_can_capture_exit_but_never_post_take():
     settings = config.load()["behaviour"]
     state = gamestate.Situations.empty(40)
-    state.status[:16, 0] = gamestate.ALIVE
-    state.status[16:, 0] = gamestate.GONE
+    state.status[:31, 0] = gamestate.ALIVE
+    state.status[31:, 0] = gamestate.GONE
     near = np.zeros((40, 10, 2))
     near[:12, 5:] = config.load()["approaches"]["pit"]
     t = Timeline(near, np.ones((40, 10)), np.ones((40, 10), bool))
     games = pl.DataFrame(dict(game_id=["g"], offset=[0], duration_s=[39], split=["train"]))
-    count, index = intervals(games, t, state, settings)
+    catalog = pl.DataFrame(dict(
+        window=[12, 13, 14], game_id=["g"]*3, start_s=[0, 5, 1], end_s=[30, 35, 31],
+        row=[0, 5, 1], split=["train"]*3, ended_by=[None, None, "kill"],
+    ))
+    count, index = select_windows(games, catalog, t, state, settings)
     assert count == 1
-    assert index.select("side", "start_s").rows() == [(1, 0), (1, 5)]
+    assert index.select("window", "side", "start_s").rows() == [(12, 1, 0)]
+    assert index["visits"].to_numpy().tolist() == [[0, 0, -1]]
 
 
 def test_hiding_reports_lost_separately():

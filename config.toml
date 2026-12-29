@@ -158,8 +158,7 @@ sample = 300
 batch = 50
 
 [behaviour]
-interval_s = 10
-stride_s = 5
+phase_s = 10           # three movement summaries within the existing 30 s window
 radius = 4500          # player involvement and local enemy search radius
 leave_units = 3500
 motion_units = 500     # displacement over one interval

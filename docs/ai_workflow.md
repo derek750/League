@@ -211,3 +211,8 @@ Ran `ghostline behaviour` on 20 series and then train and validation games. Hidi
 30% of observed seconds removed 4,920 of 10,674 provisional tactic labels. Three
 switched classes. This check holds interval boundaries fixed.
 
+The user requested the same 30 s windows as movement search. Replaced the pilot
+intervals with existing regular window IDs. Each team gets three ordered phases
+within one input. Synthetic tests cover game boundaries, masking and mirrored
+views. Earlier pilot totals above apply only to the superseded sampling method.
+
