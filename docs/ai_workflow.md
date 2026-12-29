@@ -188,3 +188,16 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 
 **Then**
 - The bushes still didn't look right, so they were taken out and moved to an issue.
+
+## 28 December 2026: labelling dragon approaches
+
+**People decided**
+- To learn what teams do with machine learning instead of writing a rule per situation, and to have subagents label examples and check them.
+
+**AI did**
+- Cut 10,998 dragon approaches from train and validation games and wrote a rubric.
+- Twelve subagents labelled 300 of them twice, a thirteenth settled 29 disagreements, and the AI running them labelled 24 blind.
+
+**Checked along the way**
+- The readers agreed on 90% (kappa 0.74), but the blind check matched none of the 3 agreed `turn` labels. No person has checked any label.
+

@@ -142,3 +142,17 @@ lengths = [0.5, 0.67, 1.5]  # also score sketches whose length is wrong by this 
 # Extra snapshots didn't help. All of these did badly when a sketch had the wrong length,
 # so train on wrong lengths too, and for longer.
 16_wrong_lengths_long = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20], wrong_length = 2.0, steps = 9000 }
+
+[approaches]          # a team's visit to the dragon pit, cut out to be labelled
+pit = [0.659, 0.304]  # the dragon pit as (u, v), the same spot the viewer draws
+near_units = 3000     # a player this close to the pit is "near" it
+players = 3           # this many of one team near at once
+min_seconds = 5       # for at least this long, so walking past doesn't count
+soon_s = 60           # dragon is on the map, or spawns within this
+merge_s = 15          # visits closer together than this are one approach
+before_s = 10         # shown to the labeller before and after
+after_s = 20
+max_shown_s = 90
+step_s = 3            # one line of the description every this many seconds
+sample = 300
+batch = 50

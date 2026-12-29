@@ -34,6 +34,8 @@ uv run ghostline clean --series 20
 uv run ghostline windows --series 20
 uv run ghostline search sketches/01_bot_dive_4man.json --series 20
 uv run ghostline scoreboard
+uv run ghostline approaches   # sample dragon approaches into artifacts/labels/ to be labelled
+uv run ghostline labels       # compare two sets of labels
 ```
 
 The encoder steps are `train`, `embed`, `evaluate`, `grading-pack` and `grade`. A full `train` takes about 15 minutes on an M5 Mac.
@@ -61,6 +63,7 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/gamestate.py` | The situation at every second, from cleaned events only |
 | `src/ghostline/situation.py` | Which seconds are in the situation a sketch asks for |
 | `src/ghostline/scoreboard.py` | Grades the game state and the search by situation |
+| `src/ghostline/approaches.py` | Dragon approaches to label, and comparing the labels. Rubric in `docs/dragon_labels.md` |
 | `src/ghostline/distance.py` | Straight-line distance. Add walking distance here |
 | `src/ghostline/tokens.py` | Encoder inputs and simulated sketches |
 | `src/ghostline/encoder.py` | The learned search |

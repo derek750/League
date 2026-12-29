@@ -21,6 +21,8 @@ def main() -> None:
         ("grading-pack", "export mixed, unlabelled results to grade by eye"),
         ("grade", "score your grades and say which search is better"),
         ("scoreboard", "score game-state search: facts right, play found, play kept"),
+        ("approaches", "cut out teams' dragon approaches for labelling"),
+        ("labels", "compare two sets of behaviour labels"),
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
@@ -93,6 +95,10 @@ def main() -> None:
         from ghostline import scoreboard
 
         scoreboard.run(args.series)
+    elif args.step in ("approaches", "labels"):
+        from ghostline import approaches
+
+        (approaches.extract if args.step == "approaches" else approaches.score)(args.series)
     elif args.step in ("train", "embed"):
         from ghostline import encoder
 
