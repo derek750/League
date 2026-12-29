@@ -322,3 +322,15 @@ live translation checks skipped.
 - On unseen moments, agreement on `back_off` rose from 26 of 45 to 34 of 44.
 - A third change looked good on the moments it was tuned on and gained nothing on new ones, so it was removed.
 - About half to two thirds of confirmed back-offs look like one to the readers. A coach still has to check them.
+
+## 29 December 2026: a page to check back-offs by eye
+
+**People decided**
+- Merge the components, then have a person judge about 30 back-offs before any more tuning or ML.
+
+**AI did**
+- Added `ghostline tactic-review`: a local page that replays the moments, and a score for the answers.
+- Mixed in 10 other contests, so the page doesn't give the rule's answer away.
+
+**Checked along the way**
+- Answering, saving, downloading and drawing every moment work in a real browser. Nobody has answered it yet.

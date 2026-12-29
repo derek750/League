@@ -38,6 +38,9 @@ def main() -> None:
     review.add_argument("--series", type=int)
     review.add_argument("--geometry-only", action="store_true")
     review.add_argument("--answers", type=Path)
+    check = steps.add_parser("tactic-review", help="make a local page to check back-offs by eye, or score your answers")
+    check.add_argument("--series", type=int)
+    check.add_argument("--answers", type=Path, help="the file the page downloaded")
     steps.add_parser("art", help="fetch Riot's map and champion pictures for the viewer (optional)")
     serve = steps.add_parser("serve", help="open the games in the viewer, on this computer only")
     serve.add_argument("--port", type=int, default=8000)
@@ -136,6 +139,13 @@ def main() -> None:
             behaviour_grade.grade(args.series, args.geometry_only, args.answers)
         else:
             behaviour_grade.pack(args.series, args.geometry_only)
+    elif args.step == "tactic-review":
+        from ghostline import tactic_review
+
+        if args.answers:
+            tactic_review.grade(args.series, args.answers)
+        else:
+            tactic_review.pack(args.series)
     elif args.step == "behaviour-trial":
         from ghostline import behaviour_trial
 

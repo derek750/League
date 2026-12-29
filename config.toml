@@ -187,6 +187,8 @@ grouped_units = 1500   # mean distance to teammates up to this is grouped. A thi
 scattered_units = 3000 # and beyond this is spread out, which is rare: about 3%
 death_before_s = 10    # a death this long before a movement still explains it
 death_until_s = 5      # and so does one this far into it. Later, the team was already leaving
+review_back_offs = 30  # moments to check by eye: this many back-offs, mixed with
+review_others = 10     # this many contests the rule doesn't call one
 
 [ask]                 # search by a sentence. See docs/text_search.md
 model = "anthropic/claude-opus-5.6"  # any OpenRouter model that supports structured outputs

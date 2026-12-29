@@ -270,10 +270,29 @@ one had a readable report of a move around an objective that could be matched to
 game time ([team-aaa](https://www.team-aaa.com/fr/actualite/lec-versus-2026-une-karmine-corp-chirurgicale-atomise-fnatic-et-garde-son-trone_135404),
 Fnatic v Karmine Corp). Several sites refused automated reading, and video captions couldn't be read.
 
+## Check back-offs by eye
+
+```bash
+uv run ghostline tactic-review                                   # makes the page
+uv run ghostline tactic-review --answers back_off_answers.json   # scores what you downloaded
+```
+
+Open `artifacts/tactic_review/index.html`. It replays 40 validation moments from 40
+games and asks "did we back off?". 30 are random moments our rule calls a back-off.
+10 are random contests it doesn't. The page doesn't say which is which.
+
+The score gives the share of our back-offs you agreed with, and the range it is
+likely in. With 30 answers that range is wide: 20 yes out of 30 means somewhere from
+49% to 81%. The 10 others can show that the rule misses back-offs, not how many.
+
+Keep the page and the answers on this computer. They hold match data. If the rules
+change, the command stops instead of replacing a review you have started.
+
 ## What comes next
 
-- A coach should check back-offs first: they are the least reliable name here. Then
-  forced retreats and spacing at both pits.
+- Someone who knows the game should check back-offs first: they are the least reliable
+  name here. Then forced retreats and spacing at both pits.
+- Use those answers to put the clearest back-offs first, instead of a stricter rule.
 - Use ML where the rules fail on plays a coach has checked: estimating components
   with missing tracks, finding unnamed patterns and ranking similar plays. It must
   not be trained on copies of these rules. About half of dragon phases have too few

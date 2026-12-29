@@ -11,17 +11,17 @@ from ghostline.geometry import from_uv
 from ghostline.windows import MISSING, Timeline
 
 
-def _clip(timeline: Timeline, row: int, side: int) -> list:
-    """Emit only visible points in pit-relative units, our five players first."""
-    if row < 0 or row + 30 >= len(timeline.state) or side not in (0, 1):
+def clip(timeline: Timeline, row: int, side: int, pit: tuple | None = None, seconds: int = 30) -> list:
+    """Emit only visible points in pit-relative units, our five players first. The pit is dragon's by default."""
+    if row < 0 or row + seconds >= len(timeline.state) or side not in (0, 1):
         raise ValueError("Invalid review window")
     c = config.load()
     slots = (np.arange(10) + side * 5) % 10
-    rows = slice(row, row + 31)
+    rows = slice(row, row + seconds + 1)
     state = timeline.state[rows, slots]
     visible = (state != MISSING) & timeline.alive[rows, slots]
     scale = from_uv(1, 0)[0] - from_uv(0, 0)[0]
-    xy = (timeline.uv[rows, slots] - c["approaches"]["pit"]) * scale
+    xy = (timeline.uv[rows, slots] - (pit or c["approaches"]["pit"])) * scale
     limit = c["clean"]["jump_speed"] + c["clean"]["jump_slack"]
     linked = np.zeros_like(visible)
     linked[1:] = visible[:-1] & visible[1:] & (np.linalg.norm(np.diff(xy, axis=0), axis=-1) <= limit)
@@ -33,7 +33,7 @@ def write_page(path: Path, timeline: Timeline, rows: list[int], sides: list[int]
                usable: np.ndarray | None = None) -> None:
     if not ids or len(set(ids)) != len(ids):
         raise ValueError("Review needs unique IDs and at least one play")
-    plays = [[key, _clip(timeline, r, s)] for key, r, s in zip(ids, rows, sides, strict=True)]
+    plays = [[key, clip(timeline, r, s)] for key, r, s in zip(ids, rows, sides, strict=True)]
     data = json.dumps(plays, separators=(",", ":")).replace("<", r"\u003c")
     if usable is None:
         usable = np.ones((len(ids), 3), dtype=bool)
