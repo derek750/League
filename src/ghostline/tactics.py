@@ -162,10 +162,11 @@ def evaluate(index, v, *, source="measured"):
     if source not in ("measured", "multitask"):
         raise ValueError("Unknown tactic component source")
 
-    def majority(votes, known):
+    def majority(votes, known, *, tracked=None):
         # Confirm only if a majority holds even with every unseen participant included.
         # For a possible majority, missing players could all vote in favour.
-        yes = (known >= minimum) & (votes * 2 > potential)
+        coverage = known if tracked is None else tracked
+        yes = (coverage >= minimum) & (votes * 2 > potential)
         no = (potential < minimum) | ((votes + potential - known) * 2 <= potential)
         return np.where(yes, YES, np.where(no, NO, UNKNOWN)).astype(np.int8)
 
@@ -196,17 +197,20 @@ def evaluate(index, v, *, source="measured"):
     # Someone seen starting away from the pit cannot have held it throughout.
     unknown_near = np.minimum(missing_tracks, ((start <= radius) & ~np.isfinite(v["pit"])).sum(1) + missing)
     unknown_anchor = unknown_near + uncertain_anchor.sum(1)
-    facts["remained"] = majority(counts["stayed"], potential - unknown_near)
-    facts["anchored"] = majority(n_anchor, potential - unknown_anchor)
+    facts["remained"] = majority(counts["stayed"], potential - unknown_near, tracked=counts["pit_known"])
+    facts["anchored"] = majority(n_anchor, potential - unknown_anchor, tracked=counts["pit_known"])
     facts["everyone_closing"] = at_least(n_close, missing_enemy, np.maximum(potential, minimum))
 
-    def separate(n, possible, required):
-        # The groups must be disjoint, including when evaluating unknown positions.
-        separate_slots = potential >= support + required
+    def separate(n, possible, required, shared):
+        # A missing player could fill either role, but cannot fill both.
+        candidates = n + possible + n_anchor + unknown_anchor - shared
+        separate_slots = np.minimum(candidates, potential) >= support + required
         return combine([separate_slots, at_least(n, possible, required), at_least(n_anchor, unknown_anchor, support)])
 
-    facts["subgroup_closing"] = separate(n_close, missing_enemy, 1)
-    facts["divided"] = separate(n_out, unknown_near, support)
+    # Every potential anchor without an enemy projection is already in missing_enemy.
+    shared = unknown_anchor + (anchor & ~np.isfinite(v["enemy"])).sum(1)
+    facts["subgroup_closing"] = separate(n_close, missing_enemy, 1, shared)
+    facts["divided"] = separate(n_out, unknown_near, support, unknown_near)
     for name, node in BRANCHES.items():
         facts[name] = combine([facts[key] for key in node.requires], node.any_of)
     return index.with_columns(**counts, **{"is_" + k: v for k, v in facts.items()}, component_source=pl.lit(source))

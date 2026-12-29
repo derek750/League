@@ -264,6 +264,8 @@ Separated holding the area from keeping a fixed position after checking older
 reviews. The agent can combine components within one phase or order tactics
 across phases. Added offline JSON examples and verified trades against cleaned
 events. Start conditions now apply before pruning alternative sequences.
+Added a regression test for a missing player who could occupy either of two
+roles but cannot fill both. Added opt-in sentence checks for the JSON examples.
 
 ## 28 December 2026: searching with a sentence
 

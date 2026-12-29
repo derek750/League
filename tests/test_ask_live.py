@@ -1,10 +1,11 @@
 """Does the language model read coaches' sentences correctly? This costs money, so it is off by default.
 
-Switch it on with GHOSTLINE_LIVE=1. It sends the 30 sentences below, and nothing else.
+Switch it on with GHOSTLINE_LIVE=1. It sends only hand-written sentences and the fixed instructions.
 """
 
 import os
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 
@@ -43,7 +44,7 @@ SENTENCES = {
     "we hold dragon and then turn on them": ([{did("hold")}, {did("turn")}], set(), (None, None), False),
     "turned to fight at dragon": ([{did("turn")}], set(), (None, None), False),
     "we split up at dragon": ([{did("split")}], set(), (None, None), False),
-    "set up at dragon and killed it": ([{did("hold")}, {took("dragon")}], set(), (None, None), False),
+    "set up at dragon and killed it": ([{did("setup")}, {took("dragon")}], set(), (None, None), False),
     "backed off dragon and nobody took it": ([{did("back_off")}, {took("dragon", "neither")}], set(), (None, None), False),
     "took baron then destroyed an inhibitor": ([{took("baron")}, {took("inhibitor")}], set(), (None, None), False),
     "herald into a tower": ([{took("herald")}, {took("tower")}], set(), (None, None), False),
@@ -86,3 +87,13 @@ def test_sentences_are_read_as_a_coach_means_them():
     lost = [s for s, got in wrong.items() if SENTENCES[s][3] and not got[3]]
     assert not lost, f"Part of these can't be searched, and nobody would be told: {lost}"
     assert len(wrong) <= 3, report
+
+
+@pytest.mark.parametrize("name,sentence", [
+    ("partial_turn", "we made a partial turn at dragon"),
+    ("closing_and_grouping", "we grouped up while closing on opponents at dragon"),
+    ("contest_disengage_trade", "enemy on three drakes, we contest dragon then disengage then trade dragon for Baron"),
+])
+def test_tree_queries(name, sentence):
+    path = Path(__file__).parents[1] / "queries" / f"{name}.json"
+    assert plain(ask.read(sentence)) == plain(ask.parse_query(path.read_text()))

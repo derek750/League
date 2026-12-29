@@ -54,6 +54,15 @@ def test_unknown_is_distinct_from_contradiction():
     assert phase([900] * 5, opposed=1, seen=5)["is_full_turn"] == t.NO
 
 
+def test_one_missing_player_cannot_fill_two_roles():
+    row = phase([0, -900, -900, -900, np.nan], pit=[0, 0, 0, 0, np.nan])
+    assert row["is_partial_turn"] == t.NO
+    row = phase([0, -900, -900, -900, np.nan], pit=[0, -900, 0, 0, np.nan])
+    assert row["is_split"] == t.NO
+    row = phase([0, 0, -900, -900, np.nan], pit=[0, 0, 0, 0, np.nan])
+    assert row["is_partial_turn"] == t.UNKNOWN
+
+
 @pytest.mark.parametrize("change,child", [
     (-650, "dispersed_retreat"), (10, "coordinated_retreat"), (750, "regrouping_retreat"),
 ])

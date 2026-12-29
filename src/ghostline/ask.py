@@ -38,7 +38,7 @@ Actions describe movement at an objective. Multiple actions in one step must hol
 Use one named parent for a broad request. Use a child when the coach specifies a subtype, or combine \
 individual components for a custom description. A partial turn can happen entirely near the pit. \
 Use turn for turning toward opponents, back_off for backing off, disengage for disengaging, contest for \
-contesting and hold for holding position. Killing or taking the objective belongs in taken. Do not infer \
+contesting, setup for setting up and hold for holding the area. Killing or taking the objective belongs in taken. Do not infer \
 damage, intent, zoning or objective attacks from proximity. Baron action requests must keep at=baron.
 {actions}
 
