@@ -1,4 +1,4 @@
-"""Searchable dragon actions built from independent, three-valued movement facts."""
+"""Searchable actions at dragon and Baron, built from independent, three-valued facts."""
 
 import json
 from dataclasses import dataclass
@@ -8,7 +8,8 @@ import polars as pl
 
 from ghostline import config
 from ghostline.behaviour_data import NAMES
-from ghostline.windows import folder
+from ghostline.tactic_facts import AREAS, PLACES, areas, load
+from ghostline.windows import Timeline, folder
 
 UNKNOWN, NO, YES = -1, 0, 1
 
@@ -23,6 +24,15 @@ class Node:
 
 # Dependencies precede their parents. Search, explanations and the agent share these names.
 COMPONENTS = {
+    "objective_up": Node("were there with a live", "The objective was already up when the phase started"),
+    "before_spawn": Node("were there before the spawn of", "The objective was due within a minute but not up yet"),
+    "not_taken": Node("had not taken", "This team did not take the objective during the phase"),
+    "numbers_up": Node("had more players alive at", "More living players than the opponents, anywhere on the map"),
+    "numbers_down": Node("had fewer players alive at", "Fewer living players than the opponents, anywhere on the map"),
+    "lost_player": Node("lost a player at", "A teammate died nearby during the phase or in the 10 s before it"),
+    "no_losses": Node("lost nobody at", "No teammate died nearby during the phase or in the 10 s before it"),
+    "got_kill": Node("killed an opponent at", "An opponent died nearby during the phase or in the 10 s before it"),
+    "used_ultimates": Node("used an ultimate at", "At least one teammate nearby used their ultimate"),
     "setup": Node("set up at", "Enough living players near the pit at the start"),
     "pressure": Node("faced nearby opponents at", "Multiple living opponents near the pit at the start"),
     "all_alive_present": Node("brought every living player to", "Every living teammate near the pit at the start"),
@@ -35,6 +45,8 @@ COMPONENTS = {
     "grouping": Node("grouped up at", "Majority moved closer to teammates"),
     "cohesion_steady": Node("maintained spacing at", "Majority kept similar spacing to teammates"),
     "spreading": Node("spread out at", "Majority moved farther from teammates"),
+    "grouped": Node("stayed grouped at", "Majority close to their teammates at both ends"),
+    "scattered": Node("stayed spread out at", "Majority far from their teammates at both ends"),
     "remained": Node("kept a presence at", "Majority near the pit at both ends of a continuous track"),
     "anchored": Node("held positions around", "Majority stayed near the pit with little radial or enemy-directed movement"),
     "subgroup_closing": Node("sent part of the team toward opponents at", "At least one player closed while separate teammates held near the pit"),
@@ -51,12 +63,16 @@ BRANCHES = {
     "engage": Node("moved to engage at", "An advance during a contest, without inferring damage", ("turn",)),
     "maintain_control": Node("kept a presence at", "A group held the pit through a hold or partial turn", ("hold", "partial_turn"), True),
     "split": Node("split up at", "Some stayed while others moved out", ("setup", "divided")),
-    "back_off": Node("backed off from", "Most pulled away from nearby opponents", ("contest", "withdrawing")),
-    "coordinated_retreat": Node("retreated together from", "Withdrawal with maintained spacing", ("back_off", "cohesion_steady")),
-    "regrouping_retreat": Node("regrouped while withdrawing from", "Withdrawal while grouping", ("back_off", "grouping")),
-    "dispersed_retreat": Node("spread out while withdrawing from", "Withdrawal while spreading", ("back_off", "spreading")),
+    "fall_back": Node("pulled away from opponents at", "Most pulled away from nearby opponents, for any reason", ("contest", "withdrawing")),
+    "back_off": Node("backed off from", "Chose to pull away: nobody on the team had just died there and they had not just taken it", ("fall_back", "no_losses", "not_taken")),
+    "forced_retreat": Node("were forced away after losing a player at", "Pulled away during or right after a teammate's death", ("fall_back", "lost_player")),
+    "coordinated_retreat": Node("retreated together from", "Withdrawal with maintained spacing", ("fall_back", "cohesion_steady")),
+    "regrouping_retreat": Node("regrouped while withdrawing from", "Withdrawal while grouping", ("fall_back", "grouping")),
+    "dispersed_retreat": Node("spread out while withdrawing from", "Withdrawal while spreading", ("fall_back", "spreading")),
     "break_away": Node("moved out without closing on opponents at", "Outward movement with little enemy-directed motion", ("contest", "leaving", "enemy_steady")),
-    "disengage": Node("disengaged at", "Withdrawal or outward break from a contest", ("back_off", "break_away"), True),
+    "disengage": Node("disengaged at", "Withdrawal or outward break from a contest", ("fall_back", "break_away"), True),
+    "deaths": Node("were near a death at", "Someone from either team died nearby", ("lost_player", "got_kill"), True),
+    "fight": Node("fought at", "Both teams present and someone died", ("contest", "deaths")),
 }
 NODES = COMPONENTS | BRANCHES
 AXES = {
@@ -64,22 +80,29 @@ AXES = {
     "enemy": ("withdrawing", "enemy_steady", "closing"),
     "cohesion": ("spreading", "cohesion_steady", "grouping"),
 }
+# Things one team can't do in the same phase.
+EXCLUSIVE = (
+    *AXES.values(), ("partial_turn", "full_turn"), ("objective_up", "before_spawn"), ("numbers_up", "numbers_down"),
+    ("lost_player", "no_losses"), ("back_off", "forced_retreat"), ("grouped", "scattered"),
+)
 
 
 def catalogue():
     c = config.load()
     return {
-        "objective": "dragon", "phase_s": c["behaviour"]["phase_s"], "within_s": c["ask"]["within_s"],
+        "objectives": tuple(PLACES), "areas": AREAS, "phase_s": c["behaviour"]["phase_s"], "within_s": c["ask"]["within_s"],
         "evidence": c["tactics"] | {k: c["behaviour"][k] for k in ("radius", "motion_units", "min_tracks")}
                                   | {k: c["approaches"][k] for k in ("near_units", "players")},
         "components": {name: node.meaning for name, node in COMPONENTS.items()},
         "tactics": {name: {"meaning": node.meaning, "any" if node.any_of else "all": node.requires}
                     for name, node in BRANCHES.items()},
         "cross_map_response": {
-            f"trade_dragon_for_{kind}": {
-                "actions": [], "taken": [{"kind": kind, "by": "us"}, {"kind": "dragon", "by": "them"}]
+            f"trade_{given}_for_{kind}": {
+                "actions": [], "meanwhile": [], "state": [], "present": [],
+                "taken": [{"kind": kind, "by": "us"}, {"kind": given, "by": "them"}],
             }
-            for kind in ("baron", "herald", "tower")
+            for given, kinds in (("dragon", ("baron", "herald", "tower")), ("baron", ("dragon", "tower", "inhibitor")))
+            for kind in kinds
         },
     }
 
@@ -100,6 +123,16 @@ def evidence(row, actions):
     for name in actions:
         visit(name)
     details = []
+    for team, wanted in (("own", {"lost_player", "no_losses"}), ("enemy", {"got_kill"})):
+        if leaves & wanted:
+            details.append(f"{row[team + '_deaths']} {team} deaths nearby")
+    if "used_ultimates" in leaves:
+        details.append(f"{row['ultimates']} ultimates")
+    if leaves & {"numbers_up", "numbers_down"}:
+        details.append(f"{row['alive_count']} v {row['enemy_alive']} alive")
+    if leaves & {"grouped", "scattered"}:
+        for name in sorted(leaves & {"grouped", "scattered"}):
+            details.append(f"{row[name + '_count']}/{row['spread_known']} tracked {name}")
     if leaves & {"setup", "all_alive_present"}:
         details.append(f"{row['near']}/{row['alive_count']} near pit")
     if "pressure" in leaves:
@@ -137,6 +170,11 @@ def at_least(count, missing, needed):
     return np.where(count >= needed, YES, np.where(count + missing < needed, NO, UNKNOWN)).astype(np.int8)
 
 
+def certain(values):
+    """A fact read from the recorded events. Not a guess, though the feed itself can miss one."""
+    return np.where(values, YES, NO).astype(np.int8)
+
+
 def evaluate(index, v, *, source="measured"):
     """One row per team and phase. Subgroup predicates always use distinct player tracks."""
     c = config.load()
@@ -149,7 +187,15 @@ def evaluate(index, v, *, source="measured"):
     missing = np.maximum(0, alive - seen)
     opposed = index["enemy_near"].to_numpy()
     unseen = np.maximum(0, index["enemy_alive"].to_numpy() - index["enemy_seen"].to_numpy())
+    enemy_alive = index["enemy_alive"].to_numpy()
+    ultimates, up = index["ultimates"].to_numpy(), index["up"].to_numpy()
     facts = {
+        "objective_up": certain(up), "before_spawn": certain(~up), "not_taken": certain(~index["took"].to_numpy()),
+        "numbers_up": certain(alive > enemy_alive), "numbers_down": certain(alive < enemy_alive),
+        "lost_player": certain(index["own_deaths"].to_numpy() > 0),
+        "no_losses": certain(index["own_deaths"].to_numpy() == 0),
+        "got_kill": certain(index["enemy_deaths"].to_numpy() > 0),
+        "used_ultimates": at_least(ultimates, index["ultimates_unplaced"].to_numpy(), 1),
         "setup": at_least(near, missing, players),
         "pressure": at_least(opposed, unseen, tactics["contest_players"]),
         "all_alive_present": at_least(near, missing, np.maximum(alive, 1)),
@@ -181,6 +227,15 @@ def evaluate(index, v, *, source="measured"):
             if source == "multitask":
                 pred = index["model_" + axis].to_numpy()
                 facts[name] = np.where((known >= minimum) & (pred >= 0), pred == i, UNKNOWN).astype(np.int8)
+
+    # How far apart they are, as well as how that changes. Both ends use the same teammates.
+    apart = np.stack([v["spread"], v["spread"] - v["cohesion"]])
+    known = np.isfinite(apart).all(0).sum(1)
+    counts["spread_known"] = known
+    for name, mask in (("grouped", (apart <= tactics["grouped_units"]).all(0)),
+                       ("scattered", (apart > tactics["scattered_units"]).all(0))):
+        counts[name + "_count"] = mask.sum(1)
+        facts[name] = majority(mask.sum(1), known)
 
     # An anchor cannot also count as a closer or an outward mover.
     moving = v["enemy"] > motion
@@ -220,8 +275,6 @@ def run(n, catalog=False):
     if catalog:
         print(json.dumps(catalogue(), indent=2))
         return
-    from ghostline.tactic_facts import load
-
     index, values = load(n)
     source = config.load()["tactics"]["component_source"]
     if source == "multitask" and "absent" in index["model_source"].unique():
@@ -229,12 +282,18 @@ def run(n, catalog=False):
     table = evaluate(index, values, source=source)
     out = folder(n, "tactics")
     table.write_parquet(out / "sequence.parquet")
-    report = {"source": source, "phases": len(table), "catalogue": catalogue()}
+    np.save(out / "areas.npy", areas(Timeline.load(folder(n, "windows"))))
+    report = {"source": source, "phases": dict(table["place"].value_counts().sort("place").iter_rows()), "catalogue": catalogue()}
     for split in ("train", "validation"):
-        rows = table.filter(pl.col("split") == split)
-        report[split] = {name: {"yes": int((rows["is_" + name] == YES).sum()), "unknown": int((rows["is_" + name] == UNKNOWN).sum())}
-                         for name in NODES}
+        report[split] = {}
+        for place in PLACES:
+            rows = table.filter(split=split, place=place)
+            report[split][place] = {
+                name: {"yes": int((rows["is_" + name] == YES).sum()), "unknown": int((rows["is_" + name] == UNKNOWN).sum())}
+                for name in NODES
+            }
     (out / "report.json").write_text(json.dumps(report, indent=2))
     print(f"{len(table)} team phases in {out / 'sequence.parquet'}")
+    print("Validation matches at", " and ".join(PLACES))
     for name in BRANCHES:
-        print(name, report["validation"][name]["yes"], "validation matches")
+        print(f"  {name}:", " and ".join(str(report["validation"][place][name]["yes"]) for place in PLACES))

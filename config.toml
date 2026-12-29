@@ -145,6 +145,7 @@ lengths = [0.5, 0.67, 1.5]  # also score sketches whose length is wrong by this 
 
 [approaches]          # a team's visit to the dragon pit, cut out to be labelled
 pit = [0.659, 0.304]  # the dragon pit as (u, v), the same spot the viewer draws
+baron_pit = [0.343, 0.699]  # and the Baron pit
 near_units = 3000     # a player this close to the pit is "near" it
 players = 3           # this many of one team near at once
 min_seconds = 5       # for at least this long, so walking past doesn't count
@@ -182,6 +183,9 @@ component_source = "measured"  # or "multitask" for learned pit, enemy and cohes
 contest_units = 4000   # opponent distance from pit at phase start
 contest_players = 2
 support_players = 2    # separate players staying near the pit on a partial turn
+grouped_units = 1500   # mean distance to teammates up to this is grouped. A third of tracked training phases at dragon
+scattered_units = 3000 # and beyond this is spread out, which is rare: about 3%
+death_before_s = 10    # a death this long before a movement still explains it
 
 [ask]                 # search by a sentence. See docs/text_search.md
 model = "anthropic/claude-opus-5.6"  # any OpenRouter model that supports structured outputs
@@ -190,6 +194,7 @@ max_tokens = 4000     # thinking and answer together
 timeout_s = 30
 longest = 300         # characters in a sentence
 within_s = 120        # each step of a play must finish within this many seconds of the one before
+while_slack_s = 5     # "while" allows this much either side, because movements are only cut every 5 s
 lead_s = 5            # shown before the play starts and after it ends
 use_tree = true             # prefer ghostline tactics when built, otherwise read the legacy labels
 tactics_from = "geometry"   # the behaviour-trial output to read: geometry or comparison

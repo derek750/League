@@ -85,21 +85,24 @@ def select_windows(games, windows, timeline, state, settings):
     return count, pl.concat(parts).sort("window", "side")
 
 
-def measurements(index, timeline, segments, settings):
-    """Reuse measurements of shared phases across overlapping windows."""
-    pit = tuple(config.load()["approaches"]["pit"])
-    phase = settings["phase_s"]
-    rows = index["row"].to_numpy()[:, None] + np.arange(3) * phase
-    keys = rows * 2 + index["side"].to_numpy()[:, None]
-    unique, inverse = np.unique(keys.ravel(), return_inverse=True)
+def measure_phases(rows, sides, timeline, segments, pit, settings):
+    """Each phase from its first timeline row, with that side as our team. Values are [phase, player]."""
     results = []
-    for key in unique:
-        row, side = divmod(int(key), 2)
-        span = slice(row, row + phase + 1)
+    for row, side in zip(rows.tolist(), sides.tolist()):
+        span = slice(row, row + settings["phase_s"] + 1)
         slots = (np.arange(10) + side * 5) % 10
         cut = Timeline(timeline.uv[span, slots], timeline.state[span, slots], timeline.alive[span, slots])
         results.append(measure(cut, pit, settings["radius"], segment=segments[span, slots]))
-    return {k: np.stack([v[k] for v in results])[inverse].reshape(len(index), 3, 5) for k in results[0]}
+    return {k: np.stack([v[k] for v in results]) for k in results[0]}
+
+
+def measurements(index, timeline, segments, settings):
+    """Reuse measurements of shared phases across overlapping windows."""
+    rows = index["row"].to_numpy()[:, None] + np.arange(3) * settings["phase_s"]
+    keys = rows * 2 + index["side"].to_numpy()[:, None]
+    unique, inverse = np.unique(keys.ravel(), return_inverse=True)
+    values = measure_phases(*np.divmod(unique, 2), timeline, segments, tuple(config.load()["approaches"]["pit"]), settings)
+    return {k: v[inverse].reshape(len(index), 3, 5) for k, v in values.items()}
 
 
 def phase_labels(index, values, settings):
