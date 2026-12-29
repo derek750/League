@@ -225,4 +225,4 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 
 - People saw some search results flipped. Results now show the real map, and the drawing is turned to match.
 - AI put each camp dot and pit countdown in the middle of its clearing or pool, checked against the map picture, and gave jungle timers their own switch.
-- A screenshot showed the red top inner turret on a wall. AI centred the lane markers on the map and kept the original turret positions for matching kills.
+- A screenshot showed the red top inner turret on a wall. AI first centred the markers, then checked Postgame's demo after feedback and restored the lane offsets. Kill matching uses the original game positions.
