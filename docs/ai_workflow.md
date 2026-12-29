@@ -207,3 +207,7 @@ The user asked to combine measured movement with frozen player embeddings. Added
 distance, movement, separation and coverage measurements. The timeline can now retain the
 original segment IDs so an interval across a recall or missing track contributes no displacement.
 
+Ran `ghostline behaviour` on 20 series and then train and validation games. Hiding
+30% of observed seconds removed 4,920 of 10,674 provisional tactic labels. Three
+switched classes. This check holds interval boundaries fixed.
+

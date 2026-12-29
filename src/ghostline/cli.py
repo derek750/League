@@ -23,6 +23,7 @@ def main() -> None:
         ("scoreboard", "score game-state search: facts right, play found, play kept"),
         ("approaches", "cut out teams' dragon approaches for labelling"),
         ("labels", "compare two sets of behaviour labels"),
+        ("behaviour", "measure dragon intervals and test movement rules with missing observations"),
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
@@ -95,6 +96,10 @@ def main() -> None:
         from ghostline import scoreboard
 
         scoreboard.run(args.series)
+    elif args.step == "behaviour":
+        from ghostline import behaviour_data
+
+        behaviour_data.run(args.series)
     elif args.step in ("approaches", "labels"):
         from ghostline import approaches
 

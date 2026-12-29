@@ -156,3 +156,19 @@ max_shown_s = 90
 step_s = 3            # one line of the description every this many seconds
 sample = 300
 batch = 50
+
+[behaviour]
+interval_s = 10
+stride_s = 5
+radius = 4500          # player involvement and local enemy search radius
+leave_units = 3500
+motion_units = 500     # displacement over one interval
+min_tracks = 3
+hide_fraction = 0.30
+clusters = 8
+cluster_steps = 20
+hidden = 48
+epochs = 20
+batch_size = 512
+learning_rate = 0.003
+review_size = 48
