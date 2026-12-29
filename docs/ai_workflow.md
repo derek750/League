@@ -226,3 +226,9 @@ report and ordered output using only the last phase in each 30 s window. Checked
 that 30,235 phase starts were unique by game, side and clock, with only four
 distinct validation back-offs under the provisional rules.
 
+Regenerated a 400-step v16 checkpoint on 20 series and froze it for both
+comparisons. The combined joint model scored 0.655 macro F1 against automatic
+labels on distinct validation phases. Verified the 48-game review key and
+phase mask, checked the local page in Edge and ran the suite (201 passed).
+Independent human assessment is pending.
+
