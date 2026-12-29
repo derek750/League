@@ -1,4 +1,4 @@
-"""Fetch Riot's map, champion and ultimate pictures for the viewer. Optional, and never committed.
+"""Fetch Riot's map, champion, item and ultimate pictures, and their stats for the viewer. Optional, and never committed.
 
 They belong to Riot Games. Check Riot's fan content policy and the hackathon's rules before
 showing them to anyone. Without them the viewer draws plain shapes.
@@ -10,12 +10,18 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from ghostline import config
+from ghostline import config, stats
 
 SOURCE = "https://ddragon.leagueoflegends.com"
 # Riot publishes no dragon icons, so these come from CommunityDragon's copy of the game's files.
 DRAKE_SOURCE = "https://raw.communitydragon.org/latest/game/assets/ux/scoreboard"
 DRAKES = ("infernal", "ocean", "mountain", "cloud", "hextech", "chemtech", "elder")
+# Scoreboard icons, also from CommunityDragon. The "-100" ones are blue (us) and "-200" red (them).
+ICON_SOURCE = "https://raw.communitydragon.org/latest"
+_HISTORY = "plugins/rcp-fe-lol-match-history/global/default"
+ICONS = {f"{kind}-{team}": f"{_HISTORY}/{kind}-{team}.png" for kind in ("tower", "inhibitor", "herald", "baron") for team in (100, 200)}
+_MINIMAP = "game/assets/ux/minimap/icons"
+ICONS |= {"gold": f"{_HISTORY}/icon_gold.png", "grubs": f"{_MINIMAP}/grub.png", "atakhan": f"{_MINIMAP}/atakhan_r.png"}
 
 
 def slug(champion: str) -> str:
@@ -32,8 +38,31 @@ def _get(path: str, source: str = SOURCE) -> bytes:
         return response.read()
 
 
+def fetch_stats(versions: list[str]) -> None:
+    """Champion and item numbers for every patch, and one picture per item."""
+    faces = config.artifacts("assets", "items")
+
+    def fetch(entry: tuple[str, str]) -> tuple[str, dict]:
+        patch, version = entry
+        data = lambda name: json.loads(_get(f"cdn/{version}/data/en_US/{name}.json"))["data"]
+        champions = {slug(c["name"]): {k: c["stats"][k] for k in stats.CHAMPION_STATS} for c in data("champion").values()}
+        return patch, {"version": version, "champions": champions, "items": stats.items_of(data("item"))}
+
+    with ThreadPoolExecutor(8) as pool:
+        found = dict(pool.map(fetch, stats.versions_wanted(versions).items()))
+        pictures = {name: (item["id"], patch["version"]) for patch in reversed(list(found.values())) for name, item in patch["items"].items()}
+
+        def picture(entry: tuple[str, tuple[str, str]]) -> None:
+            name, (key, version) = entry
+            (faces / f"{slug(name)}.png").write_bytes(_get(f"cdn/{version}/img/item/{key}.png"))
+
+        list(pool.map(picture, pictures.items()))
+    (folder() / "stats.json").write_text(json.dumps(found))
+
+
 def run() -> None:
-    version = json.loads(_get("api/versions.json"))[0]
+    versions = json.loads(_get("api/versions.json"))
+    version = versions[0]
     champions = json.loads(_get(f"cdn/{version}/data/en_US/championFull.json"))["data"].values()
     (folder() / "map.png").write_bytes(_get(f"cdn/{version}/img/map/map11.png"))
     faces, ults = config.artifacts("assets", "champions"), config.artifacts("assets", "ults")
@@ -47,5 +76,8 @@ def run() -> None:
         list(pool.map(fetch, champions))
     for drake in DRAKES:
         (config.artifacts("assets", "drakes") / f"{drake}.png").write_bytes(_get(f"_{drake}drake.png", DRAKE_SOURCE))
+    for name, path in ICONS.items():
+        (config.artifacts("assets", "icons") / f"{name}.png").write_bytes(_get(path, ICON_SOURCE))
     (folder() / "ults.json").write_text(json.dumps({slug(c["name"]): c["spells"][3]["cooldown"] for c in champions}))
+    fetch_stats(versions)
     print(f"Fetched the map and {len(champions)} champions from patch {version}. They belong to Riot Games.")

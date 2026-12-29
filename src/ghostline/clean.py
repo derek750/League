@@ -41,6 +41,13 @@ SCHEMAS = {
         "series_id": S, "session": I, "game_id": S, "player_id": S, "team_id": S, "side": S, "clock_s": I,
         "x": F, "y": F, "u": F, "v": F, "alive": B, "segment": I,
     },
+    "gold": {  # one row each time a player's numbers change
+        "series_id": S, "session": I, "game_id": S, "player_id": S, "clock_s": I, "earned": I, "money": I,
+    },
+    "items": {  # one row per change: how many of an item the player now holds
+        "series_id": S, "session": I, "game_id": S, "player_id": S, "clock_s": I, "item_id": S, "item": S, "action": S,
+        "quantity": I,
+    },
     "dropped": {
         "table": S, "series_id": S, "session": I, "game_id": S, "reason": S, "ref": S, "rows": I,
     },
@@ -80,6 +87,50 @@ def countdown(event: dict) -> tuple[str, int]:
     return npc["id"], npc["respawnClock"]["currentSeconds"]
 
 
+def item_names(game: dict | None) -> dict[str, str]:
+    """The names of the items in anyone's inventory in this view of the game."""
+    return {
+        item["id"]: item["name"]
+        for team in (game or {}).get("teams") or []
+        for player in team.get("players") or []
+        for item in (player.get("inventory") or {}).get("items") or []
+        if item.get("name")
+    }
+
+
+def player_gold(rows: list[GameEvent], end: int) -> list[tuple[str, int, int, int]]:
+    """Each player's gold earned and unspent, at every second it changes. Snapshots are left out."""
+    seen: dict[tuple[str, int], tuple[int, int]] = {}
+    for g in sorted(rows, key=lambda g: (g.clock or 0, g.seq)):
+        if g.event.get("includesFullState") or g.clock is None or g.clock > end:
+            continue
+        for team in g.game.get("teams") or []:
+            for p in team.get("players") or []:
+                if "totalMoneyEarned" in p and "money" in p:
+                    seen[p["id"], max(g.clock, 0)] = (p["totalMoneyEarned"], p["money"])
+    out, last = [], {}
+    for (player, clock), now in sorted(seen.items()):
+        if last.get(player) != now:
+            out.append((player, clock, *now))
+            last[player] = now
+    return out
+
+
+def item_changes(rows: list[GameEvent], end: int) -> list[tuple[str, int, str, str, int]]:
+    """How many of an item a player holds after each event about it.
+
+    Sold, used up and undone purchases carry no quantity, or the smaller one, so no event is undone here.
+    """
+    out = []
+    for g in sorted(rows, key=lambda g: (g.clock or 0, g.seq)):
+        actor, target = g.event["actor"], g.event["target"]
+        if target["type"] != "item" or actor["type"] != "player" or g.clock is None or g.clock > end:
+            continue
+        action = g.event["type"].split("-")[1]  # player-{action}-item
+        out.append((actor["id"], max(g.clock, 0), target["id"], action, (target.get("state") or {}).get("quantity", 0)))
+    return out
+
+
 def gold_earned(ge: GameEvent, side: dict[str, str]) -> tuple[int | None, int | None]:
     """All the gold blue and red have earned so far, spent or not, as this event says it.
 
@@ -100,11 +151,13 @@ class GameRecord:
         self.vitals: list[tuple[int, int, str, bool]] = []  # clock, seq, player, alive afterwards
         self.structures: dict[str, tuple[float, float]] = {}
         self.team_of: dict[str, str] = {}
+        self.item_names: dict[str, str] = {}
         self.dropped: Counter = Counter()  # snapshots not kept, by reason
         self.snapshots_seen = 0
 
     def add(self, ge: GameEvent) -> None:
         self.events.append(ge)
+        self.item_names |= item_names(ge.game)
         event, target = ge.event, ge.event["target"]["id"]
         for s in ge.game.get("structures") or []:
             if s.get("position"):
@@ -268,6 +321,12 @@ def clean_game(row, session, game_id, rec, final, info, undone, out, drop, check
         team = rec.team_of[player]
         for (c, x, y, _), segment in zip(track, split_segments(track)):
             out["positions"].append((*key, player, team, side[team], c, x, y, *to_uv(x, y), life[c][player][0], segment))
+
+    for player, clock, earned, money in player_gold(rec.events, end):
+        out["gold"].append((*key, player, clock, earned, money))
+    names_of = rec.item_names | item_names({"teams": final["teams"]})
+    for player, clock, item, action, quantity in item_changes(rec.events, end):
+        out["items"].append((*key, player, clock, item, names_of.get(item), action, quantity))
 
     # Participants and draft, from the final state.
     champion_player = {}

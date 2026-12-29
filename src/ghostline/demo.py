@@ -102,6 +102,11 @@ def _game(number: int, clean: dict[str, list]) -> None:
         track = [(t, *path[t], life(t)) for t in seen]
         for (t, x, y, lives), segment in zip(track, split_segments(track)):
             clean["positions"].append((*key, player, teams[side][0], side, t, x, y, *to_uv(x, y), lives % 2 == 0, segment))
+        rate = 3 if role == "support" else 6
+        for t in range(0, DURATION + 1, 10):
+            clean["gold"].append((*key, player, t, 500 + rate * t, (500 + rate * t) % 900))
+        for t, item in ((0, "Doran's Blade"), (420, "Boots"), (900, "Long Sword")):
+            clean["items"].append((*key, player, t, f"demo-{item}", item, "purchased", 1))
         champion = names[side == "red"][ROLES.index(role)]
         clean["participants"].append((
             *key, teams[side][0], side, player, f"{side.title()} {role.title()}", champion.lower(), champion,
