@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Clip } from "./api";
 import { amend, begin, commit, redo, undo } from "./history";
-import { addMark, addPlayer, addWard, copyClip, emptyScene, erase, followLine, inGap, marksAt, placePlayer, positionAt, setRole, setSeconds, stretches, toggleBuilding } from "./scene";
+import { addMark, addPlayer, addWard, copyClip, emptyScene, erase, followLine, inGap, marksAt, placePlayer, positionAt, setRole, setSeconds, stretches, toggleBuilding, otherSide } from "./scene";
 
 const withMid = () => addPlayer(emptyScene(), "us", "mid");
 
@@ -106,4 +106,15 @@ test("a whole drag is one undo step", () => {
   expect(undo(dragged).now).toBe("start");
   expect(redo(undo(dragged)).now).toBe("c");
   expect(commit(undo(dragged), "new").future).toEqual([]);
+});
+
+describe("otherSide", () => {
+  test("swaps the teams and reflects the paths, and twice gives the scene back", () => {
+    const scene = addPlayer(emptyScene(), "us", "top");
+    const turned = otherSide(scene);
+    const [a, b] = [scene.players[0].path[0], turned.players[0].path[0]];
+    expect(turned.players[0].team).toBe("them");
+    expect([b.u, b.v]).toEqual([1 - a.v, 1 - a.u]);
+    expect(otherSide(turned).players[0].path[0].u).toBeCloseTo(a.u);
+  });
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team, type View } from "./api";
+import { api, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team } from "./api";
 import { ClipView, type Range } from "./ClipView";
 import { GameList } from "./GameList";
 import { amend, begin, commit, redo, undo } from "./history";
@@ -7,7 +7,7 @@ import { LayerMenu } from "./LayerMenu";
 import { useLayers } from "./map/layers";
 import { VisionToggle } from "./hud/VisionToggle";
 import { MomentList } from "./MomentList";
-import { copyClip, emptyScene, fromSaved } from "./scene";
+import { copyClip, otherSide, emptyScene, fromSaved } from "./scene";
 import { SceneList } from "./SceneList";
 import { SceneView } from "./SceneView";
 import { SearchPanel } from "./SearchPanel";
@@ -59,8 +59,8 @@ export function App() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
-  const watch = (id: string, view: View, range: Range, found: Found | null) =>
-    api.game(id, view).then((clip) => {
+  const watch = (id: string, range: Range, found: Found | null) =>
+    api.game(id).then((clip) => {
       setWatching({ clip, range, found });
       setMode("watch");
     }, onProblem);
@@ -114,7 +114,7 @@ export function App() {
             <button key={name} role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>{TABS[name]}</button>
           ))}
         </div>
-        {tab === "games" && <GameList openId={watching?.clip.game.id ?? null} onOpen={(id) => watch(id, 0, null, null)} onProblem={onProblem} />}
+        {tab === "games" && <GameList openId={watching?.clip.game.id ?? null} onOpen={(id) => watch(id, null, null)} onProblem={onProblem} />}
         {tab === "scenes" && (
           <SceneList
             scenes={scenes} openId={saved.id} onNew={() => edit(emptyScene(), null)} onDelete={remove}
@@ -127,7 +127,7 @@ export function App() {
             onOpen={(moment) => {
               // Windows are 30 s, but a longer scene was matched over its whole length.
               const end = Math.min(moment.game.duration_s, Math.max(moment.end, moment.start + Math.ceil(results!.scene.seconds)));
-              watch(moment.game.id, moment.view, { start: moment.start, end }, { moment, scene: results!.scene });
+              watch(moment.game.id, { start: moment.start, end }, { moment, scene: results!.scene });
             }}
           />
         )}
@@ -151,7 +151,15 @@ export function App() {
         </SceneView>
       ) : watching ? (
         <ClipView
-          clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} controls={<VisionToggle vision={vision} onChange={setVision} />} compare={watching.found?.moment.view === watching.clip.view ? watching.found.scene : null}
+          clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} compare={watching.found && (watching.found.moment.view ? otherSide(watching.found.scene) : watching.found.scene)}
+          controls={
+            <>
+              <div className="tray">
+                <button aria-pressed={layers.campTimers} disabled={!layers.camps} onClick={() => toggleLayer("campTimers")}>Jungle timers</button>
+              </div>
+              <VisionToggle vision={vision} onChange={setVision} />
+            </>
+          }
           actions={(t) => (
             <div className="actions">
               <button

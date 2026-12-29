@@ -60,7 +60,7 @@ export function clipPicture(
   return {
     bodies,
     mirrored,
-    camps: layers.camps ? campsAt(clip, t, cleared).map((c) => (mirrored ? { ...c, spot: mirrorSpot(c.spot) } : c)) : [],
+    camps: layers.camps ? campsAt(clip, t, cleared).map((c) => ({ ...c, spot: mirrored ? mirrorSpot(c.spot) : c.spot, left: layers.campTimers ? c.left : null })) : [],
     vision: vision && { team: vision, sources: eyes(vision, everyone, towers, []) },
     noData: noData(clip.tracks.map((track) => seenAt(track, seconds, clip.walk))),
     routes: layers.sketch && compare ? routesOf(compare) : [],

@@ -1,5 +1,6 @@
 /** Scenes the coach builds. Every change returns a new scene, so undo is just the old one. */
 import type { Clip, Keyframe, Mark, Role, SavedScene, Scene, ScenePlayer, Team } from "./api";
+import { mirrorSpot } from "./map/terrain";
 import { isDown, clock, type Spot } from "./playback";
 
 export const ROLES: Role[] = ["top", "jungle", "mid", "bot", "support"];
@@ -148,6 +149,12 @@ export const marksAt = (scene: Scene, t: number): Mark[] => scene.marks.filter((
 /** In a scene we are always blue. A clip where we were red has its building names swapped. */
 const asBlue = (id: string, view: Clip["view"]): string =>
   view === 0 ? id : id.startsWith("red-") ? id.replace("red-", "blue-") : id.replace("blue-", "red-");
+
+/** A scene as the other side would play it: teams swapped and reflected across the river, as the search does. */
+export const otherSide = (scene: Scene): Scene => ({
+  ...scene,
+  players: scene.players.map((p) => ({ ...p, team: p.team === "us" ? "them" : "us", path: p.path.map((k) => ({ ...k, ...mirrorSpot(k) })) })),
+});
 
 /** An editable copy of a real moment. Players nobody saw during it are left out. */
 export function copyClip(clip: Clip, from: number, to: number): Scene {
