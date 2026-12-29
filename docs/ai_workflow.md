@@ -188,3 +188,26 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 
 **Then**
 - The bushes still didn't look right, so they were taken out and moved to an issue.
+
+## 28 December: planning the simulator
+
+- The idea came from a person: compare two plans side by side, such as staying for bot plates or rotating to Herald.
+- AI checked what the cleaned tables record and wrote `docs/simulator.md`. Nothing is built.
+
+## 28 December: gold, items and stats per player
+
+**People decided**
+- Track each player's gold, so their items and stats can be followed. The simulator should estimate damage.
+
+**AI did**
+- Found per-player gold in the raw feed, added `gold` and `items` tables, fetched item and champion numbers by patch, and showed gold, items and stats on the player cards. Added the damage estimate to `docs/simulator.md`.
+
+**Checked**
+- Player gold adds up to the team totals in all 45 sample games.
+- The first item list kept every part ever bought. With recipes applied, about 9 in 10 items match the games' final inventories.
+
+**Then**
+- People asked for a layout like postgame.lol's. AI arranged the player cards (gold under the portrait, six item slots and a trinket) and paired the objective counts across the top, with its own icons and styling.
+- Summoner spells were asked for too. The feed records only ultimate casts, so they are left out.
+- A doubled support item was fixed by allowing only one.
+- Seen on screen, only the player badges and the time controls were worth copying, so the earlier scoreboard came back, with gold.
