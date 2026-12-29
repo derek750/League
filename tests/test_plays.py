@@ -1,9 +1,12 @@
 """Searching for plays described in steps, on two made-up games."""
 
+from pathlib import Path
+
+import numpy as np
 import polars as pl
 import pytest
 
-from ghostline import config, gamestate
+from ghostline import config, gamestate, tactics
 from ghostline.behaviour_data import NAMES
 from ghostline.plays import MEASURES, TACTICS, Plays, Query, describe, load_tactics
 from ghostline.sketch import COUNTS, TAKERS
@@ -213,7 +216,8 @@ def test_the_query_allows_exactly_what_can_be_searched():
     """The names are written out for the language model. They must not drift from the ones used elsewhere."""
     defs = Query.model_json_schema()["$defs"]
     values = lambda model, field: defs[model]["properties"][field]["enum"]
-    assert values("Action", "did") == list(TACTICS) == list(NAMES["tactic"])
+    assert values("Action", "did") == list(TACTICS)
+    assert set(NAMES["tactic"]).issubset(TACTICS)
     assert values("Take", "kind") == list(gamestate.TAKEN) and values("Take", "by") == list(TAKERS)
     assert set(values("Condition", "measure")) == {*COUNTS, "gold_lead"} == set(MEASURES)
 
@@ -232,3 +236,79 @@ def test_labels_are_read_from_the_chosen_column(tmp_path, monkeypatch):
     row = {"game_id": ["g"], "side": [0], "split": ["train"], "approach": [3], "phase_s": [50], "other": [1]}
     pl.DataFrame(row | {s["tactics"]: [BACK_OFF]}).write_parquet(tmp_path / s["tactics_from"] / "sequence.parquet")
     assert load_tactics(None)["tactic"].to_list() == [BACK_OFF]
+
+
+def tree_world(movement, events=(), side=0):
+    """Each entry describes a regular phase starting at 1:40, then 1:45, etc."""
+    w = world(events)
+    count = len(movement)
+    index = pl.DataFrame({
+        "game_id": ["a"] * count, "split": ["train"] * count, "side": [side] * count,
+        "phase_s": np.arange(count) * 5 + 100, "alive_count": [5] * count,
+        "enemy_alive": [5] * count, "enemy_near": [3] * count, "enemy_seen": [5] * count,
+    })
+    enemy, cohesion = np.array(movement, dtype=float).transpose(1, 0, 2)
+    v = dict(start_distance=np.full_like(enemy, 1500), end_distance=np.full_like(enemy, 1500),
+             pit=np.zeros_like(enemy), involved=np.ones_like(enemy, bool), enemy=enemy,
+             displacement=abs(enemy), cohesion=cohesion)
+    w.tactics = tactics.evaluate(index, v)
+    return w
+
+
+def test_components_must_overlap_and_respect_perspective():
+    query = ask([did("closing", "them"), did("grouping", "them")])
+    still, moving = [0] * 5, [1000] * 5
+    assert not tree_world([(moving, still), (still, moving)]).find(query)
+    (play,) = tree_world([(moving, moving)]).find(query)
+    assert play.view == 1 and "They" in play.steps[0] and "5/5 tracked closing" in play.steps[0]
+    with pytest.raises(ValueError, match="contradictory"):
+        tree_world([(still, still)]).find(ask([did("closing"), did("withdrawing")]))
+
+
+def test_partial_turn_and_parent_can_find_same_movement():
+    w = tree_world([([800, 800, 0, 0, 0], [0] * 5)])
+    for tactic in ("partial_turn", "turn", "engage", "maintain_control"):
+        (play,) = w.find(ask([did(tactic)]))
+        assert play.sure and (play.start, play.end) == (100, 110)
+    assert not w.find(ask([did("full_turn")]))
+    with pytest.raises(ValueError, match="component tree"):
+        world(visits=[LEFT]).find(ask([did("partial_turn")]))
+
+
+@pytest.mark.parametrize("reverse", [True, False])
+def test_drake_state_contest_disengage_and_trade(reverse):
+    query = Query.model_validate_json((Path(__file__).parents[1] / "queries/contest_disengage_trade.json").read_text())
+    first = [event(i, "dragon", "B") for i in (10, 30, 60)]
+    dragon, baron = (140, 235) if reverse else (235, 140)
+    events = first + [event(dragon, "dragon", "B"), event(baron, "baron", "R")]
+    movement = [([0] * 5, [0] * 5), ([-900] * 5, [0] * 5)]
+    (play,) = tree_world(movement, events, side=1).find(query)
+    assert play.sure and play.view == 1 and len(play.steps) == 4
+    assert "their elemental drakes 3" in play.steps[0]
+    assert play.start == 100 and play.end == 235
+    assert not tree_world(movement, events[1:], side=1).find(query)
+    assert not tree_world(movement, first + [event(140, "dragon", "B"), event(236, "baron", "R")], side=1).find(query)
+    assert not tree_world(movement[:1], events, side=1).find(query)
+    movement[1] = ([np.nan] * 5, [0] * 5)
+    (uncertain,) = tree_world(movement, events, side=1).find(query)
+    assert not uncertain.sure and "insufficient evidence" in uncertain.steps[1]
+    movement[1] = ([900] * 5, [0] * 5)
+    assert not tree_world(movement, events, side=1).find(query)
+
+
+def test_start_constraints_apply_before_duplicate_endings_are_merged():
+    query = ask([did("back_off")], [took("baron")], to_minute=1)
+    visits = [("a", 0, 40, [BACK_OFF]), ("a", 0, 110, [BACK_OFF])]
+    (play,) = world([event(140, "baron", "B")], visits).find(query)
+    assert play.start == 40
+
+
+def test_cross_map_recipes_are_valid_steps():
+    for raw in tactics.catalogue()["cross_map_response"].values():
+        assert ask(raw["taken"]).steps[0].model_dump() == raw
+
+
+def test_unknown_phases_do_not_create_a_transition_by_themselves():
+    visit = [([np.nan] * 5, [np.nan] * 5)] * 3
+    w = tree_world(visit, [event(150, "baron", "B")])
+    assert not w.find(ask([did("turn")], [did("disengage")], [took("baron")]))

@@ -9,12 +9,20 @@ import httpx
 import polars as pl
 from pydantic import ValidationError
 
-from ghostline import config, gamestate
+from ghostline import config, gamestate, tactics
 from ghostline.plays import Play, Plays, Query, describe, load_tactics
 from ghostline.windows import folder
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 KEY = "OPENROUTER_API_KEY"
+
+
+def _actions():
+    """Only the static vocabulary goes to the sentence reader."""
+    for name, node in tactics.NODES.items():
+        rule = (" or " if node.any_of else " and ").join(node.requires)
+        yield f"- {name}: {node.meaning}" + (f" (requires {rule})" if rule else "")
+
 
 INSTRUCTIONS = """\
 You turn a League of Legends coach's description of a play into a search query. You only translate it. \
@@ -26,12 +34,13 @@ means we backed off. "them" is the other team: enemy, opponents, they.
 steps are what happens, in order. Put things in separate steps only when one comes after the other. Put things \
 in the same step when their order isn't given.
 
-actions are how a team moved at an objective:
-- hold: stayed in or around the pit, set up, posted up, kept control of it.
-- turn: left the pit towards the enemy to fight or chase them.
-- back_off: left the pit away from the enemy, gave it up, disengaged, reset.
-- split: some stayed while others left.
-An action is only movement. Killing or taking the objective belongs in taken.
+Actions describe movement at an objective. Multiple actions in one step must hold in the same phase. \
+Use one named parent for a broad request. Use a child when the coach specifies a subtype, or combine \
+individual components for a custom description. A partial turn can happen entirely near the pit. \
+Use turn for turning toward opponents, back_off for backing off, disengage for disengaging, contest for \
+contesting and hold for holding position. Killing or taking the objective belongs in taken. Do not infer \
+damage, intent, zoning or objective attacks from proximity. Baron action requests must keep at=baron.
+{actions}
 
 taken is what a team took, destroyed or killed. by is us, them, either (someone did, it doesn't matter who) or \
 neither (nobody did). "neither" is only for a coach who says nobody took it. grub is Voidgrubs, atakhan is \
@@ -53,7 +62,7 @@ ignored lists each part of the description that the other fields can't hold, in 
 teams, players or champions, places and routes, wards, items, spawn timers, reasons and intentions such as baiting. \
 Never drop something silently, and never bend it into a field that means something else. Leave out filler such as \
 "show me". If nothing can be searched, leave steps and state empty and put the whole description in ignored.
-"""
+""".format(actions="\n".join(_actions()))
 
 # What went wrong at OpenRouter, for someone who can fix it.
 PROBLEMS = {
@@ -138,12 +147,22 @@ def _query(response: httpx.Response) -> Query:
         raise AskError("The language model's answer made no sense. Try again, or use other words.") from None
 
 
-def run(sentence: str, k: int, n: int | None) -> None:
+def parse_query(text: str) -> Query:
+    """Validate a local query and explain errors without echoing the file contents."""
+    try:
+        return Query.model_validate_json(text, strict=True)
+    except ValidationError as error:
+        first = error.errors(include_input=False)[0]
+        field = ".".join(map(str, first["loc"])) or "JSON"
+        raise ValueError(f"Invalid query at {field}. {first['msg']}") from None
+
+
+def run(sentence: str | Query, k: int, n: int | str | None) -> None:
     data = folder(n, "windows")
     if not (data / "situations.npz").exists():
         raise SystemExit("Run `ghostline windows` first.")
     try:
-        query = read(sentence)
+        query = sentence if isinstance(sentence, Query) else read(sentence)
         games = pl.read_parquet(data / "games.parquet")
         plays = Plays(gamestate.Situations.load(data), games, load_tactics(n))
         found = plays.find(query)

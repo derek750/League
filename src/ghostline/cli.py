@@ -58,8 +58,13 @@ def main() -> None:
     find.add_argument("sketch", type=Path, help="sketch JSON file")
     find.add_argument("-k", type=int, default=10, help="how many moments to show")
     find.add_argument("--series", type=int, help="search the small sample with this many series")
-    question = steps.add_parser("ask", help="find a play described in a sentence. The sentence is sent to OpenRouter")
-    question.add_argument("sentence")
+    tactics = steps.add_parser("tactics", help="build searchable tactics or show their definitions")
+    tactics.add_argument("--series", type=int, help="use the small sample with this many series")
+    tactics.add_argument("--catalog", action="store_true", help="print the tactic and component definitions")
+    question = steps.add_parser("ask", help="find plays with a sentence via OpenRouter or a local JSON query")
+    source = question.add_mutually_exclusive_group(required=True)
+    source.add_argument("sentence", nargs="?", help="description to send to OpenRouter")
+    source.add_argument("--query", type=Path, metavar="PATH", help="search a strict JSON query offline")
     question.add_argument("-k", type=int, default=10, help="how many moments to show in each group")
     question.add_argument("--series", type=int, help="search the small sample with this many series")
     args = parser.parse_args()
@@ -92,10 +97,20 @@ def main() -> None:
         from ghostline import search
 
         search.run(args.sketch, args.k, args.series)
+    elif args.step == "tactics":
+        from ghostline import tactics
+
+        tactics.run(args.series, args.catalog)
     elif args.step == "ask":
         from ghostline import ask
 
-        ask.run(args.sentence, args.k, args.series)
+        query = args.sentence
+        if args.query is not None:
+            try:
+                query = ask.parse_query(args.query.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError) as error:
+                question.error(str(error))
+        ask.run(query, args.k, args.series)
     elif args.step == "progress":
         from ghostline import progress as view
 

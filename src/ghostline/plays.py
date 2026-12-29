@@ -1,6 +1,6 @@
 """Search for a play described in steps, such as "we backed off from dragon, then took Baron".
 
-Nothing is drawn. What teams did at dragon comes from `ghostline behaviour-trial`, and who took
+Nothing is drawn. What teams did at dragon comes from `ghostline tactics`, and who took
 what from the game state. Everything here runs on this computer.
 """
 
@@ -13,14 +13,14 @@ import numpy as np
 import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
-from ghostline import config, gamestate, situation, sketch as sk
+from ghostline import config, gamestate, situation, sketch as sk, tactics as tree
 from ghostline.behaviour_data import NAMES
 from ghostline.search import TOOK, clock
 from ghostline.windows import folder
 
 ANY = 10**6  # stands in for "no limit" on a count or a gold lead
-TACTICS = NAMES["tactic"]
-DID = {"hold": "held at", "turn": "turned to fight at", "back_off": "backed off from", "split": "split up at"}
+TACTICS = tuple(tree.NODES)
+DID = {name: node.phrase for name, node in tree.NODES.items()}
 TAKES = TOOK | {"kill": "got a kill"}
 MEASURES = {
     "elemental_drakes": "elemental drakes", "elders": "Elder dragons", "barons": "Barons", "heralds": "Heralds",
@@ -39,7 +39,7 @@ class Action(_Strict):
     """What a team did at an objective."""
 
     who: Literal["us", "them"]
-    did: Literal["hold", "turn", "back_off", "split"]
+    did: Literal[*TACTICS]
     at: Literal["dragon", "baron"]
 
 
@@ -51,7 +51,7 @@ class Take(_Strict):
 
 
 class Step(_Strict):
-    """Everything here happens, in any order."""
+    """Movements share one phase. Takes in a step may occur in either order."""
 
     actions: list[Action]
     taken: list[Take]
@@ -116,11 +116,12 @@ class _Chain:
 
 
 def load_tactics(n: int | str | None) -> pl.DataFrame | None:
-    """What teams did at dragon: game_id, side, split, approach, phase_s and tactic (-1 is unknown).
-
-    The only place that reads the output of the behaviour work. config.toml says which labels.
-    """
+    """Prefer overlapping movement predicates. Older installations can search the original four actions."""
     s = config.load()["ask"]
+    if s["use_tree"]:
+        path = folder(n, "tactics") / "sequence.parquet"
+        if path.is_file():
+            return pl.read_parquet(path).sort("game_id", "side", "phase_s")
     path = folder(n, "behaviour") / s["tactics_from"] / "sequence.parquet"
     if not path.exists():
         return None
@@ -134,6 +135,12 @@ def check(query: Query) -> None:
         raise ValueError("What teams do at Baron isn't worked out yet, only at dragon. Who took Baron can be searched.")
     if any(not step.actions and not step.taken for step in query.steps):
         raise ValueError("One step of the play is empty")
+    for step in query.steps:
+        for who in ("us", "them"):
+            names = [a.did for a in step.actions if a.who == who]
+            exclusive = [*tree.AXES.values(), ("partial_turn", "full_turn")]
+            if len(set(names)) != len(names) or any(len(set(names).intersection(axis)) > 1 for axis in exclusive):
+                raise ValueError("Use separate steps for repeated or contradictory movement")
     if query.steps and not query.steps[0].actions and all(t.by == "neither" for t in query.steps[0].taken):
         raise ValueError("A play can't begin with nobody taking something. Say what happened first.")
     if not query.steps and not query.state:
@@ -189,6 +196,18 @@ class Plays:
         self.states, self.tactics = states, tactics
         self.games = games.sort("offset").to_dicts()
 
+    @property
+    def _tree(self):
+        return self.tactics is not None and "is_setup" in self.tactics.columns
+
+    @cached_property
+    def _phases(self):
+        """Allow simultaneous predicates only on the very same phase."""
+        by_game = defaultdict(dict)
+        for row in self.tactics.iter_rows(named=True):
+            by_game[row["game_id"], row["side"]][row["phase_s"]] = row
+        return by_game
+
     @cached_property
     def _visits(self) -> dict[tuple[str, int], list[list[tuple[int, int]]]]:
         """(game, side) -> each visit to the dragon pit, as (second, tactic) in order."""
@@ -218,18 +237,20 @@ class Plays:
         if self.tactics is None and any(step.actions for step in query.steps):
             raise ValueError(
                 "What teams did at dragon hasn't been worked out here yet. "
-                "Run `ghostline behaviour`, then `ghostline behaviour-trial --geometry-only`."
+                "Run `ghostline behaviour`, then `ghostline tactics` (legacy: `ghostline behaviour-trial --geometry-only`)."
             )
+        if not self._tree and any(a.did not in NAMES["tactic"] for step in query.steps for a in step.actions):
+            raise ValueError("This action requires the component tree. Enable ask.use_tree and run ghostline tactics.")
         asked = _situation(query)
         allowed = [self._allowed(query, asked, view) for view in (0, 1)]
         out = []
         for game in reversed(self.games):
             found = []
             for view in (0, 1):
-                chains = self._chains(query, game, view) if query.steps else self._begins(allowed[view], game, query)
+                chains = self._chains(query, game, view, allowed[view]) if query.steps else self._begins(allowed[view], game, query)
                 # With nothing confirmed, a play is only a visit we can't read. That finds nothing for the coach.
                 found += [(c, view) for c in chains if allowed[view][c.start] and any(e.sure for e in c.events)]
-            out += self._distinct(found, game)
+            out += self._distinct(found, game, query)
         return out
 
     def _allowed(self, query: Query, asked: sk.Sketch, view: int) -> np.ndarray:
@@ -252,20 +273,29 @@ class Plays:
             for row in (first + np.flatnonzero(inside & ~np.concatenate([[False], inside[:-1]]))).tolist()
         ]
 
-    def _chains(self, query: Query, game: dict, view: int) -> list[_Chain]:
+    def _chains(self, query: Query, game: dict, view: int, allowed: np.ndarray) -> list[_Chain]:
         """Every way the steps happen in order. Of those that end together, only the best is kept."""
         within = config.load()["ask"]["within_s"]
         last = game["offset"] + game["duration_s"]
         chains: list[_Chain] | None = None
         for step in query.steps:
-            options = [self._actions(a, game, view) for a in step.actions]
+            if self._tree and step.actions:
+                options = [self._movement(step.actions, game, view)]
+            else:
+                options = [self._actions(a, game, view) for a in step.actions]
             options += [self._taken(t, game, view) for t in step.taken if t.by != "neither"]
             nobody = [self._taken(Take(kind=t.kind, by="either"), game, view) for t in step.taken if t.by == "neither"]
             quiet = [f"Nobody {TAKES[t.kind]} within {within}s" for t in step.taken if t.by == "neither"]
             best: dict[int, _Chain] = {}
             for before in [None] if chains is None else chains:
                 for events in _together(options, before.end if before else None, within):
+                    if self._tree and before and step.actions and not events[0].sure:
+                        # Two consecutive unreadable movements cannot establish a transition.
+                        if not before.events[-1].sure:
+                            continue
                     start = min(e.start for e in events) if events else before.end
+                    if before is None and not allowed[start]:
+                        continue
                     limit = min((before.end if before else start) + within, last)
                     if any(start < e.start <= limit for taken in nobody for e in taken):
                         continue
@@ -279,9 +309,35 @@ class Plays:
             chains = list(best.values())
         return chains or []
 
+    def _movement(self, actions: list[Action], game: dict, view: int) -> list[Event]:
+        """Conjoin the requested facts. A contradiction always rules the phase out."""
+        required = defaultdict(list)
+        for a in actions:
+            required[view if a.who == "us" else 1 - view].append(a.did)
+        phases = {side: self._phases.get((game["game_id"], side), {}) for side in required}
+        width = config.load()["behaviour"]["phase_s"]
+        out = []
+        for second in next(iter(phases.values())):
+            if not all(second in rows for rows in phases.values()):
+                continue
+            votes = [phases[s][second]["is_" + name] for s, names in required.items() for name in names]
+            if tree.NO in votes:
+                continue
+            parts = []
+            for side, names in required.items():
+                row = phases[side][second]
+                who = "We" if side == view else "They"
+                movement = " and ".join(DID[name] + " dragon" for name in names)
+                if any(row["is_" + name] == tree.UNKNOWN for name in names):
+                    movement = "possibly " + movement
+                parts.append(f"{who} {movement} ({tree.evidence(row, names)})")
+            start = game["offset"] + second
+            out.append(Event(start, start + width, ". ".join(parts), tree.UNKNOWN not in votes, width))
+        return out
+
     def _actions(self, a: Action, game: dict, view: int) -> list[Event]:
         """Each time that side did this at dragon, and each visit where we can't tell how it ended."""
-        side, wanted = view if a.who == "us" else 1 - view, TACTICS.index(a.did)
+        side, wanted = view if a.who == "us" else 1 - view, NAMES["tactic"].index(a.did)
         who, first, phase = "We" if a.who == "us" else "They", game["offset"], config.load()["behaviour"]["phase_s"]
         out = []
         for visit in self._visits.get((game["game_id"], side), []):
@@ -315,20 +371,30 @@ class Plays:
                 out += [Event(row, row, text) for row in rows[slice(*span)].tolist()]
         return sorted(out)
 
-    def _distinct(self, found: list[tuple[_Chain, int]], game: dict) -> list[Play]:
+    def _distinct(self, found: list[tuple[_Chain, int]], game: dict, query: Query) -> list[Play]:
         """Plays of one game that start close together are one moment, as in the other searches."""
         near, kept = config.load()["search"]["merge_s"], []
         for chain, view in sorted(found, key=lambda f: (not f[0].sure, f[0].start, f[1])):
             if all(abs(chain.start - other.start) >= near for other, _ in kept):
                 kept.append((chain, view))
         first = game["offset"]
-        return [
-            Play(
-                game["game_id"], view, c.start - first, c.end - first,
-                [f"{clock(e.start - first)} · {e.text}" for e in c.events], c.sure,
-            )
-            for c, view in sorted(kept, key=lambda f: f[0].start)
-        ]  # fmt: skip
+        out = []
+        for chain, view in sorted(kept, key=lambda f: f[0].start):
+            steps = [f"{clock(e.start - first)} · {e.text}" for e in chain.events]
+            if query.steps and query.state:
+                parts = []
+                for condition in query.state:
+                    side = view if condition.who == "us" else 1 - view
+                    if condition.measure == "gold_lead":
+                        value = int(self.states.gold[chain.start]) * (1 if side == 0 else -1)
+                    else:
+                        field = sk.COUNTS[condition.measure]
+                        value = int(getattr(self.states, field)[chain.start, side])
+                    owner = "our" if condition.who == "us" else "their"
+                    parts.append(f"{owner} {MEASURES[condition.measure]} {value}")
+                steps[0] += " · At start, " + ", ".join(parts)
+            out.append(Play(game["game_id"], view, chain.start - first, chain.end - first, steps, chain.sure))
+        return out
 
 
 def _together(options: list[list[Event]], after: int | None, within: int) -> list[tuple[Event, ...]]:

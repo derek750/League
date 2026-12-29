@@ -35,6 +35,7 @@ COMPONENTS = {
     "grouping": Node("grouped up at", "Majority moved closer to teammates"),
     "cohesion_steady": Node("maintained spacing at", "Majority kept similar spacing to teammates"),
     "spreading": Node("spread out at", "Majority moved farther from teammates"),
+    "remained": Node("kept a presence at", "Majority near the pit at both ends of a continuous track"),
     "anchored": Node("held positions around", "Majority stayed near the pit with little radial or enemy-directed movement"),
     "subgroup_closing": Node("sent part of the team toward opponents at", "At least one player closed while separate teammates held near the pit"),
     "everyone_closing": Node("advanced together at", "All involved players closed on opponents"),
@@ -42,7 +43,7 @@ COMPONENTS = {
 }
 BRANCHES = {
     "contest": Node("contested", "Both teams present", ("setup", "pressure")),
-    "hold": Node("held at", "Held positions close to the objective", ("setup", "anchored")),
+    "hold": Node("held at", "Kept a majority near the pit, possibly while turning", ("setup", "remained")),
     "partial_turn": Node("turned a subgroup toward opponents at", "A subgroup closed while others stayed", ("contest", "subgroup_closing")),
     "full_turn": Node("turned as a team at", "All participants advanced", ("contest", "everyone_closing")),
     "majority_turn": Node("turned toward opponents at", "Most participants advanced", ("contest", "closing")),
@@ -74,7 +75,12 @@ def catalogue():
         "components": {name: node.meaning for name, node in COMPONENTS.items()},
         "tactics": {name: {"meaning": node.meaning, "any" if node.any_of else "all": node.requires}
                     for name, node in BRANCHES.items()},
-        "trade_dragon_for_baron": {"taken": [{"kind": "baron", "by": "us"}, {"kind": "dragon", "by": "them"}]},
+        "cross_map_response": {
+            f"trade_dragon_for_{kind}": {
+                "actions": [], "taken": [{"kind": kind, "by": "us"}, {"kind": "dragon", "by": "them"}]
+            }
+            for kind in ("baron", "herald", "tower")
+        },
     }
 
 
@@ -98,6 +104,8 @@ def evidence(row, actions):
         details.append(f"{row['near']}/{row['alive_count']} near pit")
     if "pressure" in leaves:
         details.append(f"{row['enemy_near']} opponents near pit")
+    if "remained" in leaves:
+        details.append(f"{row['stayed']}/{row['pit_known']} tracked near at both ends")
     if leaves & {"anchored", "subgroup_closing", "divided"}:
         details.append(f"{row['anchors']} held position")
     if "divided" in leaves:
@@ -175,18 +183,20 @@ def evaluate(index, v, *, source="measured"):
 
     # An anchor cannot also count as a closer or an outward mover.
     moving = v["enemy"] > motion
-    steady = (start <= radius) & (end <= radius) & (abs(v["pit"]) <= motion)
+    stayed = (start <= radius) & (end <= radius) & np.isfinite(v["pit"])
+    steady = stayed & (abs(v["pit"]) <= motion)
     anchor = steady & ((abs(v["enemy"]) <= motion) | (v["displacement"] <= motion))
     outward = (start <= radius) & (v["pit"] < -motion)
     support = tactics["support_players"]
     n_anchor, n_close, n_out = anchor.sum(1), moving.sum(1), outward.sum(1)
-    counts.update(anchors=n_anchor, moving_out=n_out)
+    counts.update(anchors=n_anchor, moving_out=n_out, stayed=stayed.sum(1))
     missing_tracks = potential - counts["pit_known"]
     missing_enemy = potential - counts["enemy_known"]
     uncertain_anchor = steady & ~anchor & ~np.isfinite(v["enemy"])
     # Someone seen starting away from the pit cannot have held it throughout.
     unknown_near = np.minimum(missing_tracks, ((start <= radius) & ~np.isfinite(v["pit"])).sum(1) + missing)
     unknown_anchor = unknown_near + uncertain_anchor.sum(1)
+    facts["remained"] = majority(counts["stayed"], potential - unknown_near)
     facts["anchored"] = majority(n_anchor, potential - unknown_anchor)
     facts["everyone_closing"] = at_least(n_close, missing_enemy, np.maximum(potential, minimum))
 

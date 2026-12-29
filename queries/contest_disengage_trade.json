@@ -1,0 +1,11 @@
+{
+  "state": [{"who": "them", "measure": "elemental_drakes", "low": 3, "high": 3}],
+  "steps": [
+    {"actions": [{"who": "us", "did": "contest", "at": "dragon"}], "taken": []},
+    {"actions": [{"who": "us", "did": "disengage", "at": "dragon"}], "taken": []},
+    {"actions": [], "taken": [{"kind": "dragon", "by": "them"}, {"kind": "baron", "by": "us"}]}
+  ],
+  "from_minute": null,
+  "to_minute": null,
+  "ignored": []
+}

@@ -161,3 +161,40 @@ def test_the_command_prints_both_groups(demo_games, openrouter, capsys):
     out = capsys.readouterr().out
     assert "Understood as: we took dragon" in out and "Not searched: through the jungle" in out
     assert "Matches: 4, newest 1 shown" in out and "5:10 · We took dragon" in out and "Possible" in out
+
+
+def test_cli_runs_a_local_query_without_openrouter(demo_games, openrouter, tmp_path, monkeypatch, capsys):
+    from ghostline import cli
+
+    query = tmp_path / "query.json"
+    query.write_text(json.dumps(QUERY), encoding="utf-8-sig")
+    monkeypatch.setattr(cli.sys, "argv", ["ghostline", "ask", "--query", str(query), "-k", "1"])
+    monkeypatch.setattr(ask, "folder", lambda n, step: demo_games / "artifacts" / f"{step}_demo")
+    cli.main()
+    out = capsys.readouterr().out
+    assert not openrouter.sent
+    assert "Matches: 4, newest 1 shown" in out and "5:10 · We took dragon" in out and "Possible" in out
+
+
+@pytest.mark.parametrize("text", ["{", json.dumps(QUERY | {"from_minute": "15"}), json.dumps(QUERY | {"extra": SECRET})])
+def test_invalid_offline_queries_never_fall_back_to_a_sentence(text, tmp_path, monkeypatch, openrouter, capsys):
+    from ghostline import cli
+
+    query = tmp_path / "bad.json"
+    query.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(cli.sys, "argv", ["ghostline", "ask", "--query", str(query)])
+    with pytest.raises(SystemExit) as error:
+        cli.main()
+    err = capsys.readouterr().err
+    assert error.value.code == 2 and "Invalid query" in err and SECRET not in err
+    assert not openrouter.sent
+
+
+@pytest.mark.parametrize("args", [[], ["hello", "--query", "query.json"]])
+def test_ask_requires_exactly_one_input(args, monkeypatch, openrouter):
+    from ghostline import cli
+
+    monkeypatch.setattr(cli.sys, "argv", ["ghostline", "ask", *args])
+    with pytest.raises(SystemExit) as error:
+        cli.main()
+    assert error.value.code == 2 and not openrouter.sent

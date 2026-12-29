@@ -34,7 +34,14 @@ def test_partial_turn_inside_pit_matches_overlapping_parents():
 def test_all_closing_cannot_also_be_support():
     row = phase([900] * 5)
     assert row["is_full_turn"] == row["is_turn"] == t.YES
-    assert row["is_partial_turn"] == row["is_hold"] == t.NO
+    assert row["is_partial_turn"] == row["is_anchored"] == t.NO
+    assert row["is_hold"] == t.YES
+    assert "5/5 tracked near at both ends" in t.evidence(row, ["hold"])
+
+
+def test_hold_requires_continuous_tracks_near_at_both_ends():
+    assert phase([0] * 5, pit=[-1800] * 3 + [0, 0])["is_hold"] == t.NO
+    assert phase([np.nan] * 5, pit=[np.nan] * 3 + [0, 0])["is_hold"] == t.UNKNOWN
 
 
 def test_unknown_is_distinct_from_contradiction():
@@ -51,7 +58,7 @@ def test_unknown_is_distinct_from_contradiction():
     (-650, "dispersed_retreat"), (10, "coordinated_retreat"), (750, "regrouping_retreat"),
 ])
 def test_retreat_family(change, child):
-    row = phase([-800] * 5, cohesion=[change] * 5)
+    row = phase([-800] * 5, pit=[-1800] * 5, cohesion=[change] * 5)
     assert row["is_disengage"] == row["is_back_off"] == row["is_" + child] == t.YES
     assert row["is_hold"] == row["is_turn"] == t.NO
 

@@ -260,6 +260,11 @@ definition tree for agent search. Added phase-level evidence and overlapping
 predicates. Checked alignment with existing search windows, side changes,
 unknown tracks, partial turns inside the pit and optional multi-task predictions.
 
+Separated holding the area from keeping a fixed position after checking older
+reviews. The agent can combine components within one phase or order tactics
+across phases. Added offline JSON examples and verified trades against cleaned
+events. Start conditions now apply before pruning alternative sequences.
+
 ## 28 December 2026: searching with a sentence
 
 **People decided**
