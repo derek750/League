@@ -136,3 +136,43 @@ anchoring. The revised tree covered 22 of 22 previously labelled holds, 12
 of 16 turns, two of six back-offs and none of five splits. Those labels forced
 a single choice. Use these misses to prioritise a fresh review of splits and
 retreats with coaches. No live sentence translation was tested in this run.
+
+## Next: six components that combine freely
+
+Designed on 29 December 2026. The goal is a search such as "we backed off from
+dragon, then took Baron **while** two of them were bot". A play shouldn't have
+to fit one category, so each part of the sentence becomes a separate component,
+and named tactics stay as shortcuts for common combinations.
+
+| Component | What it says | Example |
+|---|---|---|
+| Game state | Gold, players alive, drakes and towers, at any step | "while 2k ahead" |
+| Objective | Which one, and whether it is up or about to spawn | "before dragon spawned" |
+| Participation | How many players are where, and which roles | "with only three", "their jungler was top" |
+| Movement | Toward or away from the objective and the opponents | "backed off" |
+| Cohesion | How close together the team is, and how that changes | "while staying grouped" |
+| Fighting | Deaths near the objective, ultimates and numbers advantage | "without losing anyone" |
+
+What each team took or lost stays separate as the outcome. A component is
+confirmed, contradicted or unknown. Missing positions are never a guess.
+
+**Then and while.** Steps happen in order. Everything inside one step describes
+the same moment. "While they took a tower" must mean during the movement, not
+within the 120 seconds allowed between steps.
+
+**Backing off is a choice.** `back_off` should require that nobody on the team
+just died there. Leaving after a death becomes its own tactic.
+
+### Order of work
+
+1. Make "while" a real overlap, and allow game state on every step.
+2. Add participation, spacing and fighting. Use deaths to separate backing off
+   from leaving a lost fight.
+3. Measure actions at Baron as well as dragon. Lanes get participation first,
+   because a lane has no single point to approach or leave.
+4. Use ML where the rules fail on plays a coach has checked: estimating
+   components with missing tracks, finding unnamed patterns and ranking similar
+   plays. It must not be trained on copies of these rules.
+
+The feed has no ward placements, summoner spells or abilities other than
+ultimates, so vision and intent stay out.
