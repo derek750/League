@@ -253,6 +253,13 @@ Three blind AI readers assessed one movement from each of 48 additional validati
 games. The nearest prototype matched 22 of 44 in-scope majority decisions. Search
 remains unchanged.
 
+### Component-based tactic search
+
+The user asked to use independent movement components and an inspectable
+definition tree for agent search. Added phase-level evidence and overlapping
+predicates. Checked alignment with existing search windows, side changes,
+unknown tracks, partial turns inside the pit and optional multi-task predictions.
+
 ## 28 December 2026: searching with a sentence
 
 **People decided**

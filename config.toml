@@ -177,6 +177,12 @@ clusters = 8
 cluster_steps = 80
 restarts = 8
 
+[tactics]
+component_source = "measured"  # or "multitask" for learned pit, enemy and cohesion states
+contest_units = 4000   # opponent distance from pit at phase start
+contest_players = 2
+support_players = 2    # separate players staying near the pit on a partial turn
+
 [ask]                 # search by a sentence. See docs/text_search.md
 model = "anthropic/claude-opus-5.6"  # any OpenRouter model that supports structured outputs
 effort = "low"        # how long it may think
@@ -185,5 +191,6 @@ timeout_s = 30
 longest = 300         # characters in a sentence
 within_s = 120        # each step of a play must finish within this many seconds of the one before
 lead_s = 5            # shown before the play starts and after it ends
+use_tree = true             # prefer ghostline tactics when built, otherwise read the legacy labels
 tactics_from = "geometry"   # the behaviour-trial output to read: geometry or comparison
 tactics = "rules_tactic"    # and its column: the movement rules, or a model such as geometry_joint_tactic
