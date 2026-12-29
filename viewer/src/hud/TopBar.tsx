@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import type { Clip, HudState, TeamState } from "../api";
-import { teamGold, thousands } from "../economy";
+import { patchName, teamGold, thousands } from "../economy";
 import { drake, icon } from "../map/art";
 import { clock } from "../playback";
 
@@ -60,7 +60,7 @@ export const TopBar = memo(function TopBar({ clip, hud, second, art }: { clip: C
   return (
     <header className="topbar">
       <Side info={clip.us} state={hud.us} team="us" art={art} gold={teamGold(clip, "us", second)} />
-      <div className="clock" title={`Game ${clip.game.game_number}${clip.game.patch ? `, patch ${clip.game.patch}` : ""}`}>
+      <div className="clock" title={`Game ${clip.game.game_number}${clip.game.patch ? `, patch ${patchName(clip.game.patch)}` : ""}`}>
         <time>{clock(second)}</time>
         {clip.us.series_wins + clip.them.series_wins > 0 && (
           <span className="series" title="Games won in this series">{clip.us.series_wins} – {clip.them.series_wins}</span>

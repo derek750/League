@@ -1,7 +1,9 @@
+import { useCallback, useState } from "react";
 import type { Clip, HudState, Team } from "../api";
-import { bagAt, goldAt, slotsOf, statsAt, statsLine, thousands } from "../economy";
+import { bagAt, goldAt, slotsOf, statsAt, thousands } from "../economy";
 import { item, portrait, ultimate } from "../map/art";
 import { seenAt, ultLeft } from "../playback";
+import { type Anchor, StatPanel } from "./StatPanel";
 
 type Props = { clip: Clip; hud: HudState; second: number; team: Team; hidden: Set<string>; onHide: (slots: string[], hide: boolean) => void; art: boolean };
 
@@ -21,6 +23,9 @@ function Item({ name, count = 1, art, round = false }: { name?: string | null; c
 export function ClipTeam({ clip, hud, second, team, hidden, onHide, art }: Props) {
   const slots = clip.players.flatMap((p, i) => (p.team === team ? [i] : []));
   const allHidden = slots.every((i) => hidden.has(String(i)));
+  const [open, setOpen] = useState<Anchor | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+  const shown = open && statsAt(clip.players[open.slot]?.base, hud.players[open.slot].level, bagAt(clip.bags?.[open.slot], second), clip.items);
   return (
     <section className={`team ${team}`} aria-label={clip[team].name}>
       <h2>
@@ -39,11 +44,16 @@ export function ClipTeam({ clip, hud, second, team, hidden, onHide, art }: Props
         const items = bagAt(clip.bags?.[i], second);
         const bag = slotsOf(items, clip.items);
         const stats = statsAt(who.base, score.level, items, clip.items);
-        const about = stats && `About ${statsLine(stats)} (patch ${clip.stats_patch}, without runes or passives).`;
         return (
           <button
             key={i} className={`player ${kind} ${isHidden ? "hidden" : ""}`} aria-pressed={!isHidden} onClick={() => onHide([String(i)], !isHidden)}
-            title={`${who.name}: ${who.champion}, ${who.role}${STATUS[kind]}. ${ult}. Click to ${isHidden ? "show" : "hide"}.${about ? `\n${about}` : ""}`}
+            title={`${who.name}: ${who.champion}, ${who.role}${STATUS[kind]}. ${ult}. Click to ${isHidden ? "show" : "hide"}.${stats ? " Right-click for stats." : ""}`}
+            onContextMenu={(e) => {
+              if (!stats) return;
+              e.preventDefault();
+              const { left, right, top } = e.currentTarget.getBoundingClientRect();
+              setOpen(open?.slot === i ? null : { slot: i, left, right, top });
+            }}
           >
             <span className="portrait">
               <span className="face">
@@ -76,6 +86,12 @@ export function ClipTeam({ clip, hud, second, team, hidden, onHide, art }: Props
           </button>
         );
       })}
+      {open && shown && (
+        <StatPanel
+          anchor={open} team={team} champion={clip.players[open.slot].champion} name={clip.players[open.slot].name}
+          level={hud.players[open.slot].level} stats={shown} patch={clip.stats_patch} art={art} onClose={close}
+        />
+      )}
     </section>
   );
 }
