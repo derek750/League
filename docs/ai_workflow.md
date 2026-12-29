@@ -253,3 +253,18 @@ Three blind AI readers assessed one movement from each of 48 additional validati
 games. The nearest prototype matched 22 of 44 in-scope majority decisions. Search
 remains unchanged.
 
+## 28 December 2026: searching with a sentence
+
+**People decided**
+- A coach should be able to type "back off from dragon and traded for baron". Version 1 ignores the drawing.
+- Claude reads the sentence, reached through OpenRouter with a key. It is fine if they keep the sentences.
+- "Traded" usually means we took Baron while giving them dragon.
+
+**AI did**
+- Built the search over steps, the reader, the command, the server call and the search box, in a separate worktree.
+- Kept moments with too few positions in their own "possible" group instead of guessing.
+
+**Checked along the way**
+- The example has 0 certain matches and 46 possible ones, because the rules label only 54 phases as backing off.
+- Who took what matched the cleaned events in all 60 plays compared. The 20 sketches give the same results as before. The first comparison was void, because the script had crashed on both sides, so it was fixed and run again.
+- No sentence has been sent to a real model yet. That check needs a key.

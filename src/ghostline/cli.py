@@ -58,6 +58,10 @@ def main() -> None:
     find.add_argument("sketch", type=Path, help="sketch JSON file")
     find.add_argument("-k", type=int, default=10, help="how many moments to show")
     find.add_argument("--series", type=int, help="search the small sample with this many series")
+    question = steps.add_parser("ask", help="find a play described in a sentence. The sentence is sent to OpenRouter")
+    question.add_argument("sentence")
+    question.add_argument("-k", type=int, default=10, help="how many moments to show in each group")
+    question.add_argument("--series", type=int, help="search the small sample with this many series")
     args = parser.parse_args()
 
     if args.step == "profile":
@@ -88,6 +92,10 @@ def main() -> None:
         from ghostline import search
 
         search.run(args.sketch, args.k, args.series)
+    elif args.step == "ask":
+        from ghostline import ask
+
+        ask.run(args.sentence, args.k, args.series)
     elif args.step == "progress":
         from ghostline import progress as view
 

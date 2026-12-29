@@ -28,13 +28,18 @@ def _env_file_value(name: str) -> str | None:
         for line in env.read_text().splitlines():
             key, _, value = line.partition("=")
             if key.strip() == name:
-                return value.strip()
+                return value.strip().strip("\"'")
     return None
+
+
+def setting(name: str) -> str | None:
+    """From the environment, or else from the .env file at the repo root."""
+    return os.environ.get(name) or _env_file_value(name) or None
 
 
 def data_dir() -> Path:
     name = "STL_DATA_DIR"
-    value = os.environ.get(name) or _env_file_value(name) or "../stl-hackathon-2026-grid-starter"
+    value = setting(name) or "../stl-hackathon-2026-grid-starter"
     path = (ROOT / value).resolve()
     if not (path / "lol" / "series.csv").exists():
         raise SystemExit(
