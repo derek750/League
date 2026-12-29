@@ -103,12 +103,15 @@ direction has a majority.
 - **Split** requires setup, two anchors and two separate players moving outward
   from near the pit. **Maintain control** accepts a hold or partial turn.
 - **Fall back** requires a contest and a majority withdrawing from opponents, for
-  any reason. The coordinated, regrouping and dispersed retreat branches
+  any reason. A team that on average gets more than 500 units closer to the pit
+  isn't falling back: its nearest opponent was behind it. The coordinated, regrouping and dispersed retreat branches
   distinguish maintained spacing, grouping and spreading.
-- **Back off** is falling back by choice: no teammate just died there, and the
-  team hadn't just taken the objective. **Forced retreat** is falling back during
-  or right after a teammate's death. Of 2,649 confirmed fall-backs, 1,701 were
-  back-offs and 676 were forced.
+- **Back off** is falling back by choice: no teammate had just died there, and the
+  team hadn't just taken the objective. **Forced retreat** is falling back right
+  after a teammate's death. A death counts from 10 s before the phase to 5 s into
+  it. Later than that, the team was already leaving, so add `no_losses` to a
+  back-off to ask for one where nobody died at all. Of 2,216 confirmed
+  fall-backs, 1,493 were back-offs and 444 were forced.
 - **Disengage** accepts any fall-back, or a break away from the pit with little
   motion along the enemy direction.
 - **Fight** requires a contest and a death nearby on either team.
@@ -152,16 +155,19 @@ classifier nor the eight discovery clusters constrain the vocabulary.
 Built 36,403 team phases at dragon and 23,535 at Baron for training and validation.
 Movement searches exclude the 288 newest games out of 1,697. After merging
 nearby starts, partial turn returned 1,150 moments and closing while grouping
-returned 1,061. The worked trade returned **2 confirmed and 3 possible**.
+returned 1,061. The worked trade returned **1 confirmed and 4 possible**.
 All five had the required starting drakes, sides, event order and timing.
-The three possible plays lacked decisive movement evidence.
+The four possible plays lacked decisive movement evidence. One of them was
+confirmed until moving onto the pit stopped counting as disengaging. It is a close
+call: that team got 560 units closer on average, mostly through one player.
 
 The first version had 30,235 dragon phases. All of them are still there, and every
-fact except `back_off` is unchanged on them. The rest are mostly the phases in
+fact is unchanged on them except falling back, backing off, disengaging and the
+three kinds of retreat, which changed on purpose. The rest are mostly the phases in
 which the objective falls. A search takes 1 to 3 seconds after loading.
 
 The review below is of that first version, where back off was what is now fall
-back. Nobody has reviewed Baron, spacing, participation or the new back off.
+back. The later review [below](#blind-ai-labels-at-both-pits) covers both pits.
 
 Three AI reviewers independently judged anonymised positions at 2 s intervals,
 without the predictions, for one contested phase in each of 32 validation
@@ -191,6 +197,54 @@ of 16 turns, two of six back-offs and none of five splits. Those labels forced
 a single choice. Use these misses to prioritise a fresh review of splits and
 retreats with coaches.
 
+### Blind AI labels at both pits
+
+Three AI readers labelled moments from validation games without seeing our
+labels. There were three rounds with new games and new readers each time. Most
+moments were picked because a rule had flagged them, and 42 were random contests.
+
+| Round | Moments | Label shared by 2 of 3 | By all 3 |
+|---|---:|---:|---:|
+| 1. Find mistakes | 48 | 46 | 32 |
+| 2. Test the fixes | 45 | 45 | 30 |
+| 3. Test one more rule | 36 | 34 | 30 |
+
+Round 1 found two mistakes in falling back, both now fixed:
+
+- **Running onto the pit counted as a retreat** when the nearest opponent was behind the team.
+- **A death at the end of the 10 s made the retreat forced,** though the team was already leaving.
+
+Round 2 compared the rules before and after on the same unseen moments:
+
+| Rule | Agreed before | Agreed after |
+|---|---:|---:|
+| Fall back | 26 of 44 | 32 of 44 |
+| Back off | 26 of 45 | 34 of 44 |
+| Forced retreat | 41 of 44 | 44 of 45 |
+
+Eight of the 45 were picked because the fix had changed them, so the gain over all
+moments is smaller than this.
+
+**Back off is still too loose.** The readers agreed with 9 of the 18 back-offs
+sampled in round 2 and, on new games, 11 of the 17 in round 3. They mostly saw the
+others as holding, setting up or splitting. So expect about half to two thirds
+of confirmed back-offs to look like one. The random moments had too few back-offs
+to say how many the rule misses.
+
+A further rule, that the team as a whole must move away from the middle of the
+opponents, looked better on the 93 moments it was tuned on. On round 3 it agreed
+no more often (27 of 33 either way) and lost as many real back-offs as false
+ones, so it was left out.
+
+These are AI opinions from positions alone, and the readers were sure of only 166
+of their 387 labels. They are good enough to find mistakes in the rules. They are too
+few and too uncertain to train a model on, and they don't replace a coach.
+
+The feed also sends every player's health when a dragon or Baron falls. The
+readers were given it where it was close enough (22 of 81 moments in rounds 2 and 3).
+In round 2 they said it helped little, mostly because it came after the moment.
+Building the game state still never reads it.
+
 ### Against public match records
 
 The [gol.gg](https://gol.gg/game/stats/75058/page-timeline/) timelines of the four
@@ -211,9 +265,15 @@ dragon after losing someone and we took it" returned game 1 at 20:00. gol.gg
 shows four Cloud9 deaths from 20:06 and LYON taking the dragon at 20:55. Public
 records have no positions, so they can't confirm backing off, spacing or who was where.
 
+Written reports don't fill that gap. Out of 13 games searched for in several languages,
+one had a readable report of a move around an objective that could be matched to a
+game time ([team-aaa](https://www.team-aaa.com/fr/actualite/lec-versus-2026-une-karmine-corp-chirurgicale-atomise-fnatic-et-garde-son-trone_135404),
+Fnatic v Karmine Corp). Several sites refused automated reading, and video captions couldn't be read.
+
 ## What comes next
 
-- A coach should check back-offs, forced retreats and spacing at both pits.
+- A coach should check back-offs first: they are the least reliable name here. Then
+  forced retreats and spacing at both pits.
 - Use ML where the rules fail on plays a coach has checked: estimating components
   with missing tracks, finding unnamed patterns and ranking similar plays. It must
   not be trained on copies of these rules. About half of dragon phases have too few

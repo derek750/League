@@ -53,7 +53,7 @@ The coach sees this above the results, so a misreading is visible:
 The two-step back-off and trade above returned **9 matches and 36 possible**
 with measured components, before `back_off` came to exclude deaths. The [three-step example](../queries/contest_disengage_trade.json)
 asks for a contest followed by disengaging and trading, with the enemy
-starting on three drakes. It returned **2 matches and 3 possible**.
+starting on three drakes. It returns **1 match and 4 possible**.
 Each result includes movement counts, missing evidence and times. A
 contradiction excludes that phase even when another condition is unknown.
 

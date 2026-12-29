@@ -306,3 +306,19 @@ live translation checks skipped.
 - Tests caught that "while nobody died" was never applied.
 - gol.gg matched 24 of 25 objectives and 44 of 45 kills in one final. The official feed is missing the other two events.
 - No coach has reviewed the new components, and no sentence has been sent to the real model.
+
+## 29 December 2026: labels from AI readers, public reports and the raw feed
+
+**People decided**
+- Try AI readers and online sources for labels instead of waiting for a coach, and look in the raw data too.
+
+**AI did**
+- Had nine subagents label 129 moments blind, over three rounds on different games.
+- Fixed the two mistakes the first round found in falling back.
+- Searched for reports of 13 games. One described a move around an objective at a known time.
+
+**Checked along the way**
+- The scoring for each round was written before its answers were read.
+- On unseen moments, agreement on `back_off` rose from 26 of 45 to 34 of 44.
+- A third change looked good on the moments it was tuned on and gained nothing on new ones, so it was removed.
+- About half to two thirds of confirmed back-offs look like one to the readers. A coach still has to check them.
