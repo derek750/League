@@ -10,6 +10,7 @@ export type Building = Schemas["Building"];
 export type MinionRules = Schemas["MinionRules"];
 export type GameSummary = Schemas["GameSummary"];
 export type Moment = Schemas["Moment"];
+export type Answer = Schemas["Answer"];
 export type Health = Schemas["Health"];
 export type SceneSummary = Schemas["SceneSummary"];
 export type SavedScene = Schemas["Scene"];
@@ -46,6 +47,7 @@ export const api = {
   games: (text: string) => call<GameSummary[]>(`/games?text=${encodeURIComponent(text)}`),
   game: (id: string, view: View) => call<Clip>(`/games/${encodeURIComponent(id)}/clip?view=${view}`),
   search: (scene: Scene, method: Method) => call<Moment[]>("/search", "POST", { scene, method }),
+  ask: (text: string) => call<Answer>("/ask", "POST", { text }),
   scenes: () => call<SceneSummary[]>("/scenes"),
   scene: (id: string) => call<SavedScene>(`/scenes/${id}`),
   saveScene: (scene: Scene, id: string | null) => call<SavedScene>(id ? `/scenes/${id}` : "/scenes", id ? "PUT" : "POST", scene),

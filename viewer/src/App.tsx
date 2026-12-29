@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team, type View } from "./api";
+import { api, type Answer, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team, type View } from "./api";
+import { AskBox } from "./AskBox";
 import { ClipView, type Range } from "./ClipView";
 import { GameList } from "./GameList";
 import { amend, begin, commit, redo, undo } from "./history";
 import { LayerMenu } from "./LayerMenu";
 import { useLayers } from "./map/layers";
 import { VisionToggle } from "./hud/VisionToggle";
-import { MomentList } from "./MomentList";
+import { AnswerList, MomentList } from "./MomentList";
 import { copyClip, emptyScene, fromSaved } from "./scene";
 import { SceneList } from "./SceneList";
 import { SceneView } from "./SceneView";
@@ -16,8 +17,9 @@ const TABS = { games: "Games", scenes: "Scenes", results: "Results" };
 const COPY_S = 30;
 const ANYTHING: Method = "simple";
 
-/** A search result, with the scene that found it. */
-type Found = { moment: Moment; scene: Scene };
+/** A search result, with the scene that found it, or null if a sentence did. */
+type Found = { moment: Moment; scene: Scene | null };
+type Results = { moments: Moment[]; scene: Scene } | { answer: Answer };
 type Watching = { clip: Clip; range: Range; found: Found | null };
 /** The scene as last saved or opened, to tell whether there is anything to lose. */
 type Saved = { id: string | null; scene: Scene };
@@ -32,7 +34,7 @@ export function App() {
   const [saved, setSaved] = useState<Saved>(() => ({ id: null, scene: history.now }));
   const [opened, setOpened] = useState(0); // counts scenes opened, so each starts with a fresh clock
   const [scenes, setScenes] = useState<SceneSummary[]>([]);
-  const [results, setResults] = useState<{ moments: Moment[]; scene: Scene } | null>(null);
+  const [results, setResults] = useState<Results | null>(null);
   const [method, setMethod] = useState<Method | null>(null);
   const [anyRole, setAnyRole] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,11 +102,23 @@ export function App() {
       .finally(() => setBusy(false));
   };
 
+  const ask = (text: string) => {
+    setBusy(true);
+    setProblem(null);
+    api.ask(text)
+      .then((answer) => {
+        setResults({ answer });
+        setTab("results");
+      }, onProblem)
+      .finally(() => setBusy(false));
+  };
+
   return (
     <div className="app">
       <nav className="sidebar">
         <h1>Ghostline</h1>
         {health?.demo && <p className="notice">Made-up games, not real matches</p>}
+        <AskBox busy={busy} onAsk={ask} />
         <div className="switch" role="group" aria-label="Mode">
           <button aria-pressed={mode === "watch"} onClick={() => setMode("watch")}>Watch</button>
           <button aria-pressed={mode === "practice"} onClick={() => setMode("practice")}>Practice</button>
@@ -121,7 +135,13 @@ export function App() {
             onOpen={(id) => api.scene(id).then((s) => edit(fromSaved(s), s.id), onProblem)}
           />
         )}
-        {tab === "results" && (
+        {tab === "results" && results && "answer" in results && (
+          <AnswerList
+            answer={results.answer} open={watching?.found?.moment ?? null}
+            onOpen={(moment) => watch(moment.game.id, moment.view, { start: moment.start, end: moment.end }, { moment, scene: null })}
+          />
+        )}
+        {tab === "results" && !(results && "answer" in results) && (
           <MomentList
             moments={results?.moments ?? null} open={watching?.found?.moment ?? null}
             onOpen={(moment) => {
