@@ -9,7 +9,9 @@ def test_timeline_fills_only_inside_a_segment_and_says_so():
         "row": [0, 4, 8, 20], "slot": [0] * 4, "segment": [0, 0, 1, 2],
         "u": [0.0, 0.4, 0.5, 0.5], "v": [0.0] * 4, "alive": [True, True, False, True],
     })  # fmt: skip
-    t = build_timeline(30, seen)
+    segments = np.empty((30, 10), dtype=int)
+    t = build_timeline(30, seen, segments=segments)
+    assert segments[:9, 0].tolist() == [0] * 5 + [-1] * 3 + [1]
     assert t.state[:9, 0].tolist() == [OBSERVED, *[INTERPOLATED] * 3, OBSERVED, *[MISSING] * 3, OBSERVED]
     assert np.isclose(t.uv[2, 0, 0], 0.2, atol=1e-3)
     assert (t.state[9:20, 0] == MISSING).all() and (t.state[:, 1:] == MISSING).all()

@@ -201,3 +201,9 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 **Checked along the way**
 - The readers agreed on 90% (kappa 0.74), but the blind check matched none of the 3 agreed `turn` labels. No person has checked any label.
 
+### Dragon movement measurements
+
+The user asked to combine measured movement with frozen player embeddings. Added per-player
+distance, movement, separation and coverage measurements. The timeline can now retain the
+original segment IDs so an interval across a recall or missing track contributes no displacement.
+

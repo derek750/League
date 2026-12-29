@@ -46,7 +46,7 @@ class Timeline:
         return cls(*(np.load(out / f"{name}.npy") for name in ("uv", "state", "alive")))
 
 
-def build_timeline(rows: int, positions: pl.DataFrame) -> Timeline:
+def build_timeline(rows: int, positions: pl.DataFrame, *, segments: np.ndarray | None = None) -> Timeline:
     """positions needs row, slot, u, v, alive and segment, sorted by slot then row."""
     uv = np.zeros((rows, 10, 2), np.float16)
     state = np.zeros((rows, 10), np.uint8)
@@ -57,12 +57,17 @@ def build_timeline(rows: int, positions: pl.DataFrame) -> Timeline:
     # Fill between neighbours in the same segment, which are never more than max_gap_s apart.
     gap = np.diff(row)
     linked = (np.diff(slot) == 0) & (np.diff(segment) == 0) & (gap > 1) & (gap <= config.load()["clean"]["max_gap_s"])
+    if segments is not None:
+        segments.fill(-1)
+        segments[row, slot] = segment
     for step in range(1, config.load()["clean"]["max_gap_s"]):
         i = np.flatnonzero(linked & (gap > step))
         share = (step / gap[i])[:, None]
         uv[row[i] + step, slot[i]] = at[i] + share * (at[i + 1] - at[i])
         state[row[i] + step, slot[i]] = INTERPOLATED
         alive[row[i] + step, slot[i]] = living[i]
+        if segments is not None:
+            segments[row[i] + step, slot[i]] = segment[i]
     uv[row, slot], state[row, slot], alive[row, slot] = at, OBSERVED, living
     return Timeline(uv, state, alive)
 
@@ -108,6 +113,20 @@ def build_windows(games: pl.DataFrame, events: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def position_rows(clean: Path, games: pl.DataFrame) -> pl.DataFrame:
+    """Load only the selected games, ordered for build_timeline."""
+    slot = pl.col("role").replace_strict({r: i for i, r in enumerate(ROLES)}, return_dtype=pl.Int64)
+    players = pl.scan_parquet(clean / "participants.parquet").with_columns(slot=slot + 5 * (pl.col("side") == "red"))
+    return (
+        pl.scan_parquet(clean / "positions.parquet")
+        .join(games.lazy().select("game_id", "offset"), on="game_id")
+        .join(players.select("game_id", "player_id", "slot"), on=["game_id", "player_id"])
+        .select("slot", "u", "v", "alive", "segment", row=pl.col("offset") + pl.col("clock_s"))
+        .sort("slot", "row")
+        .collect()
+    )
+
+
 def run(n: int | str | None) -> None:
     clean, out = folder(n, "clean"), folder(n, "windows")
     read = lambda t: pl.read_parquet(clean / f"{t}.parquet")
@@ -119,15 +138,7 @@ def run(n: int | str | None) -> None:
         offset=lengths.cum_sum() - lengths,
         split=pl.col("scheduled_start").map_elements(split_of, return_dtype=pl.String),
     )
-    slot = pl.col("role").replace_strict({r: i for i, r in enumerate(ROLES)}, return_dtype=pl.Int64)
-    players = read("participants").with_columns(slot=slot + 5 * (pl.col("side") == "red"))
-    positions = (
-        read("positions")
-        .join(players.select("game_id", "player_id", "slot"), on=["game_id", "player_id"])
-        .join(games.select("game_id", "offset"), on="game_id")
-        .with_columns(row=pl.col("offset") + pl.col("clock_s"))
-        .sort("slot", "row")
-    )
+    positions = position_rows(clean, games)
     timeline = build_timeline(int(lengths.sum()), positions)
     timeline.save(out)
 
