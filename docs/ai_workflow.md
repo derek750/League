@@ -232,3 +232,11 @@ labels on distinct validation phases. Verified the 48-game review key and
 phase mask, checked the local page in Edge and ran the suite (201 passed).
 Independent human assessment is pending.
 
+### Blind AI evaluation, 29 December
+
+The user requested AI evaluation and a hierarchical alternative in the local
+TODO. Three readers independently assessed 62 anonymous phases. Scored each
+reader and the majority against saved predictions, separating random and
+targeted games. On the random sample the combined joint model matched all
+13 majority holds and missed seven non-holds. No human answers were supplied.
+

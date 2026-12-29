@@ -157,3 +157,38 @@ The clusters partly separate observation patterns. Across the eight geometry
 clusters the mean share of known living endpoints ranged from 48% to 96%.
 Do not treat cluster IDs as tactic names. Keep search unchanged until a person
 checks the actions, especially split and back off, on the blind review.
+
+## Blind AI evaluation, 29 December 2026
+
+Three fresh AI readers independently labelled the same anonymous validation
+pack. They saw pit-relative movement charts or coordinates with interpolation
+marked. They did not see predictions, events, identities or sampling groups.
+They used the review page's six choices. The local AI answers and scores live
+under `comparison/review/ai_20261229/`, separate from human grading.
+
+The readers were unanimous on 41 phases, split two to one on 17 and gave three
+different answers on four. Pairwise agreement ranged from 66% to 89% (Cohen's
+kappa 0.54–0.85). Four disputed phases and nine majority votes for other were
+excluded from the four-class scores. The readers can share errors. This is an
+AI consistency check and still needs independent coach review.
+
+| Model | Random matches | Random macro F1 | Targeted matches | Targeted macro F1 |
+|---|---:|---:|---:|---:|
+| Always hold | 13/20 | 0.197 | 9/29 | 0.118 |
+| Geometry direct | 13/20 | 0.203 | 15/29 | 0.317 |
+| Geometry joint | 13/20 | 0.203 | 16/29 | 0.417 |
+| Encoder direct | 12/20 | 0.194 | 14/29 | 0.356 |
+| Encoder joint | 13/20 | 0.210 | 14/29 | 0.358 |
+| Combined direct | 13/20 | 0.203 | 18/29 | 0.506 |
+| Combined joint | 13/20 | 0.203 | 15/29 | 0.437 |
+
+The combined joint model matched all 13 random holds and missed four turns,
+two back-offs and one split. It also missed all three unanimous random non-holds.
+The rules voted hold on all 18 random cases they covered, including five of
+the seven non-holds. The rules abstained on the other two.
+
+The targeted sample deliberately includes rare rule votes. On the 28 targeted
+cases where the rules voted, rules matched 21, combined direct 18 and combined
+joint 15. Selection favours cases the rules can recognise. These counts cannot
+establish a winner across all games. Check the definition of hold and the
+out-of-scope movements before relying on a model trained to copy those votes.
