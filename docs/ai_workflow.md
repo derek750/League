@@ -247,3 +247,9 @@ and deviation from team movement to the measured features. Rebuilt both the
 20-series and full train/validation measurements and retained the corresponding
 masked measurements for a second check on the new classifier.
 
+Added `ghostline strategy` to learn eight movement patterns without the previous
+tactic votes. Checked stability on disjoint training games and missing positions.
+Three blind AI readers assessed one movement from each of 48 additional validation
+games. The nearest prototype matched 22 of 44 in-scope majority decisions. Search
+remains unchanged.
+

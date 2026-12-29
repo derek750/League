@@ -24,6 +24,7 @@ def main() -> None:
         ("approaches", "cut out teams' dragon approaches for labelling"),
         ("labels", "compare two sets of behaviour labels"),
         ("behaviour", "measure dragon intervals and test movement rules with missing observations"),
+        ("strategy", "learn and name team movement patterns in dragon windows"),
     ):
         step = steps.add_parser(name, help=text)
         step.add_argument("--series", type=int, help="use this many series, spread over leagues and years")
@@ -116,6 +117,10 @@ def main() -> None:
         from ghostline import behaviour_trial
 
         behaviour_trial.run(args.series, args.checkpoint, args.geometry_only)
+    elif args.step == "strategy":
+        from ghostline import strategy
+
+        strategy.run(args.series)
     elif args.step == "behaviour":
         from ghostline import behaviour_data
 

@@ -34,10 +34,8 @@ def score(actual: np.ndarray, predicted: np.ndarray, classes: int) -> dict:
     }
 
 
-def _cluster(x, train, valid, settings, seed):
-    """Seed and update centres on training rows only, then assign every row."""
-    rows = torch.from_numpy(np.flatnonzero(train))
-    fit = x[rows]
+def fit_centres(fit, settings, seed):
+    """K-means++ followed by Lloyd updates on training rows only."""
     rng = torch.Generator().manual_seed(seed)
     centres = [fit[torch.randint(len(fit), (), generator=rng)]]
     nearest = torch.full((len(fit),), torch.inf)
@@ -59,6 +57,13 @@ def _cluster(x, train, valid, settings, seed):
         used = counts > 0
         centres[used] = totals[used] / counts[used, None]
 
+    return centres
+
+
+def _cluster(x, train, valid, settings, seed):
+    """Seed and update centres on training rows only, then assign every row."""
+    rows = torch.from_numpy(np.flatnonzero(train))
+    centres = fit_centres(x[rows], settings, seed)
     distance, labels = torch.cdist(x, centres).min(1)
     representatives = []
     for i in range(len(centres)):

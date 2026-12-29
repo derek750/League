@@ -192,3 +192,72 @@ cases where the rules voted, rules matched 21, combined direct 18 and combined
 joint 15. Selection favours cases the rules can recognise. These counts cannot
 establish a winner across all games. Check the definition of hold and the
 out-of-scope movements before relying on a model trained to copy those votes.
+
+## Alternative strategy classifier, 29 December
+
+Run `uv run ghostline behaviour` to regenerate movement measurements and
+`uv run ghostline strategy` to classify them. Both accept `--series 20`.
+The original four-label experiments still work independently. This alternative
+reads the window index and movement measurements only. It needs no v16 weights,
+automatic tactic votes, AI answers or outcome labels.
+
+The existing approach detector still defines the study population. Each
+30 s search window has three ordered phase slots. For each active slot take the
+team mean of five measurements in map units, requiring three valid participants
+for each. These are movement towards the pit, own movement towards each player's
+closest nearby opponent at the start, change in teammate separation, net
+displacement magnitude and distance of each movement vector from the team mean.
+Moving around the pit can now change the classification even if nobody crosses
+the old 3,500-unit departure threshold.
+
+Fit k-means on the last slot of training windows to count each phase once.
+The number of patterns is configurable. We tried six, eight and ten on training
+movements and chose eight for the distinction between moving out towards
+opponents and moving out away from them. Eight seeded starts compete on training
+distance. Each phase takes the nearest centre. Descriptive names use the two
+largest directional changes at each centre, with a local movement name for
+the lowest displacement pattern when directional changes are also small.
+Names describe typical movements. An individual member may differ or contain
+players moving in opposing directions. A label implies no claim about intent.
+
+`artifacts/strategy/windows.parquet` has the three names and IDs for each
+window and team. `sequence.parquet` keeps each active phase once, with measured
+values and unknowns (null name, ID −1). `report.json` pairs the fitted centres
+with validation means, counts and stability checks. IDs belong to a particular
+fit and can change with the data. No tactic filter is enabled.
+
+| Pattern in the full run | Training phases | Validation phases |
+|---|---:|---:|
+| Pull away from opponents and the pit | 919 | 113 |
+| Group up toward the pit | 1,358 | 168 |
+| Spread out away from the pit | 608 | 78 |
+| Reposition locally | 2,709 | 425 |
+| Spread out while closing on opponents | 1,567 | 199 |
+| Converge while closing on opponents | 975 | 116 |
+| Advance on opponents together | 1,852 | 250 |
+| Close on opponents away from the pit | 988 | 98 |
+
+Of 3,776 validation phase starts, 1,447 had enough evidence. Hiding 30% of
+observed seconds left 742 unchanged, removed 677 and switched 28. Two fits on
+disjoint halves of training games had an adjusted Rand index of 0.675 on the
+same validation phases. This measures consistency of group membership.
+
+Six of the seven missed random actions in the original review received a
+pattern other than local repositioning. The categories differ, so a direct
+accuracy comparison would be misleading.
+
+### Fresh blind AI check
+
+Shuffled classified validation phases, excluded the previous 48 games and kept
+the first phase for each of 48 distinct games. Three AI readers saw
+anonymous pit-relative positions every two seconds and descriptions of the
+eight patterns. They could also choose none or insufficient evidence. They
+did not see the predictions. Of 48 decisions, 34 were unanimous, 13 had a
+two-reader majority and one had no majority. Three majorities chose none.
+
+The classifier matched 22 of 44 majorities within the eight patterns. All
+eight majority local repositioning cases matched. None of the seven phases
+classified as pulling away from both pit and opponents got that majority label.
+Check the initial nearest-opponent reference and the distinction between
+grouping and advancing before treating these names as reliable coach labels.
+Review files are local in `artifacts/strategy/review/`.

@@ -171,3 +171,8 @@ epochs = 20
 batch_size = 512
 learning_rate = 0.003
 review_size = 48
+
+[strategy]
+clusters = 8
+cluster_steps = 80
+restarts = 8

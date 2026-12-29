@@ -37,6 +37,7 @@ uv run ghostline scoreboard
 uv run ghostline approaches   # sample dragon approaches into artifacts/labels/ to be labelled
 uv run ghostline labels       # compare two sets of labels
 uv run ghostline behaviour    # measure the three phases in each regular dragon window
+uv run ghostline strategy     # learn movement classes without the four tactic rules
 uv run ghostline behaviour-trial    # frozen v16, geometry, and both. See docs/dragon_behaviour.md
 uv run ghostline behaviour-review   # write an offline blind validation pack
 ```
@@ -68,6 +69,7 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/scoreboard.py` | Grades the game state and the search by situation |
 | `src/ghostline/approaches.py` | Dragon approaches to label, and comparing the labels. Rubric in `docs/dragon_labels.md` |
 | `src/ghostline/behaviour*.py` | Movement measurements, weak supervision, frozen v16 experiments and blind review |
+| `src/ghostline/strategy.py` | Named movement prototypes fitted on distinct training phases |
 | `src/ghostline/distance.py` | Straight-line distance. Add walking distance here |
 | `src/ghostline/tokens.py` | Encoder inputs and simulated sketches |
 | `src/ghostline/encoder.py` | The learned search |
