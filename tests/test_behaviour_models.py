@@ -1,12 +1,26 @@
 import json
 
 import numpy as np
+import polars as pl
 import pytest
 
 from ghostline.behaviour_models import CLASSES, experiment, score
-from ghostline.behaviour_trial import profiles
+from ghostline.behaviour_trial import profiles, sequence
 
 OPTIONS = dict(clusters=2, cluster_steps=5, hidden=8, epochs=3, batch_size=32, learning_rate=0.01)
+
+
+def test_sequence_uses_one_context_and_preserves_insufficient_phases():
+    index = pl.DataFrame({
+        "window": [2, 3, 4], "game_id": ["g"] * 3, "split": ["validation"] * 3,
+        "end_s": [30, 35, 40], "side": [0] * 3,
+    }).with_columns(pl.Series("visits", np.array([[0, 0, 0], [0, 0, 0], [0, 0, -1]])))
+    keep = np.array([True, False, True])
+    target = {"tactic": np.array([[0, 1, 2], [2, 3, -1]])}
+    calls = {"geometry_joint_tactic": target["tactic"].copy()}
+    table, metrics = sequence(index, keep, index["visits"].to_numpy() >= 0, calls, target)
+    assert table.select("phase_s", "geometry_joint_tactic").rows() == [(20, 2), (25, -1)]
+    assert metrics["geometry_joint_tactic"]["support"] == [0, 0, 1, 0]
 
 
 def test_profiles_preserve_phase_order_and_exclude_validation():

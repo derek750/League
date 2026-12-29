@@ -11,7 +11,7 @@ import torch
 from ghostline import config
 from ghostline.behaviour_data import NAMES
 from ghostline.behaviour_encoder import checkpoint_path, encode
-from ghostline.behaviour_models import experiment
+from ghostline.behaviour_models import experiment, score
 from ghostline.windows import folder
 
 
@@ -40,6 +40,33 @@ def profiles(values, ids, train):
             ]
         result.append(stats)
     return result
+
+
+def sequence(index, keep, usable, predictions, targets):
+    """Use only the last phase for a timeline. Each phase then has one context ending with it."""
+    visits = index["visits"].to_numpy()[:, -1]
+    data = {
+        "approach": visits,
+        "phase_s": index["end_s"].to_numpy() - config.load()["behaviour"]["phase_s"],
+        "usable": usable[:, -1],
+    }
+    metrics = {}
+    valid = index["split"].to_numpy()[keep] == "validation"
+    for name, calls in predictions.items():
+        task = name.split("_")[-1]
+        truth = targets[task][valid, -1]
+        metrics[name] = score(truth, calls[valid, -1], len(NAMES[task]))
+        column = np.full(len(index), -1, dtype=np.int8)
+        column[keep] = calls[:, -1]
+        data[name] = column
+    for task, labels in targets.items():
+        column = np.full(len(index), -1, dtype=np.int8)
+        column[keep] = labels[:, -1]
+        data[f"rules_{task}"] = column
+    ordered = index.select("window", "game_id", "side", "split", "end_s").with_columns(
+        *[pl.Series(name, column) for name, column in data.items()]
+    ).filter(visits >= 0).sort("approach", "phase_s")
+    return ordered, metrics
 
 
 def run(n: int | None, checkpoint: Path | None, geometry_only: bool):
@@ -77,6 +104,8 @@ def run(n: int | None, checkpoint: Path | None, geometry_only: bool):
         report[name]["clusters"]["train_means"] = profiles(values, ids, train)
     for calls in predictions.values():
         calls[~usable[keep]] = -1
+    ordered, report["last_phase"] = sequence(index, keep, usable, predictions, targets)
+    ordered.write_parquet(out / "sequence.parquet")
     report["inputs"] = {
         "checkpoint": None if geometry_only else str(checkpoint), "sha256": weights,
         "classes": NAMES, "seed": seed, "settings": settings, "windows": len(index),

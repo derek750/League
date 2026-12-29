@@ -16,6 +16,8 @@ HEADS = {"direct": ("tactic",), "multitask": ("pit", "enemy", "cohesion"), "join
 def score(actual: np.ndarray, predicted: np.ndarray, classes: int) -> dict:
     """Pool known phases across windows. Macro F1 averages classes present in validation."""
     known = actual >= 0
+    if np.any((predicted[known] < 0) | (predicted[known] >= classes)):
+        raise ValueError("Score abstentions separately from predicted classes")
     matrix = np.zeros((classes, classes), dtype=int)
     np.add.at(matrix, (actual[known], predicted[known]), 1)
     support, calls, hits = matrix.sum(1), matrix.sum(0), matrix.diagonal()

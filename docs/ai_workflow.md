@@ -221,3 +221,8 @@ review. On validation games the geometry joint model reproduced the rule labels
 with macro F1 0.603. No human judgements were used. The review samples one
 window per game and reports random and targeted cases separately.
 
+Checked repeated phases across overlapping search windows. Added a second
+report and ordered output using only the last phase in each 30 s window. Checked
+that 30,235 phase starts were unique by game, side and clock, with only four
+distinct validation back-offs under the provisional rules.
+

@@ -143,10 +143,12 @@ def run(n):
     del positions
     masked = build_timeline(size, hidden, segments=segments)
     after = phase_labels(index, measurements(index, masked, segments, settings), settings)
+    visits = index["visits"].to_numpy()
     report = {
-        "approaches": count, "team_windows": len(index), "active_phases": int((index["visits"].to_numpy() >= 0).sum()),
-        "approaches_with_windows": len(np.unique(index["visits"].to_numpy()[index["visits"].to_numpy() >= 0])),
+        "approaches": count, "team_windows": len(index), "active_phases": int((visits >= 0).sum()),
+        "approaches_with_windows": len(np.unique(visits[visits >= 0])),
         "stability": {k: stability(targets[k], after[k], names) for k, names in NAMES.items()},
+        "last_phase": {k: stability(targets[k][:, -1], after[k][:, -1], names) for k, names in NAMES.items()},
     }
     index.write_parquet(out / "windows.parquet")
     np.savez_compressed(out / "measurements.npz", **values)
