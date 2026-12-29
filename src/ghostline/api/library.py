@@ -247,7 +247,9 @@ def _buildings(events: list[dict], us: str, view: int, rule: dict | None) -> lis
             outages.append(Outage(start=e["clock_s"], end=back))
     out = []
     for name, kind, side, xy in rules.BUILDINGS:
-        u, v = mirror_uv(*to_uv(*xy)) if view else to_uv(*xy)
+        u, v = to_uv(*rules.TOWER_MARKERS.get(name, xy))
+        if view:
+            u, v = mirror_uv(u, v)
         out.append(Building(id=name, kind=kind, team="us" if side == us else "them", u=u, v=v, down=down.get(name, [])))
     return out
 

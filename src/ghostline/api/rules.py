@@ -33,6 +33,21 @@ BUILDINGS = [
 ]
 NEAR = 700  # map units. Closer than any two buildings of one kind, apart from the nexus towers
 
+# The minimap draws the lanes straighter than the game does. Centre the icons
+# on the artwork, keeping BUILDINGS in game coordinates for matching events.
+TOWER_MARKERS = {
+    "blue-tower-top-outer": (1120, 10441),
+    "blue-tower-top-inner": (1120, 6699),
+    "blue-tower-bot-outer": (10504, 1100),
+    "blue-tower-bot-inner": (6919, 1100),
+    "blue-tower-mid-inner": (4870, 4990),
+    "red-tower-top-outer": (4318, 13760),
+    "red-tower-top-inner": (7943, 13760),
+    "red-tower-bot-outer": (13610, 4505),
+    "red-tower-bot-inner": (13610, 8226),
+    "red-tower-mid-inner": (9950, 9930),
+}
+
 
 def building_at(kind: str, x: float, y: float) -> str | None:
     """The building of this kind nearest to a spot, or None if none is close."""
