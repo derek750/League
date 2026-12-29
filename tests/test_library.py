@@ -1,5 +1,6 @@
 import json
 
+import polars as pl
 import pytest
 
 from ghostline import art
@@ -12,7 +13,8 @@ BLUE_BOT, RED_BOT = 3, 8  # slots when blue is us
 
 
 @pytest.fixture
-def library(demo_games):
+def library(demo_games, tmp_path, monkeypatch):
+    monkeypatch.setattr(art, "folder", lambda: tmp_path)
     return Library("demo")
 
 
@@ -126,3 +128,25 @@ def test_players_carry_their_ultimates_base_cooldowns_once_art_is_fetched(demo_g
         kept.unlink()
     assert players[0].ult_cooldowns == [120, 100, 80]
     assert players[1].ult_cooldowns == []
+
+
+def test_a_clip_carries_gold_and_items_up_to_each_second(library):
+    clip = library.clip(GAME, 415, 445)
+    purse = clip.purses[BLUE_BOT]
+    assert (purse.t, purse.earned) == ([410, 420, 430, 440], [2960, 3020, 3080, 3140])
+    assert clip.bags == []  # recipes come from `ghostline art`, which the tests go without
+
+
+def test_an_item_that_is_gone_leaves_the_bag(library):
+    library.stats = {"16.4": {"champions": {}, "items": {"Boots": {"gold": 300, "stats": {}, "from": []}}}}
+    library.items = library.items.clear().vstack(pl.DataFrame(
+        [("s", 1, GAME, "demo-blue-bot", t, "id", "Boots", a, q) for t, a, q in ((10, "purchased", 1), (20, "sold", 0))],
+        schema=library.items.schema, orient="row",
+    ))  # fmt: skip
+    assert [(b.t, b.items) for b in library.clip(GAME, 0, 30).bags[BLUE_BOT]] == [(10, ["Boots"]), (20, [])]
+
+
+def test_tables_cleaned_before_gold_still_load(library):
+    library.gold = library.items = None
+    clip = library.clip(GAME, 0, 30)
+    assert (clip.purses, clip.bags) == ([], [])

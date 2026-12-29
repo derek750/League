@@ -6,12 +6,13 @@ import re
 import numpy as np
 import polars as pl
 
-from ghostline import art, config
+from ghostline import art, config, stats
 from ghostline.api import rules
 from ghostline.api.schemas import (
-    Building, CampRules, Clip, ClipEvent, Countdown, GameSummary, HudState, MinionRules, Outage, Player, PlayerState, Team, TeamInfo, TeamState, Track, Walk,
+    Bag, Building, CampRules, Clip, ClipEvent, Countdown, GameSummary, HudState, ItemInfo, MinionRules, Outage, Player, PlayerState, Purse, Team, TeamInfo, TeamState, Track, Walk,
 )  # fmt: skip
 from ghostline.geometry import mirror_uv, to_uv
+from ghostline.inventory import Inventory
 from ghostline.roles import ROLES
 from ghostline.sketch import slot as timeline_slot
 from ghostline.windows import MISSING, Timeline, folder
@@ -45,6 +46,11 @@ class Library:
         self._rows = {g["game_id"]: g for g in self.games.iter_rows(named=True)}
         cooldowns = art.folder() / "ults.json"
         self.ult_cooldowns = json.loads(cooldowns.read_text()) if cooldowns.exists() else {}
+        numbers = art.folder() / "stats.json"
+        self.stats = json.loads(numbers.read_text()) if numbers.exists() else {}
+        # Tables cleaned before gold and items were kept don't have these files.
+        optional = lambda name: pl.read_parquet(clean / f"{name}.parquet") if (clean / f"{name}.parquet").exists() else None
+        self.gold, self.items = optional("gold"), optional("items")
 
     def summaries(self, text: str = "", limit: int = 100) -> list[GameSummary]:
         """Newest games first. Every word of text must appear in the teams, event, date or patch."""
@@ -80,11 +86,17 @@ class Library:
         shown = [_event(e, team_of, slots, view) for e in events]
         rule = rules.for_patch(g["patch"])
         size = to_uv(1, 0)[0] - to_uv(0, 0)[0]
+        patch = stats.nearest(list(self.stats), g["patch"]) if g["patch"] else None
+        numbers = self.stats.get(patch, {"champions": {}, "items": {}})
+        recipes = {name: item["from"] for name, item in numbers["items"].items()}
+        bags = self._bags(game_id, slots, start, end, recipes)
+        carried = {name for player in bags for bag in player for name in bag.items}
         return Clip(
             game=self.summary(game_id), view=view, start=start, end=end,
             us=self._team(g, us), them=self._team(g, them),
             walk=_walk(),
             players=[Player(team="us" if p["side"] == us else "them", role=p["role"], name=p["player"], champion=p["champion"],
+                            base=numbers["champions"].get(art.slug(p["champion"]), {}),
                             ult_cooldowns=self.ult_cooldowns.get(art.slug(p["champion"]), [])) for p in roster],
             tracks=[
                 self._track(g["offset"], start, end, view, slot, [e.t - start for e in shown if e.kind == "respawn" and e.target == slot and start <= e.t <= end])
@@ -97,7 +109,42 @@ class Library:
             camps=CampRules(**rule["camps"]) if rule else None,
             scuttles=_scuttles(shown, rule),
             minions=MinionRules(**rule["minions"] | {"speed": rule["minions"]["speed"] * size}) if rule else None,
+            purses=self._purses(game_id, slots, start, end), bags=bags, stats_patch=patch,
+            items={name: ItemInfo(**numbers["items"][name]) for name in sorted(carried) if name in numbers["items"]},
         )  # fmt: skip
+
+    def _purses(self, game_id: str, slots: dict[str, int], start: int, end: int) -> list[Purse]:
+        if self.gold is None:
+            return []
+        out = [Purse(t=[], earned=[], money=[]) for _ in range(10)]
+        rows = self.gold.filter(pl.col("game_id") == game_id, pl.col("clock_s") <= end).sort("clock_s")
+        for player, t, earned, money in rows.select("player_id", "clock_s", "earned", "money").iter_rows():
+            if player in slots:
+                purse = out[slots[player]]
+                if t <= start:  # only the last value before the clip matters
+                    purse.t, purse.earned, purse.money = [], [], []
+                purse.t.append(t)
+                purse.earned.append(earned)
+                purse.money.append(money)
+        return out
+
+    def _bags(self, game_id: str, slots: dict[str, int], start: int, end: int, recipes: dict[str, list[str]]) -> list[list[Bag]]:
+        if self.items is None or not recipes:
+            return []
+        out: list[list[Bag]] = [[] for _ in range(10)]
+        held = [Inventory(recipes) for _ in range(10)]
+        rows = self.items.filter(pl.col("game_id") == game_id, pl.col("clock_s") <= end, pl.col("item").is_not_null())
+        for player, t, name, action, quantity in rows.sort("clock_s", maintain_order=True).select("player_id", "clock_s", "item", "action", "quantity").iter_rows():
+            if player not in slots:
+                continue
+            slot = slots[player]
+            held[slot].apply(action, name, quantity)
+            now = Bag(t=max(t, start), items=held[slot].items())
+            if out[slot] and out[slot][-1].t == now.t:
+                out[slot][-1] = now
+            else:
+                out[slot].append(now)
+        return out
 
     def _game(self, game_id: str) -> dict:
         if game_id not in self._rows:
