@@ -41,7 +41,7 @@ uv run ghostline scoreboard
 uv run ghostline approaches   # sample dragon approaches into artifacts/labels/ to be labelled
 uv run ghostline labels       # compare two sets of labels
 uv run ghostline behaviour    # measure the three phases in each regular dragon window
-uv run ghostline tactics      # index overlapping dragon tactics from those measurements
+uv run ghostline tactics      # index what teams did at dragon and Baron, and where every player was
 uv run ghostline tactics --catalog  # print components, tactic requirements and trade recipes
 uv run ghostline ask --query queries/contest_disengage_trade.json  # offline search
 uv run ghostline strategy     # learn movement classes without the four tactic rules
@@ -80,7 +80,7 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/scoreboard.py` | Grades the game state and the search by situation |
 | `src/ghostline/approaches.py` | Dragon approaches to label, and comparing the labels. Rubric in `docs/dragon_labels.md` |
 | `src/ghostline/behaviour*.py` | Movement measurements, weak supervision, frozen v16 experiments and blind review |
-| `src/ghostline/tactic_facts.py`, `tactics.py` | Per-player evidence and searchable dragon tactics. See `docs/tactics.md` |
+| `src/ghostline/tactic_facts.py`, `tactics.py` | Per-player evidence, areas of the map, and searchable tactics at dragon and Baron. See `docs/tactics.md` |
 | `src/ghostline/strategy.py` | Named movement prototypes fitted on distinct training phases |
 | `src/ghostline/distance.py` | Straight-line distance. Add walking distance here |
 | `src/ghostline/tokens.py` | Encoder inputs and simulated sketches |

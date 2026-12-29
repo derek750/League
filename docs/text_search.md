@@ -1,9 +1,11 @@
 # Search by sentence
 
 **29 December 2026.** The [tactic tree](tactics.md) supports simultaneous
-components and overlapping tactics. Run `ghostline behaviour` and then
-`ghostline tactics` to build it. Use `ask --query` to search locally without a
-key. Live sentence translation remains unverified.
+components and overlapping tactics at dragon and Baron, with "then" and "while".
+Run `ghostline tactics` to build it. Use `ask --query` to search locally without a
+key. The model behind the search box is still untested. A stand-in for it, a
+separate Claude agent given only the instructions, the schema and the sentences,
+read all 58 test sentences as intended ([details](#a-stand-in-for-the-model)).
 
 ## Why
 
@@ -49,7 +51,7 @@ The coach sees this above the results, so a misreading is visible:
 ## Results with the tactic tree
 
 The two-step back-off and trade above returned **9 matches and 36 possible**
-with measured components. The [three-step example](../queries/contest_disengage_trade.json)
+with measured components, before `back_off` came to exclude deaths. The [three-step example](../queries/contest_disengage_trade.json)
 asks for a contest followed by disengaging and trading, with the enemy
 starting on three drakes. It returned **2 matches and 3 possible**.
 Each result includes movement counts, missing evidence and times. A
@@ -84,7 +86,8 @@ Labels cover train and validation games only, so searches with a tactic leave ou
 ### 1. The query and local search: new `src/ghostline/plays.py`
 
 - Pydantic `Query`:
-  - `steps` in order. Each has `actions` (who, component or tactic, at dragon) and `taken` (kind, by `us`, `them`, `either` or `neither`). Tree actions in a step must share one phase. Takes can occur in either order.
+  - `steps` in order. Each has `actions` (who, component or tactic, at dragon or Baron) and `taken` (kind, by `us`, `them`, `either` or `neither`). Tree actions in a step must share one phase. Takes can occur in either order.
+  - Each step also has `meanwhile` (taken during its actions), `state` and `present` (team, role, area and how many), both read when the step starts. Empty lists when unused.
   - `state`: team conditions, such as "enemy on three drakes".
   - `from_minute`, `to_minute`: a game-time range.
   - `ignored`: words that couldn't be searched.
@@ -95,7 +98,7 @@ Labels cover train and validation games only, so searches with a tactic leave ou
   - Movement phases overlap by 5 s, so a team's next move may start up to one phase before its last one ended.
   - Newest games first, the existing rule when nothing is drawn.
 - Reuse `Situations.taken` for who took what, `sketch.parse_state` and `situation.fits` for conditions (read when the play starts), and `search.TOOK` and `search.clock` for wording.
-- Asking for a tactic at Baron says that it isn't worked out yet. It is never quietly dropped.
+- Asking for a tactic at Baron without the tree says that it isn't worked out. It is never quietly dropped.
 
 Each play has its game, side, start and end. A later version can turn those into rows for `Baseline` to filter on, the way `situation.happened` works now, to combine text with a drawing.
 
@@ -141,7 +144,7 @@ It prints what was understood, then both groups with the time of each step.
 
 ## Not in version 1
 
-Drawing plus text, team or player names, spawn timers, tactics at Baron, and follow-up questions. Except for the drawing, asking for one puts it under "Not searched".
+Drawing plus text, team or player names, exact spawn timers, and follow-up questions. Except for the drawing, asking for one puts it under "Not searched".
 
 ## Done when
 
@@ -166,6 +169,23 @@ Drawing plus text, team or player names, spawn timers, tactics at Baron, and fol
 The live checks also cover three new sentences corresponding to the offline
 query examples. Until check 3 passes, we don't know how well sentences are
 understood. Coaches have not tried it.
+
+### A stand-in for the model
+
+On 29 December 2026 two separate Claude agents took the model's place. Each saw only what
+would be sent: the instructions, the schema and the sentences.
+
+| Reader | Original 30 | Tactic tree 3 | New combined sentences |
+|---|---:|---:|---:|
+| First, with the instructions as first written | 20 | 3 | 12 of 13 |
+| Second, a fresh one, after clarifying them | 30 | 3 | 25 of 25 |
+
+The first run mostly failed one way: "backed off **and** took Baron" became one moment instead of
+two steps. The instructions now say that something taken after an action is a new step. Twelve of
+the second reader's sentences were new, with the expected answers written beforehand.
+
+This shows the instructions can be followed. It isn't the live check, which also tests the
+model, its settings and the provider. The sentences are all in `tests/test_ask_live.py`.
 
 ## Needed first
 

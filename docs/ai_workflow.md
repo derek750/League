@@ -288,3 +288,21 @@ live translation checks skipped.
 - The example has 0 certain matches and 46 possible ones, because the rules label only 54 phases as backing off.
 - Who took what matched the cleaned events in all 60 plays compared. The 20 sketches give the same results as before. The first comparison was void, because the script had crashed on both sides, so it was fixed and run again.
 - No sentence has been sent to a real model yet. That check needs a key.
+
+## 29 December 2026: components that combine
+
+**People decided**
+- A search should read like "backed off from dragon, then ... while ...", built from components of the game instead of one category per play.
+- Participation and cohesion are components of their own.
+- Test the sentence reader with an agent in place of the paid model, then compare the games it finds with public records.
+
+**AI did**
+- Added game state, participation, spacing, deaths, ultimates and Baron to the tactic tree, and "while" to the search, in a separate worktree.
+- Split backing off by choice from being forced away after a death.
+
+**Checked along the way**
+- All 30,235 earlier dragon phases kept every fact except `back_off`, which changed on purpose.
+- The first stand-in reader got 20 of the original 30 sentences right, because the new instructions put "backed off and took Baron" in one step. After a fix, a fresh reader got all 58, including 12 it was not tuned on.
+- Tests caught that "while nobody died" was never applied.
+- gol.gg matched 24 of 25 objectives and 44 of 45 kills in one final. The official feed is missing the other two events.
+- No coach has reviewed the new components, and no sentence has been sent to the real model.
