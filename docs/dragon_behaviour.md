@@ -3,7 +3,9 @@
 The coach's question is how a team moved at dragon. A team can hold, turn and
 then retreat in one play. We keep the three phases in order and record each
 team separately. A kill or a dragon take is an outcome and never defines a turn.
-These experiments leave movement search and its rankings unchanged.
+These experiments leave drawing search and its rankings unchanged.
+The [tactic tree](tactics.md) uses these per-player measurements and optionally
+the multi-task predictions for sentence and offline JSON search.
 
 ## Run locally
 

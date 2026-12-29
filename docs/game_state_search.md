@@ -235,7 +235,7 @@ On a second look, the readers were right in 3 of the 8 misses and the other 5 co
 
 **Not covered:** approaches by one or two players, and Baron. Labels are in `artifacts/labels/`, which is not committed.
 
-**Follow-up.** The [dragon behaviour experiments](dragon_behaviour.md) use three phases within the existing 30 s search window. The first 300 labels remain separate. The experiments measure agreement with movement rules and prepare a fresh blind review. Search by drawing still has no tactic filter. [Search by sentence](text_search.md) uses these labels.
+**Follow-up.** The [dragon behaviour experiments](dragon_behaviour.md) use three phases within the existing 30 s search window. The first 300 labels remain separate. Search by drawing still has no tactic filter. [Search by sentence](text_search.md) and offline JSON queries can use the [tactic tree](tactics.md) to combine movement with starting conditions and later outcomes.
 
 ## Maybe later: team formation
 

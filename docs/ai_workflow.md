@@ -267,6 +267,12 @@ events. Start conditions now apply before pruning alternative sequences.
 Added a regression test for a missing player who could occupy either of two
 roles but cannot fill both. Added opt-in sentence checks for the JSON examples.
 
+Three blind AI reviewers assessed 32 fresh validation games. Recorded
+component coverage and agreement separately from tactic agreement in
+[the evaluation](tactics.md#checks-on-29-december-2026). The older review
+showed a gap on splits. The offline suite passed with 301 tests and the four
+live translation checks skipped.
+
 ## 28 December 2026: searching with a sentence
 
 **People decided**

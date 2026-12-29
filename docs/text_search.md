@@ -1,6 +1,9 @@
 # Search by sentence
 
-**Status:** Built on 28 December 2026, except that the language model has never been asked anything, because there is no key yet. See [Results](#results).
+**29 December 2026.** The [tactic tree](tactics.md) supports simultaneous
+components and overlapping tactics. Run `ghostline behaviour` and then
+`ghostline tactics` to build it. Use `ask --query` to search locally without a
+key. Live sentence translation remains unverified.
 
 ## Why
 
@@ -19,7 +22,7 @@ This adds a search box where a sentence finds the moments. Version 1 uses **only
 | May OpenRouter and the model's provider keep the sentence? | Yes. No privacy limits on routing |
 | What does "traded" usually mean? | Each side takes one: we took Baron while giving them dragon |
 | Where does the coach type it? | The viewer and the command line |
-| Are the tactic labels ready? | Assumed to work. They are being built separately, see [game-state search](game_state_search.md), step 4 |
+| How are tactics defined? | The [catalogue](tactics.md) describes each branch and the movement evidence it needs. Coaches have yet to review them. |
 
 ## How it works
 
@@ -43,7 +46,16 @@ The coach sees this above the results, so a misreading is visible:
 
 "Backed off and took Baron" has no "traded", so step 2 needs only our Baron.
 
-## What the current labels give
+## Results with the tactic tree
+
+The two-step back-off and trade above returned **9 matches and 36 possible**
+with measured components. The [three-step example](../queries/contest_disengage_trade.json)
+asks for a contest followed by disengaging and trading, with the enemy
+starting on three drakes. It returned **2 matches and 3 possible**.
+Each result includes movement counts, missing evidence and times. A
+contradiction excludes that phase even when another condition is unknown.
+
+## Earlier four-label baseline
 
 Measured on 28 December 2026 on every game, with `sequence.parquet` from `ghostline behaviour-trial --geometry-only`:
 
@@ -55,7 +67,7 @@ Measured on 28 December 2026 on every game, with `sequence.parquet` from `ghostl
 | We took Baron and they took dragon, with no tactic | 353 | 0 |
 | We held at dragon → we took dragon | 2,250 | 1,941 |
 
-So **the example finds nothing certain today**. `back_off` is rare: 54 of 30,235 movement phases. The main reason is missing positions: 17,206 phases have too few tracked players to label at all.
+The baseline confirmed no matches for the example. It labelled 54 of 30,235 movement phases as `back_off`. Missing positions left 17,206 phases with too few tracked players to label at all.
 
 Results come in two groups, never mixed:
 1. **Matches**: every part is confirmed.
@@ -63,7 +75,7 @@ Results come in two groups, never mixed:
 
 A visit whose last phase is `hold`, `turn` or `split` is never "possible" for a back-off search. A search for a tactic alone has no "possible" group, because nothing about those moments would be confirmed.
 
-The trained geometry models label more back-offs (184 to 216 phases) and give the example 1 match and 44 possible. They were trained to copy the movement rules and no person has checked them, so the rules are the default. `tactics` in `config.toml` switches between them.
+The trained geometry models label more back-offs (184 to 216 phases) and give the example 1 match and 44 possible. They were trained to copy the movement rules. For this baseline only, set `[ask].use_tree = false` and choose the label column with `[ask].tactics`.
 
 Labels cover train and validation games only, so searches with a tactic leave out the 288 newest games, and say so. Searches for objectives alone cover every game.
 
@@ -72,11 +84,11 @@ Labels cover train and validation games only, so searches with a tactic leave ou
 ### 1. The query and local search: new `src/ghostline/plays.py`
 
 - Pydantic `Query`:
-  - `steps`: in order. Each has `actions` (who, `hold`, `turn`, `back_off` or `split`, at dragon or Baron) and `taken` (kind, by `us`, `them`, `either` or `neither`). Everything in one step may happen in any order.
+  - `steps` in order. Each has `actions` (who, component or tactic, at dragon) and `taken` (kind, by `us`, `them`, `either` or `neither`). Tree actions in a step must share one phase. Takes can occur in either order.
   - `state`: team conditions, such as "enemy on three drakes".
   - `from_minute`, `to_minute`: a game-time range.
   - `ignored`: words that couldn't be searched.
-- `load_tactics(n)`: the **only** place that reads the tactic labels, from `artifacts/behaviour/<tactics_from>/sequence.parquet`. `[ask]` in `config.toml` names the folder and the column, so a better model is a settings change.
+- `load_tactics(n)` prefers `artifacts/tactics/sequence.parquet`. If absent or disabled, it reads the four original actions from `artifacts/behaviour/<tactics_from>/sequence.parquet`. A tree-only action then gives a build instruction.
 - `Plays(states, games, tactics).find(query)`: checks both sides of every game.
   - Each step must finish within `within_s` of the one before. Nothing crosses into another game.
   - Two starts that lead to the same ending count once, keeping a confirmed start over an unclear one, then the later. Plays of one game that start within `merge_s` (60 s) are one moment, as in the other searches.
@@ -104,6 +116,7 @@ Each play has its game, side, start and end. A later version can turn those into
 
 ```bash
 uv run ghostline ask "back off from dragon and traded for baron" -k 10 --series 20
+uv run ghostline ask --query queries/contest_disengage_trade.json
 ```
 
 It prints what was understood, then both groups with the time of each step.
@@ -150,7 +163,9 @@ Drawing plus text, team or player names, spawn timers, tactics at Baron, and fol
 | 5. Viewer | Works in Chrome with real games. The model's reply was a stand-in |
 | 6. Nothing else moved | All other tests pass. The top 10 for each of the 20 sketches are identical on 20 series |
 
-Until check 3 passes, we don't know how well sentences are understood. Coaches have not tried it.
+The live checks also cover three new sentences corresponding to the offline
+query examples. Until check 3 passes, we don't know how well sentences are
+understood. Coaches have not tried it.
 
 ## Needed first
 
