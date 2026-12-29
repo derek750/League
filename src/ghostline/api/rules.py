@@ -25,7 +25,7 @@ _INHIBITORS = {
     "blue": {"top": (1171, 3571), "mid": (3203, 3208), "bot": (3452, 1236)},
     "red": {"top": (11261, 13676), "mid": (11598, 11667), "bot": (13604, 11316)},
 }
-_NEXUS = {"blue": (1551, 1659), "red": (13142, 12964)}
+_NEXUS = {"blue": (1572, 1678), "red": (13243, 13235)}  # where the feed records them falling
 BUILDINGS = [
     *((f"{side}-tower-{name}", "tower", side, xy) for side, all_ in _TOWERS.items() for name, xy in all_.items()),
     *((f"{side}-inhibitor-{name}", "inhibitor", side, xy) for side, all_ in _INHIBITORS.items() for name, xy in all_.items()),

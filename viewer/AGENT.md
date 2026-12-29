@@ -72,9 +72,9 @@ Only about half of player-time is known. Replay glides a champion across a gap o
 
 **Camps:** the feed records scuttle kills but no other jungle camp. Camps count down to their first spawn, scuttles also after a recorded kill, and clicking a camp starts a timer that is drawn in a different colour as the coach's own. A camp with no countdown may or may not be up.
 
-**Gold and items:** gold is each player's own, from the feed. Items are rebuilt from item events and the patch's recipes, because the feed never says a part was used up. Against the games' final inventories (20 series) about 9 in 10 items match; items that change by themselves don't. Stats are an estimate from base stats, level and items. Without `ghostline art` there are no items or stats.
+**Gold and items:** gold is each player's own, from the feed. Items are rebuilt from item events and the patch's recipes, because the feed never says a part was used up. Against the games' final inventories (20 series) about 9 in 10 items match; items that change by themselves don't. Stats are an estimate from base stats, level and items; right-click a player card to see them. Without `ghostline art` there are no items or stats.
 
-In a mirrored result the terrain and pit labels are reflected along with the players.
+The replay map is never mirrored: blue is always bottom-left. When a search matched the red team, the coach's drawing is turned to match instead.
 
 ## What we can show
 

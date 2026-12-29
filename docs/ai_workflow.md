@@ -215,3 +215,13 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 ## 29 December: a smaller scoreboard
 
 - People asked for a scoreboard that takes less room, with icons for the counts. AI put each side on two lines, using the game's own icons fetched by `ghostline art`.
+
+## 29 December: a stat panel, and the red nexus
+
+- People asked for right-click on a player card to show their stats as the game does. AI added the panel, marked as an estimate.
+- People saw the red nexus was off centre. AI moved both to where the feed records them falling.
+
+## 29 December: one map orientation, camp spots and timers
+
+- People saw some search results flipped. Results now show the real map, and the drawing is turned to match.
+- AI put each camp dot and pit countdown in the middle of its clearing or pool, checked against the map picture, and gave jungle timers their own switch.
