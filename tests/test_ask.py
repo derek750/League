@@ -154,7 +154,10 @@ def test_the_key_may_be_in_the_env_file(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def client(demo_games, tmp_path, openrouter):
+def client(demo_games, tmp_path, openrouter, monkeypatch):
+    """The viewer's server with the label search, whichever one config.toml has."""
+    settings = config.load()
+    monkeypatch.setattr(config, "load", lambda: settings | {"ask": settings["ask"] | {"search": "labels"}})
     library = Library("demo")
     return TestClient(create_app(library, Finder(library), SceneStore(tmp_path)), base_url="http://127.0.0.1")
 
