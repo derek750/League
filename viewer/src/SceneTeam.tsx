@@ -5,13 +5,14 @@ type Props = { scene: Scene; team: Team; change: (scene: Scene) => void };
 
 /** One team's five places. Hidden players are left out of the search. */
 export function SceneTeam({ scene, team, change }: Props) {
+  const label = team === "us" ? "Blue" : "Red";
   const players = scene.players.filter((p) => p.team === team);
   const allHidden = players.length > 0 && players.every((p) => p.hidden);
   const at = (role: Role) => players.find((p) => p.role === role);
   return (
-    <section className={`team ${team}`} aria-label={team === "us" ? "Us" : "Them"}>
+    <section className={`team ${team}`} aria-label={label}>
       <h2>
-        {team === "us" ? "Us" : "Them"}
+        {label}
         {players.length > 0 && (
           <button className="quiet" onClick={() => change(setHidden(scene, players.map((p) => p.id), !allHidden))}>{allHidden ? "Show" : "Hide"}</button>
         )}

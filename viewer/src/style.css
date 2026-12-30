@@ -206,10 +206,11 @@ button.patch-label:hover { background: var(--raised); color: var(--ink); }
 
 .tools { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .tools .gap { flex: 1; }
-.options { display: flex; gap: 10px; }
-.options:empty { display: none; }
-.writing, .naming, .row { display: flex; gap: 6px; align-items: center; }
-.writing input, .naming input { flex: 1; min-width: 0; }
+.tools button.pen { display: inline-flex; gap: 7px; align-items: center; padding: 6px 12px; font-weight: 600; }
+.tools .pen span { width: 10px; height: 10px; border-radius: 50%; background: #ffe08a; }
+.tools .pen[aria-pressed="true"] { background: #393222; color: #ffe08a; border-color: #ffe08a; }
+.naming, .row { display: flex; gap: 6px; align-items: center; }
+.naming input { flex: 1; min-width: 0; }
 .row input { flex: 1; min-width: 0; max-width: 70px; }
 input[type="number"] { appearance: textfield; }
 .row select { flex: 1; min-width: 0; }
@@ -230,15 +231,11 @@ button.main:hover:not(:disabled) { background: #ff815f; }
 .sidebar .switch { margin-block: 6px; }
 .sidebar .switch button { padding: 7px 2px; white-space: nowrap; }
 .sidebar .switch button[aria-pressed="true"] { color: var(--accent); }
-.plan, .sidebar .search, .inspector { display: grid; gap: 12px; }
-.plan p, .inspector p { color: #beb9b2; font-size: 13px; }
+.plan, .sidebar .search { display: grid; gap: 12px; }
+.plan p { color: #beb9b2; font-size: 13px; }
 .plan .row { justify-content: space-between; }
 .plan .row input { margin-left: auto; }
 .notes textarea { min-width: 0; padding: 9px; background: var(--ground); resize: vertical; border-radius: 8px; line-height: 1.5; }
-.inspector { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px; gap: 8px; }
-.inspector h2 { display: flex; align-items: center; justify-content: space-between; }
-.inspector kbd { font: 12px system-ui; padding: 1px 5px; border: 1px solid #494540; border-radius: 4px; color: var(--soft); }
-.inspector .sub { color: var(--soft); font-size: 12px; }
 .sidebar .search { border-bottom: 1px solid var(--edge); padding-bottom: 14px; }
 .search input[type="checkbox"] { margin: 0 4px 0 0; vertical-align: middle; accent-color: var(--accent); }
 .search .row { flex-wrap: nowrap; }

@@ -343,42 +343,41 @@ function wave({ c, at }: Pen, w: Picture["waves"][number]): void {
   c.globalAlpha = 1;
 }
 
+// Round caps turn short dashes into dots. Keep the spacing across adjacent samples.
+const DOTS = [0.1, 5];
+
 function route(pen: Pen, points: Spot[], colour: string): void {
-  const { c, at } = pen;
+  const { c } = pen;
+  c.save();
   c.strokeStyle = colour;
   c.globalAlpha = 0.65;
   c.lineWidth = 2.5;
+  c.setLineDash(DOTS);
   line(pen, points);
   c.stroke();
-  c.beginPath();
-  c.arc(...at(points[0]), 4, 0, 2 * Math.PI);
-  c.stroke();
-  arrowHead(pen, points[points.length - 2], points[points.length - 1]);
-  c.globalAlpha = 1;
+  c.restore();
 }
 
-function arrowHead({ c, at }: Pen, from: Spot, to: Spot): void {
-  const [[x0, y0], [x, y]] = [at(from), at(to)];
-  const angle = Math.atan2(y - y0, x - x0);
-  c.beginPath();
-  c.moveTo(x - 10 * Math.cos(angle - 0.45), y - 10 * Math.sin(angle - 0.45));
-  c.lineTo(x, y);
-  c.lineTo(x - 10 * Math.cos(angle + 0.45), y - 10 * Math.sin(angle + 0.45));
-  c.stroke();
-}
-
-function trail(pen: Pen, { team, trail: lines }: Body): void {
-  const { c } = pen;
+function trail({ c, at }: Pen, { team, trail }: Body): void {
+  if (!trail.length) return;
+  c.save();
   c.strokeStyle = COLOURS[team];
   c.lineWidth = 2;
-  lines.forEach((l, i) => {
-    c.globalAlpha = 0.2 + (0.6 * (i + 1)) / lines.length;
-    c.setLineDash(l.observed ? [] : [2, 4]);
-    line(pen, [l.from, l.to]);
-    c.stroke();
-  });
-  c.setLineDash([]);
-  c.globalAlpha = 1;
+  c.setLineDash(DOTS);
+  for (const [i, segment] of trail.entries()) {
+    const previous = trail[i - 1];
+    if (!previous || previous.observed !== segment.observed) {
+      if (previous) c.stroke();
+      c.beginPath();
+      c.globalAlpha = segment.observed ? 0.75 : 0.4;
+      c.moveTo(...at(segment.from));
+    } else if (previous.to.u !== segment.from.u || previous.to.v !== segment.from.v) {
+      c.moveTo(...at(segment.from));
+    }
+    c.lineTo(...at(segment.to));
+  }
+  c.stroke();
+  c.restore();
 }
 
 const initials = (b: Body): string => (b.champion ? b.champion.replace(/[^A-Za-z]/g, "").slice(0, 2) : b.role ? LETTER[b.role] : "?");
@@ -467,26 +466,9 @@ function ward({ c, at }: Pen, w: Picture["wards"][number]): void {
 }
 
 function mark(pen: Pen, m: Mark): void {
-  const { c, at } = pen;
-  const points = m.points.map(([u, v]) => ({ u, v }));
-  const last = points[points.length - 1];
+  const { c } = pen;
   c.strokeStyle = INK;
   c.lineWidth = 3;
-  if (m.kind === "text") {
-    c.font = `700 15px ${FACE}`;
-    c.lineWidth = 4;
-    c.strokeStyle = "rgba(6,12,16,.9)";
-    c.strokeText(m.text, ...at(points[0]));
-    c.fillStyle = INK;
-    c.fillText(m.text, ...at(points[0]));
-  } else if (m.kind === "circle") {
-    const [[x, y], [x1, y1]] = [at(points[0]), at(last)];
-    c.beginPath();
-    c.arc(x, y, Math.hypot(x1 - x, y1 - y), 0, 2 * Math.PI);
-    c.stroke();
-  } else {
-    line(pen, points);
-    c.stroke();
-    if (m.kind === "arrow" && points.length > 1) arrowHead(pen, points[0], last);
-  }
+  line(pen, m.points.map(([u, v]) => ({ u, v })));
+  c.stroke();
 }

@@ -120,14 +120,14 @@ A field with no data is left out. It is never shown as zero.
 
 Each can be switched on or off, and the choice is remembered: champions, names, trails, last-seen markers, structures, objectives, minions (SIM), jungle camps (SIM), timers, ranges, grid, wards (user-placed), coaching marks, HUD panels, and each player or team.
 
-Choose **Analyze** at the right end of the replay bar to edit the next 30 seconds or the selected search window. **Macro plan** lets a coach redraw paths, set their duration and play them back. **Search games** compares visible players across matches and can exclude the source game. Open a result to watch it with the plan overlaid, then choose **Resume analysis** to keep editing.
+Choose **Analyze** at the right end of the replay bar to edit the next 30 seconds or the selected search window. **Macro plan** lets a coach draw yellow notes over dotted player paths. **Search games** compares visible players across matches and can exclude the source game. Open a result to watch it with the plan overlaid, then choose **Resume analysis** to keep editing.
 
 ## Editing
 
-- Drag champions, and draw or record a path with timing.
+- Draw freehand in yellow. Blue and Red identify the two teams. Replay and search comparisons show dotted player paths without arrowheads or coaching ink.
 - Add, remove, or change the role or champion of a player. At most five a side, one of each role.
 - Place wards, dummies and notes, and set objective and tower states.
-- Draw, label and erase over the map (see the next section).
+- Hold the middle mouse button to pan and scroll to zoom.
 - Undo and redo.
 - **Fork a clip:** open any real moment as an editable scene. The original never changes.
 
@@ -137,10 +137,8 @@ Looked at on 27 December 2026 (`map.riftkit.net`, version 2.0.1w). It is a stati
 
 | Feature | What we do with it | Phase |
 |---|---|---|
-| Freehand drawing | Coaching marks over a scene, or a copy of a clip. Ink is not searched. The path tool draws a player's route | 2 |
-| Shapes and text labels | Arrows, circles and labels on the map | 5 |
-| Eraser | Removes marks and placed objects, never recorded data | 2 |
-| One key per tool | `m` move, `p` path, `d` draw, `a` arrow, `c` circle, `t` text, `w` ward, `e` erase, `h` or the middle button pans. `Space` plays, because this is a replay tool | 2 |
+| Freehand drawing | Coaching marks over a scene, or a copy of a clip. Ink is not searched. | 2 |
+| Playback and drawing shortcuts | Space plays, Ctrl or Cmd + Z undoes a stroke and Shift with that shortcut redoes it | 2 |
 | Team lists with hide buttons | Hide one player or a whole team. A hidden player is left out of the search, and the UI says so | 2 |
 | Structures mini-map | Click towers and inhibitors on or off, with "all blue" and "all red". Replays set it from events | 5 |
 | Elemental rift | Switch the terrain by dragon type. Replays could set it from dragon events | 5 |

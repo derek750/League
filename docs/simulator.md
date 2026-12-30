@@ -1,6 +1,6 @@
 # Simulator: plan
 
-Status: Analyze supports drawing and playing routes with a duration set by the coach. The two-plan comparison and reward calculations below are planned.
+Status: Analyze plays recorded player paths and supports yellow freehand notes. Editing player routes, comparing plans and calculating rewards are planned.
 
 ## Goal
 

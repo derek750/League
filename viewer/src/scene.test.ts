@@ -58,6 +58,15 @@ describe("players", () => {
   });
 });
 
+test("only freehand strokes from a saved scene appear on the map", () => {
+  const ink = { kind: "ink" as const, points: [[0, 0], [1, 1]] as [number, number][], text: "", start: 2, end: null };
+  let scene = addMark(emptyScene(), ink);
+  for (const kind of ["arrow", "circle", "text"] as const) scene = addMark(scene, { ...ink, kind });
+  expect(marksAt(scene, 0)).toHaveLength(0);
+  expect(marksAt(scene, 3)).toEqual([scene.marks[0]]);
+  expect(scene.marks).toHaveLength(4);
+});
+
 test("the eraser takes marks and wards but never players", () => {
   let scene = addWard(withMid(), "us", "control", { u: 0.5, v: 0.5 });
   scene = addMark(scene, { kind: "ink", points: [[0, 0]], text: "", start: 5, end: null });

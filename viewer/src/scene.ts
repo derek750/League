@@ -149,7 +149,7 @@ export const toggleBuilding = (scene: Scene, id: string): Scene => ({
   buildings_down: scene.buildings_down.includes(id) ? scene.buildings_down.filter((b) => b !== id) : [...scene.buildings_down, id],
 });
 
-export const marksAt = (scene: Scene, t: number): Mark[] => scene.marks.filter((m) => m.start <= t && (m.end === null || t <= m.end));
+export const marksAt = (scene: Scene, t: number): Mark[] => scene.marks.filter((m) => m.kind === "ink" && m.start <= t && (m.end === null || t <= m.end));
 
 /** In a scene we are always blue. A clip where we were red has its building names swapped. */
 const asBlue = (id: string, view: Clip["view"]): string =>

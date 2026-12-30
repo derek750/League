@@ -190,8 +190,8 @@ export function App() {
             </div>
             {panel === "plan" ? (
               <section className="plan">
-                <h2>Plan a rotation</h2>
-                <p>Select Path and drag from a player. Press play to review the route.</p>
+                <h2>Draw a rotation</h2>
+                <p>Draw in yellow to mark a rotation. Search uses champion paths only.</p>
                 <label className="row">
                   Duration
                   <input type="number" min={1} max={LONGEST_S} value={scene.seconds} onChange={(e) => e.target.value && change(setSeconds(scene, Number(e.target.value)))} /> s
@@ -243,6 +243,7 @@ export function App() {
       </nav>
       {mode === "analyze" ? (
         <SceneView
+          showDrawings={() => { if (!layers.marks) toggleLayer("marks"); }}
           key={opened} scene={scene} buildings={buildings} layers={layers} art={art} vision={vision} controls={controls} change={change}
           source={source?.game.id === gameId ? source : null} cleared={gameId ? clears[gameId] : undefined} onCamp={markCamp}
           canUndo={history.past.length > 0} canRedo={history.future.length > 0}
