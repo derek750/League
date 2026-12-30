@@ -1,0 +1,240 @@
+{
+ "steps": [
+  {
+   "says": "one of us dies near dragon before it is taken",
+   "seconds": 0,
+   "drawings": [],
+   "taken": [
+    {
+     "kind": "kill",
+     "by": "them",
+     "count": 1,
+     "near": {
+      "u": 0.66,
+      "v": 0.3
+     },
+     "needed": true
+    }
+   ],
+   "state": [],
+   "timers": [
+    {
+     "monster": "dragon",
+     "low": 0,
+     "high": 60
+    }
+   ],
+   "present": []
+  },
+  {
+   "says": "the rest of us move away from dragon",
+   "seconds": 15,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.6,
+         "v": 0.25
+        },
+        {
+         "u": 0.45,
+         "v": 0.48
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.61,
+         "v": 0.29
+        },
+        {
+         "u": 0.47,
+         "v": 0.46
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.57,
+         "v": 0.27
+        },
+        {
+         "u": 0.43,
+         "v": 0.45
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.63,
+         "v": 0.23
+        },
+        {
+         "u": 0.46,
+         "v": 0.42
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.6,
+         "v": 0.25
+        },
+        {
+         "u": 0.4,
+         "v": 0.56
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.61,
+         "v": 0.29
+        },
+        {
+         "u": 0.41,
+         "v": 0.53
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.57,
+         "v": 0.27
+        },
+        {
+         "u": 0.42,
+         "v": 0.58
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.63,
+         "v": 0.23
+        },
+        {
+         "u": 0.44,
+         "v": 0.52
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.6,
+         "v": 0.25
+        },
+        {
+         "u": 0.45,
+         "v": 0.28
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.61,
+         "v": 0.29
+        },
+        {
+         "u": 0.44,
+         "v": 0.32
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.57,
+         "v": 0.27
+        },
+        {
+         "u": 0.42,
+         "v": 0.27
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.63,
+         "v": 0.23
+        },
+        {
+         "u": 0.47,
+         "v": 0.24
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [],
+   "state": [],
+   "timers": [],
+   "present": []
+  },
+  {
+   "says": "they take dragon",
+   "seconds": 0,
+   "drawings": [],
+   "taken": [
+    {
+     "kind": "dragon",
+     "by": "them",
+     "count": 1,
+     "near": null,
+     "needed": true
+    }
+   ],
+   "state": [],
+   "timers": [],
+   "present": []
+  }
+ ],
+ "from_minute": null,
+ "to_minute": null,
+ "ignored": []
+}

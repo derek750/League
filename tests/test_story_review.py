@@ -1,0 +1,114 @@
+"""The page to mark results by eye, on made-up results."""
+
+import json
+
+import numpy as np
+import polars as pl
+import pytest
+
+from ghostline import config, story_review as sr
+from ghostline.story_search import Found
+from test_story import LENGTH, AT_PIT, PAD, PIT, drawn, event, step, tell, took, world
+
+
+def play(game="a", start=100, end=150, view=0):
+    return Found(game, view, start, end, 0.5, [], 1.0)
+
+
+def test_one_moment_found_twice_is_marked_once_and_counts_for_both():
+    (both, other) = sr.gather({"embeddings": [play(), play("b")], "distances": [play(start=90, end=140)]})
+    assert both["found_by"] == {"embeddings": 1, "distances": 1} and other["found_by"] == {"embeddings": 2}
+    assert (both["start"], both["end"]) == (90, 150)
+    assert len(sr.gather({"embeddings": [play()], "distances": [play(start=151, end=200)]})) == 2
+
+
+def key(*found_by, stories="xy"):
+    return [{"id": f"r{i}", "story": stories[i % len(stories)], "found_by": dict.fromkeys(f, 1)} for i, f in enumerate(found_by)]
+
+
+A, B, C = sr.RANKINGS
+
+
+def marks(**by):
+    """Four marks for each ranking, two for each of two sentences."""
+    found = key(*[[r] for r in sr.RANKINGS for _ in range(4)])
+    return sr.compare({e["id"]: m for e, m in zip(found, [m for r in sr.RANKINGS for m in by[r]])}, found)
+
+
+@pytest.mark.parametrize("a, b, c, decision", [
+    (["useful"] * 4, ["partly"] * 4, ["not"] * 4, A),
+    (["useful", "useful", "useful", "partly"], ["useful"] * 4, ["not"] * 4, B),
+    (["useful"] * 4, ["useful"] * 4, ["not"] * 4, B),  # a tie keeps the simpler one
+    (["partly"] * 4, ["not"] * 4, ["partly"] * 4, "rethink"),  # no better than a random order
+])
+def test_the_rules_fixed_beforehand_decide(a, b, c, decision):
+    assert marks(**{A: a, B: b, C: c})["decision"] == decision
+
+
+def test_embeddings_must_win_more_sentences_than_they_lose():
+    found = key([A], [A], [B], [B], [C], [C])
+    even = {"r0": "useful", "r1": "not", "r2": "not", "r3": "partly", "r4": "not", "r5": "not"}
+    report = sr.compare(even, found)
+    assert report["sentences"] == {"x": {A: 1, B: 0, C: 0}, "y": {A: 0, B: 0.5, C: 0}}
+    assert report["decision"] == B  # 25 points ahead in all, but one sentence each
+
+
+def test_not_being_able_to_tell_is_left_out_and_nothing_is_decided_early():
+    found = key([A, B], [C])
+    report = sr.compare({"r0": "unsure"}, found)
+    assert report["rankings"][A] == {"marked": 0, "score": None, "useful": 0, "useful_range": None}
+    assert report["decision"] == "unfinished"
+
+
+@pytest.mark.parametrize("answers", [{}, [], {"r9": "useful"}, {"r0": "yes"}])
+def test_answers_that_do_not_belong_are_refused(answers):
+    with pytest.raises(ValueError):
+        sr.compare(answers, key([A]))
+
+
+def shown(view=0, **change):
+    stories = world([event(320, "kill", target="r1"), event(350, "dragon", "B")], walks=[AT_PIT])
+    acts = pl.DataFrame([(320, "kill", 6), (LENGTH + PAD, "kill", 0)], orient="row", schema=["row", "kind", "slot"])
+    entry = {"id": "r001", "sentence": "take <dragon>", "game": "a", "view": view, "start": 300, "end": 350,
+             "found_by": {A: 1}, "story": "secret_name"} | change  # fmt: skip
+    return sr.moment(entry, stories, acts, [f"Champ{i}" for i in range(10)], 0, LENGTH - 1)
+
+
+def test_a_moment_shows_what_happened_from_our_side():
+    ours, theirs = shown(), shown(view=1)
+    lead = config.load()["story"]["clip_lead_s"]
+    assert ours["start"] == 300 - lead and len(ours["frames"]) == 50 + 2 * lead + 1
+    assert ours["events"] == [(320, "Enemy jungle died"), (350, "We took dragon")]
+    assert theirs["events"] == [(320, "Our jungle died"), (350, "They took dragon")]
+    assert ours["champions"][0] == "Champ0" and theirs["champions"][0] == "Champ5"
+    assert not {"found_by", "story", "game", "view"} & set(ours)
+
+
+def test_a_clip_stays_inside_the_game_and_is_not_endless():
+    assert shown(start=2, end=20)["start"] == 0
+    assert len(shown(start=900, end=LENGTH - 1)["frames"]) == 104 + 1
+    assert len(shown(start=0, end=900)["frames"]) == sr.LONGEST + 1
+
+
+def test_the_page_never_says_which_ranking_found_a_moment(tmp_path):
+    sr.write_page(tmp_path / "index.html", [shown()])
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert not [w for w in (*sr.RANKINGS, "secret_name", "@DATA@", "@KEY@", "@GROUND@", "@ROLES@") if w in page]
+    assert "<dragon>" not in page and r"\u003cdragon>" in page
+
+
+def test_training_games_are_used_only_when_too_few_others_match(monkeypatch):
+    events, story = [event(420, "dragon", "B")], tell(drawn(PIT), step(taken=[took("dragon")]))
+    stories = world(events, events, walks=[AT_PIT])  # a is a training game, b a validation one
+    rankers = {name: sr.story_search.story_rank.Shuffled(i) for i, name in enumerate(sr.RANKINGS)}
+    games = lambda: {e["game"] for e in sr.pick(stories, rankers, {"s": ("text", story)}, 5, 1)}
+    assert games() == {"a", "b"}
+    monkeypatch.setattr(sr, "ENOUGH", 1)
+    assert games() == {"b"}
+
+
+def test_every_sentence_has_a_story():
+    root = config.ROOT / "stories"
+    wanted = sr.load_stories(root)
+    assert set(wanted) == {p.stem for p in root.glob("*.json")} and len({text for text, _ in wanted.values()}) == len(wanted)
+    assert json.dumps(list(wanted)) and np.all([len(text) <= config.load()["ask"]["longest"] for text, _ in wanted.values()])

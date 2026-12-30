@@ -1,0 +1,212 @@
+{
+ "steps": [
+  {
+   "says": "several of them go to the bot side for one or two of us",
+   "seconds": 20,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.88,
+         "v": 0.15
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.8,
+         "v": 0.3
+        },
+        {
+         "u": 0.88,
+         "v": 0.2
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.85,
+         "v": 0.35
+        },
+        {
+         "u": 0.9,
+         "v": 0.22
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.92,
+         "v": 0.4
+        },
+        {
+         "u": 0.91,
+         "v": 0.25
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.75,
+         "v": 0.08
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.8,
+         "v": 0.1
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.84,
+         "v": 0.14
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.88,
+         "v": 0.18
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.8,
+         "v": 0.2
+        },
+        {
+         "u": 0.8,
+         "v": 0.12
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.92,
+         "v": 0.45
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.75,
+         "v": 0.6
+        },
+        {
+         "u": 0.88,
+         "v": 0.5
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.8,
+         "v": 0.7
+        },
+        {
+         "u": 0.92,
+         "v": 0.55
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.93,
+         "v": 0.7
+        },
+        {
+         "u": 0.93,
+         "v": 0.55
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [],
+   "state": [],
+   "timers": [],
+   "present": []
+  },
+  {
+   "says": "we take Baron",
+   "seconds": 0,
+   "drawings": [],
+   "taken": [
+    {
+     "kind": "baron",
+     "by": "us",
+     "count": 1,
+     "near": null,
+     "needed": true
+    }
+   ],
+   "state": [],
+   "timers": [],
+   "present": [
+    {
+     "who": "them",
+     "role": null,
+     "area": "baron",
+     "low": 0,
+     "high": 1
+    }
+   ]
+  }
+ ],
+ "from_minute": null,
+ "to_minute": null,
+ "ignored": []
+}

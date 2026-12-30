@@ -70,6 +70,17 @@ def main() -> None:
     source.add_argument("--query", type=Path, metavar="PATH", help="search a strict JSON query offline")
     question.add_argument("-k", type=int, default=10, help="how many moments to show in each group")
     question.add_argument("--series", type=int, help="search the small sample with this many series")
+    tell = steps.add_parser("find", help="find plays by a story file: facts, and drawings in order")
+    tell.add_argument("story", type=Path, help="story JSON file, such as those in stories/")
+    tell.add_argument("-k", type=int, default=10, help="how many moments to show")
+    tell.add_argument("--rank-by", choices=("embeddings", "distances", "shuffled"), help="instead of the setting in config.toml")
+    tell.add_argument("--split", choices=("train", "validation", "test"), help="only these games")
+    tell.add_argument("--series", type=int, help="search the small sample with this many series")
+    vectors = steps.add_parser("vectors", help="embed every window ahead of time, so searches don't wait. It can be stopped and resumed")
+    vectors.add_argument("--series", type=int, help="use the small sample with this many series")
+    marks = steps.add_parser("story-review", help="make a local page to mark results by eye, or score your answers")
+    marks.add_argument("--series", type=int, help="use the small sample with this many series")
+    marks.add_argument("--answers", type=Path, help="the file the page downloaded")
     args = parser.parse_args()
 
     if args.step == "profile":
@@ -114,6 +125,25 @@ def main() -> None:
             except (OSError, ValueError) as error:
                 question.error(str(error))
         ask.run(query, args.k, args.series)
+    elif args.step == "find":
+        from ghostline import story, story_search
+
+        try:
+            wanted = story.parse(args.story.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as error:
+            tell.error(str(error))
+        story_search.run(wanted, args.k, args.series, args.rank_by, args.split)
+    elif args.step == "story-review":
+        from ghostline import story_review
+
+        if args.answers:
+            story_review.grade(args.series, args.answers)
+        else:
+            story_review.pack(args.series)
+    elif args.step == "vectors":
+        from ghostline import story_rank
+
+        story_rank.prepare(args.series)
     elif args.step == "progress":
         from ghostline import progress as view
 

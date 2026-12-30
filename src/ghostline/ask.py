@@ -7,7 +7,7 @@ from functools import lru_cache
 
 import httpx
 import polars as pl
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from ghostline import config, gamestate, tactics
 from ghostline.plays import Play, Plays, Query, describe, load_areas, load_tactics
@@ -109,23 +109,28 @@ class AskError(Exception):
 
 def read(sentence: str) -> Query:
     """The query a sentence describes. A sentence already read is remembered."""
+    return _read(tidy(sentence))
+
+
+def tidy(sentence: str) -> str:
+    """The sentence without extra spaces, if it is one that may be sent."""
     sentence, longest = " ".join(sentence.split()), config.load()["ask"]["longest"]
     if not sentence:
         raise ValueError("Describe a play first, such as: back off from dragon and traded for baron")
     if len(sentence) > longest:
         raise ValueError(f"Keep it under {longest} characters. This has {len(sentence)}.")
-    return _read(sentence)
+    return sentence
 
 
-def body(sentence: str) -> dict:
+def body(sentence: str, instructions: str = INSTRUCTIONS, form: type[BaseModel] = Query, **limits) -> dict:
     """Everything that is sent."""
-    s = config.load()["ask"]
+    s = config.load()["ask"] | limits
     return {
         "model": s["model"],
-        "messages": [{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": sentence}],
+        "messages": [{"role": "system", "content": instructions}, {"role": "user", "content": sentence}],
         "response_format": {
             "type": "json_schema",
-            "json_schema": {"name": "query", "strict": True, "schema": Query.model_json_schema()},
+            "json_schema": {"name": form.__name__.lower(), "strict": True, "schema": form.model_json_schema()},
         },
         "provider": {"require_parameters": True},  # skip providers that would ignore the schema
         "reasoning": {"effort": s["effort"]},
@@ -135,25 +140,29 @@ def body(sentence: str) -> dict:
 
 @lru_cache(maxsize=256)
 def _read(sentence: str) -> Query:
+    return send(body(sentence), Query)
+
+
+def send[Form: BaseModel](request: dict, form: type[Form], timeout_s: float | None = None) -> Form:
+    """The model's answer, as the form asked for. Every failure is explained, and none quotes the key."""
     key = config.setting(KEY)
     if not key:
         raise AskError(f"Searching with a sentence needs an OpenRouter key. Add {KEY}=... to the .env file.", 503)
     if not key.isascii() or not key.isprintable():
         raise AskError(PROBLEMS[401])  # it can't be sent, and the error would quote it
+    timeout_s = timeout_s or config.load()["ask"]["timeout_s"]
     try:
-        response = httpx.post(
-            URL, json=body(sentence), headers={"Authorization": f"Bearer {key}"}, timeout=config.load()["ask"]["timeout_s"]
-        )
+        response = httpx.post(URL, json=request, headers={"Authorization": f"Bearer {key}"}, timeout=timeout_s)
     except httpx.TimeoutException:
         raise AskError(PROBLEMS[408], 504) from None
     except httpx.HTTPError:
         raise AskError("Couldn't reach OpenRouter. Searching with a sentence needs the internet.") from None
     if response.status_code != 200:
         raise AskError(PROBLEMS.get(response.status_code, f"OpenRouter refused the request ({response.status_code})."))
-    return _query(response)
+    return _answer(response, form)
 
 
-def _query(response: httpx.Response) -> Query:
+def _answer[Form: BaseModel](response: httpx.Response, form: type[Form]) -> Form:
     """The answer, checked here too: not every provider holds the model to the schema."""
     try:
         answer = response.json()
@@ -164,7 +173,7 @@ def _query(response: httpx.Response) -> Query:
             raise AskError("The language model declined to read that. Try other words.")
         if choice.get("finish_reason") == "length":
             raise AskError("The language model ran out of room. Try a shorter sentence.")
-        return Query.model_validate_json(choice["message"]["content"])
+        return form.model_validate_json(choice["message"]["content"])
     except (ValidationError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         raise AskError("The language model's answer made no sense. Try again, or use other words.") from None
 

@@ -1,0 +1,265 @@
+{
+ "steps": [
+  {
+   "says": "most of them are mid while one or two of us push a side lane",
+   "seconds": 30,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.48,
+         "v": 0.48
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.5,
+         "v": 0.5
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.47,
+         "v": 0.51
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.51,
+         "v": 0.47
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.1,
+         "v": 0.78
+        },
+        {
+         "u": 0.18,
+         "v": 0.92
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.44,
+         "v": 0.45
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.47,
+         "v": 0.47
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.46,
+         "v": 0.43
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.49,
+         "v": 0.49
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.88,
+         "v": 0.12
+        },
+        {
+         "u": 0.92,
+         "v": 0.28
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.48,
+         "v": 0.48
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.5,
+         "v": 0.5
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.47,
+         "v": 0.51
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.25,
+         "v": 0.92
+        },
+        {
+         "u": 0.34,
+         "v": 0.93
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.22,
+         "v": 0.9
+        },
+        {
+         "u": 0.32,
+         "v": 0.92
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.48,
+         "v": 0.48
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.5,
+         "v": 0.5
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.47,
+         "v": 0.51
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.92,
+         "v": 0.28
+        },
+        {
+         "u": 0.93,
+         "v": 0.38
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.9,
+         "v": 0.26
+        },
+        {
+         "u": 0.92,
+         "v": 0.36
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [
+    {
+     "kind": "tower",
+     "by": "us",
+     "count": 1,
+     "near": null,
+     "needed": false
+    }
+   ],
+   "state": [],
+   "timers": [],
+   "present": []
+  }
+ ],
+ "from_minute": null,
+ "to_minute": null,
+ "ignored": []
+}

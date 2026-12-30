@@ -1,0 +1,432 @@
+"""Find the plays a story describes, by following each game forward.
+
+No clip is judged alone. Facts say where a play can be: who took what, and the state of the game.
+The steps are then lined up along the game, each up to within_s after the one before, wherever
+they fit best together. Drawings only decide the order of the results.
+"""
+
+from dataclasses import dataclass, fields
+
+import numpy as np
+import polars as pl
+
+from ghostline import config, gamestate, situation, story_rank, tactics
+from ghostline.geometry import mirror_uv
+from ghostline.plays import TAKES, _situation, _where, load_areas, presence_votes
+from ghostline.search import clock
+from ghostline.story import PLACED, Step, Story, Take, describe, only_nobody, sketches, tidy
+from ghostline.story_rank import STEP
+from ghostline.windows import MISSING, Timeline, folder
+
+NEVER = np.iinfo(np.int64).max // 4  # a row no game reaches
+WHO = {"us": "We", "them": "They"}
+
+
+def best_ahead(values: np.ndarray, reach: int) -> tuple[np.ndarray, np.ndarray]:
+    """For each place, the largest of it and the next `reach` values, and where that is. The first wins a tie.
+
+    Windows are doubled until two of them, overlapping, cover the whole reach.
+    """
+    best, at, size = values.copy(), np.arange(len(values)), 1
+
+    def join(shift: int) -> None:
+        later = np.flatnonzero(best[shift:] > best[:-shift]) if 0 < shift < len(best) else np.zeros(0, np.int64)
+        best[later], at[later] = best[later + shift], at[later + shift]
+
+    while size * 2 <= reach + 1:
+        join(size)
+        size *= 2
+    join(reach + 1 - size)
+    return best, at
+
+
+@dataclass(frozen=True)
+class Found:
+    """One play, in game seconds."""
+
+    game: str
+    view: int  # 0 if blue is "us", 1 if red is
+    start: int
+    end: int
+    score: float | None  # 0 to 1, higher fits better. None if the story has nothing to rank by
+    steps: list[str]  # "21:14 · Both teams close to dragon"
+    seen: float  # share of player-time with a known position
+
+
+@dataclass
+class _Part:
+    """One step over every second of every game, from one side. Rows are the second it starts."""
+
+    step: Step
+    score: np.ndarray  # what it adds, or -inf where it can't start
+    end: np.ndarray  # when it is over
+    after: np.ndarray  # the first second the next step may start
+    reach: int  # and how many seconds after that it still may
+    drawn: np.ndarray | None = None  # how well the drawing fits
+    total: np.ndarray | None = None  # the best this step and all later ones can add up to
+    then: np.ndarray | None = None  # where the next step starts, in that best play
+
+
+class Stories:
+    """Every game on this computer."""
+
+    def __init__(
+        self, timeline: Timeline, states: gamestate.Situations, games: pl.DataFrame,
+        areas: np.ndarray | None = None, places: pl.DataFrame | None = None,
+    ) -> None:  # fmt: skip
+        """places is where kills and buildings fell: row, kind, side that did it, u and v."""
+        self.timeline, self.states, self.areas, self.places = timeline, states, areas, places
+        self.games = games.sort("offset")
+        self.offsets = self.games["offset"].to_numpy()
+        gained = np.diff(states.taken, axis=0, prepend=states.taken[:1] * 0)
+        self.takes = {
+            (kind, side): np.repeat(np.flatnonzero(gained[:, i, side]), gained[gained[:, i, side] > 0, i, side])
+            for i, kind in enumerate(gamestate.TAKEN) for side in (0, 1)
+        }  # fmt: skip
+
+    def find(self, story: Story, ranker, k: int | None = None, split: str | tuple[str, ...] | None = None) -> list[Found]:
+        """The plays with the right facts, best fit first. k stops early. split keeps to those games, by one name or several."""
+        steps, nobody = [], []
+        for step in tidy(story):
+            if only_nobody(step):
+                nobody[-1] += step.taken
+            else:
+                steps.append(step)
+                nobody.append([])
+        if any(s.present for s in steps) and self.areas is None:
+            raise ValueError("Where players were hasn't been worked out here yet. Run ghostline tactics.")
+        if any(t.near for s in steps for t in s.taken) and self.places is None:
+            raise ValueError("Where kills happened isn't here. Run ghostline clean.")
+        games = self._games(steps, split)
+        return _Search(self, games).find(steps, nobody, story, ranker, k) if len(games) else []
+
+    def _games(self, steps: list[Step], split: str | tuple[str, ...] | None) -> np.ndarray:
+        """The games asked for in which everything needed was taken by someone. The rest can't match."""
+        keep = np.ones(len(self.offsets), bool)
+        if split is not None:
+            keep &= self.games["split"].is_in([split] if isinstance(split, str) else list(split)).to_numpy()
+        for t in (t for s in steps for t in s.taken if t.needed and t.by != "neither"):
+            rows = np.concatenate([self.takes[t.kind, side] for side in (0, 1)])
+            keep &= np.bincount(np.searchsorted(self.offsets, rows, "right") - 1, minlength=len(keep)) >= t.count
+        return np.flatnonzero(keep)
+
+
+class _Search:
+    """One search, over some of the games laid end to end. Rows here are its own, and `source` has the original ones."""
+
+    def __init__(self, stories: Stories, games: np.ndarray) -> None:
+        full = stories.states
+        ends = np.append(stories.offsets[1:], len(full.last))
+        self.lengths, self.stories, self.kept = (ends - stories.offsets)[games], stories, games
+        self.offsets = np.concatenate([[0], np.cumsum(self.lengths)[:-1]])
+        shift = np.repeat(stories.offsets[games] - self.offsets, self.lengths)
+        self.rows = np.arange(len(shift))
+        self.shift, self.source = shift, self.rows + shift
+        cut = {f.name: getattr(full, f.name)[self.source] for f in fields(full) if f.name not in ("taken", "last")}
+        self.states = gamestate.Situations(**cut, taken=full.taken, last=full.last[self.source] - shift)
+        self.offset = self.rows - self.states.second  # the first row of each row's game
+        self.inside = self.states.alive[:, 0] != gamestate.UNKNOWN
+        self.areas = None if stories.areas is None else np.asarray(stories.areas)[self.source]
+        self.takes = {key: self._here(rows)[0] for key, rows in stories.takes.items()}
+
+    def _here(self, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Original rows as rows of this search, and which of them are in it."""
+        game = np.searchsorted(self.stories.offsets, rows, "right") - 1
+        at = np.full(len(self.stories.offsets), -1)
+        at[self.kept] = np.arange(len(self.kept))
+        inside = at[game] >= 0
+        place = at[game[inside]]
+        return rows[inside] - self.stories.offsets[game[inside]] + self.offsets[place], inside
+
+    def find(self, steps: list[Step], nobody: list[list[Take]], story: Story, ranker, k: int | None) -> list[Found]:
+        allowed = self.inside & self._minutes(story)
+        views = [self._parts(steps, nobody, allowed, ranker, view) for view in (0, 1)]
+        return self._distinct(views, k)
+
+    def _minutes(self, story: Story) -> np.ndarray:
+        second, keep = self.states.second, np.ones(len(self.rows), bool)
+        if story.from_minute is not None:
+            keep &= second >= story.from_minute * 60
+        if story.to_minute is not None:
+            keep &= second <= story.to_minute * 60
+        return keep
+
+    def _parts(self, steps: list[Step], nobody: list[list[Take]], allowed: np.ndarray, ranker, view: int) -> list[_Part]:
+        parts = [self._part(step, after, view) for step, after in zip(steps, nobody)]
+        first = parts[0]
+        first.score[~allowed] = -np.inf
+        if not any(s.drawings or s.taken for s in steps):
+            # Nothing happens, so a play is where the situation begins. One that already held counts from the
+            # first second asked for.
+            holds = np.isfinite(first.score) & (self._presence(first.step, view) == 1)
+            first.score[~(holds & ~np.concatenate([[False], holds[:-1]]))] = -np.inf
+        # Work out where the facts allow each step before comparing any drawing, which is the slow part.
+        self._line_up(parts)
+        possible = self._possible(parts)
+        for part, rows in zip(parts, possible):
+            if part.step.drawings:
+                part.drawn = np.zeros(len(self.rows), np.float32)
+                part.drawn[rows] = ranker.fit(sketches(part.step), self.source[rows], view)
+                part.score += part.drawn
+        self._line_up(parts)
+        return parts
+
+    def _part(self, step: Step, nobody: list[Take], view: int) -> _Part:
+        """Where the facts of one step allow it to start, and what else about it fits."""
+        c, last = config.load()["story"], self.states.last
+        length, slack = step.seconds if step.drawings else 0, c["slack_s"] if step.drawings else 0
+        ok = self.inside & situation.fits(self.states, _situation(step.state), view)
+        for t in step.timers:
+            ok &= self._timer(t)
+        needed = [t for t in step.taken if t.needed and t.by != "neither"]
+        if step.drawings:
+            ok &= (self.states.second % STEP == 0) & (self.rows + length <= last)
+            end, after = self.rows + length, self.rows + (length + 1) // 2  # the next step may already be under way
+            if needed:
+                done = self._finish(needed, np.maximum(self.rows - slack, self.offset), ok, view)
+                ok &= done <= end + slack
+                end, after = np.maximum(end, np.where(ok, done, 0)), np.maximum(after, np.where(ok, done, 0) + 1)
+        elif needed:
+            begins = np.zeros(len(ok), bool)
+            for t in needed:
+                for side in self._sides(t.by, view):
+                    begins[self.takes[t.kind, side]] = True
+            ok &= begins
+            end = self._finish(needed, self.rows, ok, view)
+            ok &= end <= self.rows + c["within_s"]
+            end = np.where(ok, end, self.rows)
+            after = end + 1  # one event never counts for two steps
+        else:
+            end = after = self.rows
+        end = np.minimum(end, np.maximum(last, self.rows))
+        for t in step.taken:
+            if t.by == "neither":
+                until = np.minimum(end + (slack if step.drawings else c["within_s"]), last)
+                ok &= self._count(t, self.rows - slack - 1, until, view) == 0
+        for t in nobody:
+            ok &= self._count(t, end, np.minimum(end + c["within_s"], last), view) == 0
+        score = np.zeros(len(ok), np.float32)
+        for t in step.taken:
+            if t.near:
+                score += self._nearness(t, self.rows - slack, end + slack, view)
+            elif not t.needed and t.by != "neither":
+                score += self._count(t, self.rows - slack - 1, np.minimum(end + slack, last), view) >= t.count
+        if step.present:
+            score += self._during(self._presence(step, view), length) * len(step.present)
+        score[~ok] = -np.inf
+        return _Part(step, score, end, np.minimum(after, len(ok) - 1), c["within_s"] + (length // 2 if step.drawings else 0))
+
+    def _timer(self, t) -> np.ndarray:
+        i = gamestate.MONSTERS.index(t.monster)
+        status, wait = self.states.status[:, i], self.states.timer[:, i]
+        ok = (status == gamestate.UPCOMING) & (wait >= max(t.low, 1)) & (wait <= t.high)
+        return ok | (status == gamestate.ALIVE) if t.low == 0 else ok
+
+    def _sides(self, by: str, view: int) -> tuple[int, ...]:
+        return {"us": (view,), "them": (1 - view,)}.get(by, (0, 1))
+
+    def _finish(self, takes: list[Take], first: np.ndarray, where: np.ndarray, view: int) -> np.ndarray:
+        """The second by which everything asked for has been taken, counting from `first`. Nothing counts twice."""
+        where = np.flatnonzero(where)
+        first, out = first[where], np.full(len(self.rows), NEVER)
+        done = first.astype(np.int64)
+        for kind in {t.kind for t in takes}:
+            want = {by: sum(t.count for t in takes if t.kind == kind and t.by == by) for by in ("us", "them", "either")}
+            for by in ("us", "them", "either"):
+                count = sum(want.values()) if by == "either" else want[by]
+                if not want[by]:
+                    continue
+                rows = np.sort(np.concatenate([self.takes[kind, side] for side in self._sides(by, view)]))
+                at = np.searchsorted(rows, first, "left") + count - 1
+                done = np.maximum(done, np.append(rows, NEVER)[np.minimum(at, len(rows))])
+        out[where] = np.where(done <= self.states.last[where], done, NEVER)
+        return out
+
+    def _count(self, t: Take, before: np.ndarray, until: np.ndarray, view: int) -> np.ndarray:
+        """How many of these were taken after `before`, up to and including `until`, in the same game."""
+        i, before = gamestate.TAKEN.index(t.kind), np.maximum(before, self.offset - 1)
+        out = np.zeros(len(self.rows), np.int32)
+        for side in self._sides(t.by, view):
+            total = self.states.taken[:, i, side]  # counted over the original rows
+            since = before + self.shift
+            out += total[np.minimum(until, len(self.rows) - 1) + self.shift] - np.where(since >= 0, total[np.maximum(since, 0)], 0)
+        return out
+
+    def _nearness(self, t: Take, first: np.ndarray, until: np.ndarray, view: int) -> np.ndarray:
+        """1 if one of these happened right where the coach put it, down to 0 at near_reach."""
+        u, v = mirror_uv(t.near.u, t.near.v) if view else (t.near.u, t.near.v)
+        there = self.stories.places.filter(pl.col("kind") == t.kind, pl.col("side").is_in(self._sides(t.by, view))).sort("row")
+        rows, inside = self._here(there["row"].to_numpy())
+        there = there.filter(inside)
+        away = np.hypot(there["u"].to_numpy() - u, there["v"].to_numpy() - v)
+        worth = np.append(np.clip(1 - away / config.load()["story"]["near_reach"], 0, 1), 0).astype(np.float32)
+        a = np.searchsorted(rows, np.maximum(first, self.offset), "left")
+        b = np.searchsorted(rows, np.minimum(until, self.states.last), "right")
+        best = np.maximum.reduceat(worth, np.stack([a, np.maximum(b, a)], 1).ravel())[::2]
+        return np.where(b > a, best, 0)
+
+    def _presence(self, step: Step, view: int) -> np.ndarray:
+        """Per second: the share of `present` that holds. Too few positions to tell counts as half."""
+        if not step.present:
+            return np.ones(len(self.rows), np.float32)
+        worth = {tactics.YES: 1.0, tactics.UNKNOWN: 0.5, tactics.NO: 0.0}
+        votes = [presence_votes(self.areas, p, slice(None), view)[0] for p in step.present]
+        return np.mean([np.select([v == k for k in worth], list(worth.values())) for v in votes], 0).astype(np.float32)
+
+    def _during(self, values: np.ndarray, length: int) -> np.ndarray:
+        """The average over the seconds a step lasts."""
+        total = np.concatenate([[0.0], np.cumsum(values, dtype=np.float64)])
+        until = np.minimum(self.rows + length, len(values) - 1) + 1
+        return ((total[until] - total[self.rows]) / (until - self.rows)).astype(np.float32)
+
+    def _line_up(self, parts: list[_Part]) -> None:
+        """From the last step to the first: the best play that starts at each second with each step."""
+        ahead = None
+        for part in reversed(parts):
+            part.total = part.score
+            if ahead is not None:
+                value, at = self._best_within(ahead, part.reach)
+                part.then = at[part.after]
+                same = self.states.last[part.then] == self.states.last
+                part.total = np.where(same, part.score + value[part.after], -np.inf).astype(np.float32)
+            ahead = part.total
+
+    def _best_within(self, total: np.ndarray, reach: int) -> tuple[np.ndarray, np.ndarray]:
+        """For each second, the best of it and the next `reach`, and where that is.
+
+        Games are pad_s apart. The first seconds of a game are out of reach of a play that
+        started in it, so they are hidden from the game before.
+        """
+        total = np.where(self.states.second < reach - config.load()["windows"]["pad_s"] + 1, -np.inf, total)
+        return best_ahead(total, reach)
+
+    def _possible(self, parts: list[_Part]) -> list[np.ndarray]:
+        """The rows at which each step can be part of a whole play."""
+        reached, out = np.isfinite(parts[0].total), []
+        for i, part in enumerate(parts):
+            rows = np.flatnonzero(reached & np.isfinite(part.total))
+            out.append(rows)
+            if i + 1 < len(parts):
+                edges = np.zeros(len(self.rows) + 1, np.int64)
+                np.add.at(edges, part.after[rows], 1)
+                np.add.at(edges, np.minimum(part.after[rows] + part.reach + 1, len(self.rows)), -1)
+                reached = np.cumsum(edges[:-1]) > 0
+        return out
+
+    def _distinct(self, views: list[list[_Part]], k: int | None) -> list[Found]:
+        """One result for each moment: the best start, of plays in one game that overlap or start close together."""
+        near, asked = config.load()["search"]["merge_s"], self._asked(views[0])
+        starts, sides, ends, totals = [], [], [], []
+        for view, parts in enumerate(views):
+            rows = np.flatnonzero(np.isfinite(parts[0].total))
+            end, at = parts[0].end[rows], rows
+            for before, part in zip(parts, parts[1:]):
+                at = before.then[at]
+                end = np.maximum(end, part.end[at])
+            starts, sides = [*starts, rows], [*sides, np.full(len(rows), view)]
+            ends, totals = [*ends, end], [*totals, parts[0].total[rows]]
+        start, side, end, total = (np.concatenate(x) for x in (starts, sides, ends, totals))
+        # Best first, then newer games, then the start closest to what happened.
+        order = np.lexsort((-start, self.states.newest[start], -np.round(total, 4)))
+        kept, out = {}, []
+        for i in order.tolist():
+            a, b = int(start[i]), int(end[i])
+            game = int(np.searchsorted(self.offsets, a, "right")) - 1
+            others = kept.setdefault(game, [])
+            if any(a <= d and c <= b or abs(a - c) < near for c, d in others):
+                continue
+            others.append((a, b))
+            out.append(self._told(views[side[i]], int(side[i]), game, a, b, total[i] / asked if asked else None))
+            if len(out) == k:
+                break
+        return out
+
+    @staticmethod
+    def _asked(parts: list[_Part]) -> int:
+        """How many things a play is ranked by. Each counts the same."""
+        steps = [p.step for p in parts]
+        soft = lambda t: t.near is not None or (not t.needed and t.by != "neither")  # noqa: E731
+        return sum(bool(s.drawings) + sum(map(soft, s.taken)) + len(s.present) for s in steps)
+
+    def _told(self, parts: list[_Part], view: int, game: int, start: int, end: int, score: float | None) -> Found:
+        """The play as a story, with the numbers it really had."""
+        first, lines, at = int(self.offsets[game]), [], start
+        top = config.load()["story"]["top_share"]
+        for i, part in enumerate(parts):
+            step, until = part.step, int(part.end[at])
+            if step.drawings or not step.taken:
+                text = step.says
+                if part.drawn is not None:
+                    text += f" (closer to the drawing than {1 - top ** float(part.drawn[at]):.1%} of moments)"
+                lines.append((at, text))
+            slack = config.load()["story"]["slack_s"] if step.drawings else 0
+            for t in {(t.kind, side) for t in step.taken if t.by != "neither" for side in self._sides(t.by, view)}:
+                rows = self.takes[t]
+                for row in rows[(rows >= max(at - slack, first)) & (rows <= until + slack)].tolist():
+                    lines.append((row, f"{WHO['us' if t[1] == view else 'them']} {TAKES[t[0]]}"))
+            lines += [(at, _where(p)) for p in step.present]
+            if i + 1 < len(parts):
+                at = int(part.then[at])
+        within = lambda rows: int(((rows >= start) & (rows <= end)).sum())  # noqa: E731
+        lost = [within(self.takes["kill", 1 - view]), within(self.takes["kill", view])]
+        told = [f"{clock(row - first)} · {text}" for row, text in sorted(set(lines), key=lambda x: x[0])]
+        told.append(f"In all we lost {lost[0]} and they lost {lost[1]}")
+        seen = float((self.stories.timeline.state[self.source[start] : self.source[end] + 1] != MISSING).mean())
+        return Found(self.stories.games["game_id"][int(self.kept[game])], view, start - first, end - first, None if score is None else float(score), told, seen)
+
+
+def load_places(n: int | str | None, games: pl.DataFrame) -> pl.DataFrame | None:
+    """Where kills and buildings fell, as (row, kind, side that did it, u, v)."""
+    clean = folder(n, "clean")
+    if not (clean / "events.parquet").exists():
+        return None
+    people = pl.scan_parquet(clean / "participants.parquet").select("game_id", target_id="player_id", lost="side")
+    # A building's id starts with the side that loses it.
+    lost = pl.when(pl.col("kind") == "kill").then("lost").otherwise(pl.col("target_id").str.split("-").list.first())
+    return (
+        pl.scan_parquet(clean / "events.parquet").filter(pl.col("kind").is_in(PLACED), pl.col("u").is_not_null())
+        .join(games.lazy().select("game_id", "offset", "duration_s"), on="game_id")
+        .filter(pl.col("clock_s").is_between(0, pl.col("duration_s")))
+        .join(people, on=["game_id", "target_id"], how="left")
+        .select("kind", "u", "v", row=pl.col("offset") + pl.col("clock_s"), side=(lost == "blue").cast(pl.Int64))
+        .drop_nulls().sort("row").collect()
+    )  # fmt: skip
+
+
+def load(n: int | str | None) -> Stories:
+    data = folder(n, "windows")
+    if not (data / "situations.npz").exists():
+        raise SystemExit("Run `ghostline windows` first.")
+    games = pl.read_parquet(data / "games.parquet")
+    return Stories(Timeline.load(data), gamestate.Situations.load(data), games, load_areas(n), load_places(n, games))
+
+
+def ranker(n: int | str | None, stories: Stories, name: str | None = None):
+    """The way of comparing drawings that is named, or the one in the settings."""
+    name = name or config.load()["story"]["rank_by"]
+    if name == "embeddings":
+        return story_rank.Embeddings(story_rank.Vectors(n, stories.timeline, stories.states), stories.states)
+    if name == "distances":
+        return story_rank.Distances(stories.timeline, stories.states)
+    if name == "shuffled":
+        return story_rank.Shuffled(config.load()["seed"])
+    raise SystemExit("[story].rank_by must be embeddings, distances or shuffled")
+
+
+def run(story: Story, k: int, n: int | None, name: str | None = None, split: str | None = None) -> None:
+    try:
+        stories = load(n)
+        found = stories.find(story, ranker(n, stories, name), k, split)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    print(f"Understood as: {describe(story)}")
+    if story.ignored:
+        print(f"Not searched: {', '.join(story.ignored)}")
+    info = {g["game_id"]: g for g in stories.games.iter_rows(named=True)}
+    print(f"\nBest {len(found)}" if found else "\nNothing fits. Try asking for less.")
+    for rank, p in enumerate(found, 1):
+        g = info[p.game]
+        us, them = (g["red_team"], g["blue_team"]) if p.view else (g["blue_team"], g["red_team"])
+        fit = "" if p.score is None else f" · fit {p.score:.0%}"
+        print(f"#{rank}  {us} v {them} · {g['event']}, game {g['game_number']} · {g['scheduled_start'][:10]}{fit} · {p.seen:.0%} of positions known")
+        print("\n".join(f"      {step}" for step in p.steps))

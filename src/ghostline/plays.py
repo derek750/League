@@ -261,6 +261,18 @@ def _range(c: Condition | Presence) -> str:
     return str(c.low) if c.low == c.high else f"{c.low} to {c.high}"
 
 
+def presence_votes(areas: np.ndarray, p: Presence, rows: slice, view: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per second: whether enough and not too many are there, how many are, and how many could be."""
+    side = view if p.who == "us" else 1 - view
+    slots = slice(5 * side, 5 * side + 5) if p.role is None else [5 * side + ROLES.index(p.role)]
+    base = {"own_base": ("blue_base", "red_base")[side], "enemy_base": ("red_base", "blue_base")[side]}
+    at = areas[rows][:, slots]
+    there, unseen = (at == AREAS.index(base.get(p.area, p.area))).sum(1), (at == UNSEEN).sum(1)
+    low, high = _limits(p)
+    yes, no = (there >= low) & (there + unseen <= high), (there > high) | (there + unseen < low)
+    return np.where(yes, tree.YES, np.where(no, tree.NO, tree.UNKNOWN)), there, unseen
+
+
 class Plays:
     def __init__(
         self, states: gamestate.Situations, games: pl.DataFrame, tactics: pl.DataFrame | None, areas: np.ndarray | None = None
@@ -436,19 +448,8 @@ class Plays:
             out.append(Event(start, start, "With " + self._values(step.state, start, view), context=True))
         return tuple(out)
 
-    def _votes(self, p: Presence, rows: slice, view: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Per second: whether enough and not too many are there, how many are, and how many could be."""
-        side = view if p.who == "us" else 1 - view
-        slots = slice(5 * side, 5 * side + 5) if p.role is None else [5 * side + ROLES.index(p.role)]
-        base = {"own_base": ("blue_base", "red_base")[side], "enemy_base": ("red_base", "blue_base")[side]}
-        at = self.areas[rows][:, slots]
-        there, unseen = (at == AREAS.index(base.get(p.area, p.area))).sum(1), (at == UNSEEN).sum(1)
-        low, high = _limits(p)
-        yes, no = (there >= low) & (there + unseen <= high), (there > high) | (there + unseen < low)
-        return np.where(yes, tree.YES, np.where(no, tree.NO, tree.UNKNOWN)), there, unseen
-
     def _present(self, p: Presence, row: int, view: int) -> tuple[int, str]:
-        (vote,), (there,), (unseen,) = self._votes(p, slice(row, row + 1), view)
+        (vote,), (there,), (unseen,) = presence_votes(self.areas, p, slice(row, row + 1), view)
         whose = "us" if p.who == "us" else "them"
         if p.role is not None:
             named = _where(p)
@@ -458,7 +459,7 @@ class Plays:
     def _moments(self, step: Step, game: dict, view: int, true: np.ndarray | None, first: bool) -> list[Event]:
         """A step with nothing but conditions: when they begin to hold, or any second they do after an earlier step."""
         rows = slice(game["offset"], game["offset"] + game["duration_s"] + 1)
-        votes = [self._votes(p, rows, view)[0] for p in step.present]
+        votes = [presence_votes(self.areas, p, rows, view)[0] for p in step.present]
         if true is not None:
             votes.append(np.where(true[rows], tree.YES, tree.NO))
         vote = tree.combine(votes)

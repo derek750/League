@@ -192,6 +192,7 @@ review_back_offs = 30  # moments to check by eye: this many back-offs, mixed wit
 review_others = 10     # this many contests the rule doesn't call one
 
 [ask]                 # search by a sentence. See docs/text_search.md
+search = "labels"     # labels (the tactic tree) or story (facts and drawings, set up under [story])
 model = "anthropic/claude-opus-5.6"  # any OpenRouter model that supports structured outputs
 effort = "low"        # how long it may think
 max_tokens = 4000     # thinking and answer together
@@ -203,3 +204,15 @@ lead_s = 5            # shown before the play starts and after it ends
 use_tree = true             # prefer ghostline tactics when built, otherwise read the legacy labels
 tactics_from = "geometry"   # the behaviour-trial output to read: geometry or comparison
 tactics = "rules_tactic"    # and its column: the movement rules, or a model such as geometry_joint_tactic
+
+[story]               # search by what a sentence describes, without tactic names. See docs/text_search.md
+rank_by = "embeddings"  # how drawings are compared: embeddings (the encoder) or distances. See tasks/todo.md, step 1
+within_s = 120        # a step may start this long after the one before ended
+slack_s = 5           # something taken "during" a drawing may be this much before or after it
+near_reach = 0.2      # a kill this far from where the coach put it (a fifth of the map) earns nothing
+top_share = 0.001     # a drawing closer than all but this share of random moments counts as a full match
+reference = 20000     # random moments that share is measured on
+clip_lead_s = 5       # shown before and after the play
+max_tokens = 12000    # thinking and answer together. Drawings take more room than a query
+timeout_s = 90
+review_top = 5        # results of each ranking to mark by eye, for each sentence

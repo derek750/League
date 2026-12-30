@@ -1,0 +1,202 @@
+{
+ "steps": [
+  {
+   "says": "four of us go in under their bot tower",
+   "seconds": 20,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.86,
+         "v": 0.14
+        },
+        {
+         "u": 0.91,
+         "v": 0.29
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.89,
+         "v": 0.18
+        },
+        {
+         "u": 0.93,
+         "v": 0.31
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.8,
+         "v": 0.24
+        },
+        {
+         "u": 0.9,
+         "v": 0.32
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.76,
+         "v": 0.3
+        },
+        {
+         "u": 0.9,
+         "v": 0.34
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.92,
+         "v": 0.32
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.93,
+         "v": 0.34
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.9,
+         "v": 0.2
+        },
+        {
+         "u": 0.92,
+         "v": 0.31
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.92,
+         "v": 0.22
+        },
+        {
+         "u": 0.93,
+         "v": 0.33
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.84,
+         "v": 0.32
+        },
+        {
+         "u": 0.91,
+         "v": 0.33
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.82,
+         "v": 0.4
+        },
+        {
+         "u": 0.92,
+         "v": 0.37
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.92,
+         "v": 0.33
+        },
+        {
+         "u": 0.93,
+         "v": 0.36
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [
+    {
+     "kind": "kill",
+     "by": "us",
+     "count": 1,
+     "near": {
+      "u": 0.92,
+      "v": 0.32
+     },
+     "needed": false
+    }
+   ],
+   "state": [],
+   "timers": [],
+   "present": []
+  },
+  {
+   "says": "we take the bot tower",
+   "seconds": 0,
+   "drawings": [],
+   "taken": [
+    {
+     "kind": "tower",
+     "by": "us",
+     "count": 1,
+     "near": {
+      "u": 0.92,
+      "v": 0.31
+     },
+     "needed": true
+    }
+   ],
+   "state": [],
+   "timers": [],
+   "present": []
+  }
+ ],
+ "from_minute": null,
+ "to_minute": null,
+ "ignored": []
+}
