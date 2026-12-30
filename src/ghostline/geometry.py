@@ -1,6 +1,10 @@
 """One fixed map frame for every game, and the mirror between the two sides."""
 
+import numpy as np
+
 from ghostline import config
+
+ZONES = ("base", "mid", "top", "bot", "jungle")
 
 
 def _frame() -> tuple[float, float]:
@@ -39,3 +43,14 @@ def lane_zone(x: float, y: float) -> str:
     if (y < 2200 and x > 4000) or (x > size - 2200 and y < size - 4000):
         return "bot"
     return "jungle"
+
+
+def lane_zones(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """lane_zone for whole arrays, as places in ZONES. The first area that fits wins, as there."""
+    size = config.load()["map"]["mirror_sum"]
+    return np.select([
+        (x + y < 5200) | (x + y > 2 * size - 5200),
+        abs(x - y) < 1500,
+        ((x < 2200) & (y > 4000)) | ((y > size - 2200) & (x < size - 4000)),
+        ((y < 2200) & (x > 4000)) | ((x > size - 2200) & (y < size - 4000)),
+    ], [0, 1, 2, 3], 4).astype(np.int8)

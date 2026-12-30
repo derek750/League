@@ -16,6 +16,7 @@ COUNTS = {
     "elemental_drakes": "drakes", "elders": "elders", "barons": "barons", "heralds": "heralds", "grubs": "grubs",
     "atakhans": "atakhans", "players_alive": "alive", "towers_down": "towers", "inhibitors_down": "inhibitors",
 }  # fmt: skip
+LEADS = ("gold_lead", "alive_lead")  # that team's number minus the other's, so it can be below zero
 TAKERS = ("us", "them", "either", "neither")
 
 
@@ -65,10 +66,10 @@ def _range(value, where: str) -> tuple[int, int]:
     return pair[0], pair[1]
 
 
-def _gold(value, where: str) -> tuple[int, int]:
-    """[low, high], below zero when that team is behind. A lone number would match almost nothing."""
+def _lead(value, where: str) -> tuple[int, int]:
+    """[low, high], below zero when that team is behind. A lone amount of gold would match almost nothing."""
     if not (isinstance(value, list) and len(value) == 2 and all(type(x) is int for x in value) and value[0] <= value[1]):
-        raise ValueError(f"{where} takes [lowest, highest] in gold, such as [1000, 3000], or [-3000, -1000] when behind")
+        raise ValueError(f"{where} takes [lowest, highest], such as [1000, 3000], or [-3000, -1000] when behind")
     return value[0], value[1]
 
 
@@ -79,8 +80,8 @@ def parse_state(raw: dict, where: str = "state", statuses: bool = True) -> dict:
     for key, asked in raw.items():
         here = f"{where}.{key}"
         if key in ("us", "them"):
-            _only(asked, (*COUNTS, "gold_lead"), here)
-            out[key] = {n: (_gold if n == "gold_lead" else _range)(v, f"{here}.{n}") for n, v in asked.items()}
+            _only(asked, (*COUNTS, *LEADS), here)
+            out[key] = {n: (_lead if n in LEADS else _range)(v, f"{here}.{n}") for n, v in asked.items()}
         else:
             _only(asked, ("status", "spawn_in_s") if statuses else ("spawn_in_s",), here)
             out[key] = {}

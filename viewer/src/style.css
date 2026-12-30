@@ -171,6 +171,14 @@ time, .score, .kills, .taken b { font-variant-numeric: tabular-nums; }
 .saved { display: flex; align-items: center; }
 .legal { font-size: 11px; color: var(--soft); padding-top: 8px; }
 
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.ask .sub { grid-column: 1 / -1; font-size: 11px; }
+/* The two groups scroll together. */
+.answer { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.answer > * { flex: none; }
+.answer .list { overflow: visible; }
+.answer .unsearched { border-left: 2px solid var(--accent); padding-left: 8px; }
+
 .tools { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .tools .gap { flex: 1; }
 .options { display: flex; gap: 10px; }

@@ -1,0 +1,332 @@
+{
+ "steps": [
+  {
+   "says": "both teams meet at the dragon pit and fight",
+   "seconds": 20,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.56,
+         "v": 0.24
+        },
+        {
+         "u": 0.63,
+         "v": 0.28
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.58,
+         "v": 0.21
+        },
+        {
+         "u": 0.65,
+         "v": 0.25
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.54,
+         "v": 0.28
+        },
+        {
+         "u": 0.61,
+         "v": 0.31
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.6,
+         "v": 0.18
+        },
+        {
+         "u": 0.67,
+         "v": 0.22
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.76,
+         "v": 0.4
+        },
+        {
+         "u": 0.69,
+         "v": 0.33
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.78,
+         "v": 0.36
+        },
+        {
+         "u": 0.72,
+         "v": 0.3
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.72,
+         "v": 0.43
+        },
+        {
+         "u": 0.67,
+         "v": 0.36
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.8,
+         "v": 0.33
+        },
+        {
+         "u": 0.74,
+         "v": 0.27
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.55,
+         "v": 0.38
+        },
+        {
+         "u": 0.61,
+         "v": 0.33
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.52,
+         "v": 0.36
+        },
+        {
+         "u": 0.59,
+         "v": 0.3
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.57,
+         "v": 0.34
+        },
+        {
+         "u": 0.63,
+         "v": 0.29
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.68,
+         "v": 0.33
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.7,
+         "v": 0.29
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.66,
+         "v": 0.36
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.72,
+         "v": 0.34
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.65,
+         "v": 0.27
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.62,
+         "v": 0.3
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.67,
+         "v": 0.24
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.6,
+         "v": 0.26
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.7,
+         "v": 0.42
+        },
+        {
+         "u": 0.67,
+         "v": 0.34
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.74,
+         "v": 0.38
+        },
+        {
+         "u": 0.7,
+         "v": 0.32
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.66,
+         "v": 0.45
+        },
+        {
+         "u": 0.64,
+         "v": 0.36
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [],
+   "fighting": [
+    {
+     "near": {
+      "u": 0.66,
+      "v": 0.3
+     },
+     "amount": "a lot"
+    }
+   ],
+   "state": [],
+   "timers": [],
+   "crowd": []
+  },
+  {
+   "says": "someone takes Elder dragon",
+   "seconds": 0,
+   "drawings": [],
+   "taken": [
+    {
+     "kind": "elder",
+     "by": "either",
+     "count": 1,
+     "near": null,
+     "needed": true
+    }
+   ],
+   "fighting": [],
+   "state": [],
+   "timers": [],
+   "crowd": []
+  }
+ ],
+ "from_minute": null,
+ "to_minute": null,
+ "ignored": []
+}

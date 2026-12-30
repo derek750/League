@@ -1,0 +1,342 @@
+{
+ "steps": [
+  {
+   "says": "both teams stand around Baron and don't fight",
+   "seconds": 30,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.3,
+         "v": 0.6
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.36,
+         "v": 0.58
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.4,
+         "v": 0.6
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.38,
+         "v": 0.76
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.42,
+         "v": 0.72
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.33,
+         "v": 0.78
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.28,
+         "v": 0.66
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.33,
+         "v": 0.62
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.39,
+         "v": 0.62
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.42,
+         "v": 0.58
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.36,
+         "v": 0.75
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.41,
+         "v": 0.73
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.45,
+         "v": 0.68
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.4,
+         "v": 0.78
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [
+    {
+     "kind": "baron",
+     "by": "neither",
+     "count": 1,
+     "near": null,
+     "needed": true
+    }
+   ],
+   "fighting": [
+    {
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "amount": "little"
+    }
+   ],
+   "state": [],
+   "timers": [
+    {
+     "monster": "baron",
+     "low": 0,
+     "high": 0
+    }
+   ],
+   "crowd": [
+    {
+     "who": "us",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 4
+    },
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 4
+    }
+   ]
+  },
+  {
+   "says": "they are still there",
+   "seconds": 30,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.33,
+         "v": 0.63
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.37,
+         "v": 0.61
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.3,
+         "v": 0.65
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.38,
+         "v": 0.74
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.41,
+         "v": 0.7
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.35,
+         "v": 0.76
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [
+    {
+     "kind": "baron",
+     "by": "neither",
+     "count": 1,
+     "near": null,
+     "needed": true
+    }
+   ],
+   "fighting": [
+    {
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "amount": "little"
+    }
+   ],
+   "state": [],
+   "timers": [],
+   "crowd": [
+    {
+     "who": "us",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 4
+    },
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 4
+    }
+   ]
+  },
+  {
+   "says": "then someone dies near Baron",
+   "seconds": 0,
+   "drawings": [],
+   "taken": [
+    {
+     "kind": "kill",
+     "by": "either",
+     "count": 1,
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "needed": true
+    }
+   ],
+   "fighting": [],
+   "state": [],
+   "timers": [],
+   "crowd": []
+  }
+ ],
+ "from_minute": null,
+ "to_minute": null,
+ "ignored": []
+}

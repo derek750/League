@@ -1,0 +1,12 @@
+# What a coach would type for each story here. The marking page shows only these.
+01_dragon_for_baron = "enemy team was up gold and contested dragon, we backed off and traded baron"
+02_win_dragon_fight = "we fight around dragon, win it and take dragon"
+03_early_dragon_setup = "we set up early for dragon and they never come"
+04_collapse_on_baron = "they start baron and we collapse on them from mid"
+05_lose_one_give_dragon = "we lose someone before dragon and give it up"
+06_pull_bot_then_baron = "we pull them to bot side, then take baron"
+07_bot_dive_four = "four of us dive bot and take the tower"
+08_dance_around_baron = "both teams dance around baron for a while before anyone goes in"
+09_catch_then_baron = "we're behind, catch someone out in the river and turn it into baron"
+10_side_lane_answer = "they group mid and we answer by pushing a side lane"
+11_fight_for_elder = "fight for elder dragon"
