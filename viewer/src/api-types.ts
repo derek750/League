@@ -196,6 +196,19 @@ export interface components {
              */
             k: number;
         };
+        /**
+         * Bag
+         * @description What a player carries from this second until the next entry.
+         */
+        Bag: {
+            /** T */
+            t: number;
+            /**
+             * Items
+             * @description Item names, one per copy
+             */
+            items: string[];
+        };
         /** Building */
         Building: {
             /** Id */
@@ -269,6 +282,31 @@ export interface components {
              */
             scuttles: components["schemas"]["Countdown"][];
             minions: components["schemas"]["MinionRules"] | null;
+            /**
+             * Purses
+             * @description By slot. Empty when the cleaned tables hold no gold
+             * @default []
+             */
+            purses: components["schemas"]["Purse"][];
+            /**
+             * Bags
+             * @description By slot
+             * @default []
+             */
+            bags: components["schemas"]["Bag"][][];
+            /**
+             * Items
+             * @description Facts about the items in bags
+             * @default {}
+             */
+            items: {
+                [key: string]: components["schemas"]["ItemInfo"];
+            };
+            /**
+             * Stats Patch
+             * @description The patch the stats come from, which may be older than the game's
+             */
+            stats_patch?: string | null;
         };
         /** ClipEvent */
         ClipEvent: {
@@ -365,6 +403,15 @@ export interface components {
             them: components["schemas"]["TeamState"];
             /** Players */
             players: components["schemas"]["PlayerState"][];
+        };
+        /** ItemInfo */
+        ItemInfo: {
+            /** Gold */
+            gold: number;
+            /** Stats */
+            stats: {
+                [key: string]: number;
+            };
         };
         /** Keyframe */
         Keyframe: {
@@ -500,6 +547,14 @@ export interface components {
         /** Player */
         Player: {
             /**
+             * Base
+             * @description Champion base stats and growth. Empty without `ghostline art`
+             * @default {}
+             */
+            base: {
+                [key: string]: number;
+            };
+            /**
              * Ult Cooldowns
              * @description Base seconds per ultimate rank, before ability haste. Empty without `ghostline art`
              * @default []
@@ -552,6 +607,21 @@ export interface components {
              * @default 1
              */
             level: number;
+        };
+        /**
+         * Purse
+         * @description One player's gold, as change points: from t[i] until the next, earned[i] and money[i].
+         */
+        Purse: {
+            /** T */
+            t: number[];
+            /** Earned */
+            earned: number[];
+            /**
+             * Money
+             * @description Gold not yet spent
+             */
+            money: number[];
         };
         /** Scene */
         Scene: {

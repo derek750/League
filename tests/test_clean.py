@@ -7,6 +7,8 @@ import pytest
 import zstandard
 
 from ghostline import clean, config
+from ghostline.clean import item_changes, player_gold
+from ghostline.feed import GameEvent
 
 BLUE, RED = [f"b{i}" for i in range(5)], [f"r{i}" for i in range(5)]
 START = {p: (1000 + 100 * i, 1000) for i, p in enumerate(BLUE)} | {p: (13000 + 100 * i, 13000) for i, p in enumerate(RED)}
@@ -186,3 +188,20 @@ def test_events_keep_the_gold_each_side_has_earned_but_not_from_snapshots(tables
 
 def test_an_inhibitor_coming_back_has_its_own_kind():
     assert clean.kind_of("game-respawned-fortifier") == "inhibitor_respawn"
+
+
+def test_gold_is_kept_only_when_it_changes_and_never_from_snapshots():
+    def row(seq, clock, earned, full=False):
+        game = {"teams": [{"players": [{"id": "p", "totalMoneyEarned": earned, "money": 0}]}]}
+        return GameEvent(session=1, seq=seq, occurred_at="", event={"includesFullState": full}, game_id="g", game=game, clock=clock)
+
+    rows = [row(1, 5, 500), row(2, 6, 500), row(3, 7, 900, full=True), row(4, 8, 520), row(5, 200, 999)]
+    assert player_gold(rows, end=100) == [("p", 5, 500, 0), ("p", 8, 520, 0)]
+
+
+def test_an_item_event_without_a_quantity_means_none_are_left():
+    def row(seq, state):
+        event = {"type": "player-lost-item", "actor": {"type": "player", "id": "p"}, "target": {"type": "item", "id": "i", "state": state}}
+        return GameEvent(session=1, seq=seq, occurred_at="", event=event, game_id="g", game={}, clock=seq)
+
+    assert item_changes([row(1, {"quantity": 2}), row(2, {})], end=100) == [("p", 1, "i", "lost", 2), ("p", 2, "i", "lost", 0)]

@@ -29,7 +29,28 @@ class TeamInfo(BaseModel):
     series_wins: int = Field(description="Games won earlier in this series")
 
 
+class Purse(BaseModel):
+    """One player's gold, as change points: from t[i] until the next, earned[i] and money[i]."""
+
+    t: list[int]
+    earned: list[int]
+    money: list[int] = Field(description="Gold not yet spent")
+
+
+class Bag(BaseModel):
+    """What a player carries from this second until the next entry."""
+
+    t: int
+    items: list[str] = Field(description="Item names, one per copy")
+
+
+class ItemInfo(BaseModel):
+    gold: int
+    stats: dict[str, float]
+
+
 class Player(BaseModel):
+    base: dict[str, float] = Field({}, description="Champion base stats and growth. Empty without `ghostline art`")
     ult_cooldowns: list[float] = Field([], description="Base seconds per ultimate rank, before ability haste. Empty without `ghostline art`")
     """Players come in slot order: us 0-4, them 5-9, each in role order."""
 
@@ -152,6 +173,10 @@ class Clip(BaseModel):
     camps: CampRules | None
     scuttles: list[Countdown] = Field(description="Respawns after recorded kills. kind is top or bot")
     minions: MinionRules | None
+    purses: list[Purse] = Field([], description="By slot. Empty when the cleaned tables hold no gold")
+    bags: list[list[Bag]] = Field([], description="By slot")
+    items: dict[str, ItemInfo] = Field({}, description="Facts about the items in bags")
+    stats_patch: str | None = Field(None, description="The patch the stats come from, which may be older than the game's")
 
 
 class Keyframe(BaseModel):
