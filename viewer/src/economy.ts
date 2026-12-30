@@ -54,9 +54,8 @@ export function statsAt(base: Numbers | undefined, level: number, items: string[
   };
 }
 
-export const statsLine = (s: Stats): string =>
-  `${Math.round(s.hp)} HP, ${Math.round(s.ad)} AD, ${Math.round(s.ap)} AP, ${Math.round(s.armor)} armor, ${Math.round(s.mr)} MR, ` +
-  `${s.attackSpeed.toFixed(2)} attack speed, ${Math.round(s.haste)} haste, ${Math.round(s.moveSpeed)} move speed`;
+/** A patch as Riot's notes name it: the data and the game files say 16.17 where the notes say 26.17. */
+export const patchName = (patch: string): string => patch.replace(/^1([56])\./, "2$1.");
 
 export const thousands = (gold: number): string => `${(gold / 1000).toFixed(1)}k`;
 

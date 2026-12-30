@@ -169,6 +169,7 @@ class Clip(BaseModel):
     events: list[ClipEvent]
     hud: list[HudState]
     buildings: list[Building]
+    timer_patch: str | None = Field(None, description="First patch using this set of timer rules")
     countdowns: list[Countdown]
     camps: CampRules | None
     scuttles: list[Countdown] = Field(description="Respawns after recorded kills. kind is top or bot")

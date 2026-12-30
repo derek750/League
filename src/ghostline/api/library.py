@@ -54,10 +54,15 @@ class Library:
 
     def summaries(self, text: str = "", limit: int = 100) -> list[GameSummary]:
         """Newest games first. Every word of text must appear in the teams, event, date or patch."""
+        words = text.lower().split()
+        versions = {v for word in words if (v := rules.patch_number(word))}
+        terms = [word for word in words if not rules.patch_number(word) and not (versions and word == "patch")]
         found = []
         for g in reversed(self._rows.values()):
+            if versions and rules.patch_number(g["patch"]) not in versions:
+                continue
             about = " ".join(str(g[c]) for c in ("blue_team", "red_team", "event", "scheduled_start", "patch")).lower()
-            if all(word in about for word in text.lower().split()):
+            if all(word in about for word in terms):
                 found.append(self.summary(g["game_id"]))
                 if len(found) == limit:
                     break
@@ -109,6 +114,7 @@ class Library:
             events=[e for e in shown if start <= e.t <= end and e.kind not in ("level", "scuttle")],  # these only feed the HUD and map
             hud=_hud(shown, start, end),
             buildings=_buildings(events, us, view, rule),
+            timer_patch=".".join(map(str, rule["from"])) if rule else None,
             countdowns=_countdowns(shown, rule),
             camps=CampRules(**rule["camps"]) if rule else None,
             scuttles=_scuttles(shown, rule),
@@ -251,7 +257,9 @@ def _buildings(events: list[dict], us: str, view: int, rule: dict | None) -> lis
             outages.append(Outage(start=e["clock_s"], end=back))
     out = []
     for name, kind, side, xy in rules.BUILDINGS:
-        u, v = mirror_uv(*to_uv(*xy)) if view else to_uv(*xy)
+        u, v = to_uv(*rules.TOWER_MARKERS.get(name, xy))
+        if view:
+            u, v = mirror_uv(u, v)
         out.append(Building(id=name, kind=kind, team="us" if side == us else "them", u=u, v=v, down=down.get(name, [])))
     return out
 

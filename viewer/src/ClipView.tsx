@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Clip, Scene, Team } from "./api";
-import { toggleCamp, type Cleared } from "./camps";
+import { campAt, type CampControls } from "./camps";
 import { ClipTeam } from "./hud/ClipTeam";
 import { Feed } from "./hud/Feed";
 import { Timeline } from "./hud/Timeline";
@@ -16,8 +16,8 @@ import { useKeys } from "./useKeys";
 /** The part of a game being watched, or null for all of it. */
 export type Range = { start: number; end: number } | null;
 
-type Props = {
-  clip: Clip; range: Range; layers: Layers; art: boolean; actions: (t: number) => ReactNode;
+type Props = CampControls & {
+  clip: Clip; range: Range; layers: Layers; art: boolean; active: boolean; onAnalyze: (t: number, range: Range) => void;
   /** The scene that found this moment, to draw over it. */
   compare: Scene | null;
   vision: Team | null;
@@ -25,16 +25,17 @@ type Props = {
   controls: ReactNode;
 };
 
-export function ClipView({ clip, range, layers, art, compare, vision, controls, actions }: Props) {
+export function ClipView({ clip, range, layers, art, compare, vision, controls, active, onAnalyze, cleared, onCamp }: Props) {
   const [whole, setWhole] = useState(false);
   const part = whole || !range ? clip : range;
   const player = usePlayer(part.start, part.end);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [cleared, setCleared] = useState<Cleared>({});
-  useKeys(player);
+  useKeys(active ? player : null);
 
-  // Camp timers belong to the game, so they stay across its moments and views of the same side.
-  useEffect(() => setCleared({}), [clip.game.id, clip.view]);
+  // Keep the replay clock and camp timers while a scene is open.
+  useEffect(() => {
+    if (!active && player.playing) player.toggle();
+  }, [active, player]);
 
   useEffect(() => {
     setWhole(false);
@@ -46,12 +47,17 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
   const hud = hudAt(clip.hud, player.t);
   const second = Math.floor(player.t);
   const picture = useMemo(
-    () => clipPicture(clip, player.t, layers, hidden, compare, vision, cleared),
-    [clip, player.t, layers, hidden, compare, vision, cleared],
+    () => {
+      // The comparison starts at the matched moment even in whole-game playback.
+      const overlay = compare && { scene: compare, start: range?.start ?? clip.start };
+      return clipPicture(clip, player.t, layers, hidden, overlay, vision, cleared);
+    },
+    [clip, player.t, layers, hidden, compare, range, vision, cleared],
   );
+  if (!active) return null;
   const onTap = (at: Spot, reach: number) => {
-    const camp = picture.camps.find((c) => Math.hypot(c.spot.u - at.u, c.spot.v - at.v) <= reach);
-    if (camp) setCleared((old) => toggleCamp(clip, player.t, old, camp));
+    const camp = campAt(picture.camps, at, reach);
+    if (camp) onCamp(clip, player.t, camp);
   };
   const onHide = (slots: string[], hide: boolean) =>
     setHidden((old) => new Set(hide ? [...old, ...slots] : [...old].filter((s) => !slots.includes(s))));
@@ -71,7 +77,7 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
           {layers.feed && <Feed clip={clip} second={second} art={art} onSeek={player.seek} />}
         </aside>
       </div>
-      <Timeline player={player} clip={clip} whole={whole} onWhole={range ? setWhole : undefined} controls={<>{actions(player.t)}{controls}</>} />
+      <Timeline player={player} clip={clip} whole={whole} onWhole={range ? setWhole : undefined} controls={controls} onAnalyze={() => onAnalyze(player.t, whole ? null : range)} />
     </main>
   );
 }

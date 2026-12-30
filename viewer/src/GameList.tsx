@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type GameSummary } from "./api";
+import { patchLabel } from "./hud/Patch";
 
 type Props = { openId: string | null; onOpen: (id: string) => void; onProblem: (e: unknown) => void };
 
@@ -23,10 +24,11 @@ export function GameList({ openId, onOpen, onProblem }: Props) {
       <ul className="list">
         {games?.map((g) => (
           <li key={g.id}>
-            <button className={g.id === openId ? "open" : ""} onClick={() => onOpen(g.id)} title={`${g.blue} v ${g.red}. ${g.event}${g.patch ? `, patch ${g.patch}` : ""}`}>
+            <button className={g.id === openId ? "open" : ""} onClick={() => onOpen(g.id)} title={`${g.blue} v ${g.red}. ${g.event}$`}>
               <strong>{g.blue}</strong>
               <strong>{g.red}</strong>
-              <span className="sub">{g.league} · Game {g.game_number} · {g.date}</span>
+              <span className="sub">{g.league} · Game {g.game_number}</span>
+              <span className="game-meta sub">{g.date} <span className="patch-label">{patchLabel(g.patch)}</span></span>
             </button>
           </li>
         ))}

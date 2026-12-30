@@ -1,5 +1,6 @@
 /** Scenes the coach builds. Every change returns a new scene, so undo is just the old one. */
 import type { Clip, Keyframe, Mark, Role, SavedScene, Scene, ScenePlayer, Team } from "./api";
+import { mirrorSpot } from "./map/terrain";
 import { isDown, clock, type Spot } from "./playback";
 
 export const ROLES: Role[] = ["top", "jungle", "mid", "bot", "support"];
@@ -39,10 +40,17 @@ const clampSpot = ({ u, v }: Spot): Spot => ({ u: Math.min(1, Math.max(0, u)), v
 /** Whether this moment falls where nobody saw them, so the position is only the nearest known one. */
 export const inGap = (path: Keyframe[], t: number): boolean => path.find((k) => k.t > t)?.gap ?? false;
 
-/** The parts of a path that were really walked or drawn, split at every gap. */
-export function stretches(path: Keyframe[]): Keyframe[][] {
+/** Only show the route already travelled. Never join sightings across a gap. */
+export function stretches(path: Keyframe[], t: number): Keyframe[][] {
   const parts: Keyframe[][] = [];
-  for (const k of path) {
+  for (const [i, k] of path.entries()) {
+    if (k.t > t) {
+      // End between samples at the same interpolated spot as the champion.
+      if (i > 0 && !k.gap && path[i - 1].t < t) {
+        parts[parts.length - 1].push({ ...positionAt(path, t), t, gap: false });
+      }
+      break;
+    }
     if (k.gap || !parts.length) parts.push([k]);
     else parts[parts.length - 1].push(k);
   }
@@ -98,6 +106,11 @@ export function placePlayer(scene: Scene, id: string, t: number, spot: Spot): Sc
   });
 }
 
+/** Hold at the first known spot. A late sighting still starts late. */
+export function holdPositions(scene: Scene): Scene {
+  return { ...scene, players: scene.players.map((p) => ({ ...p, path: p.path.slice(0, 1) })) };
+}
+
 /** Make a player follow a drawn line over the whole scene, at a steady speed. */
 export function followLine(scene: Scene, id: string, line: Spot[]): Scene {
   const steps = line.slice(1).map((p, i) => Math.hypot(p.u - line[i].u, p.v - line[i].v));
@@ -143,11 +156,17 @@ export const toggleBuilding = (scene: Scene, id: string): Scene => ({
   buildings_down: scene.buildings_down.includes(id) ? scene.buildings_down.filter((b) => b !== id) : [...scene.buildings_down, id],
 });
 
-export const marksAt = (scene: Scene, t: number): Mark[] => scene.marks.filter((m) => m.start <= t && (m.end === null || t <= m.end));
+export const marksAt = (scene: Scene, t: number): Mark[] => scene.marks.filter((m) => m.kind === "ink" && m.start <= t && (m.end === null || t <= m.end));
 
 /** In a scene we are always blue. A clip where we were red has its building names swapped. */
 const asBlue = (id: string, view: Clip["view"]): string =>
   view === 0 ? id : id.startsWith("red-") ? id.replace("red-", "blue-") : id.replace("blue-", "red-");
+
+/** A scene as the other side would play it: teams swapped and reflected across the river, as the search does. */
+export const otherSide = (scene: Scene): Scene => ({
+  ...scene,
+  players: scene.players.map((p) => ({ ...p, team: p.team === "us" ? "them" : "us", path: p.path.map((k) => ({ ...k, ...mirrorSpot(k) })) })),
+});
 
 /** An editable copy of a real moment. Players nobody saw during it are left out. */
 export function copyClip(clip: Clip, from: number, to: number): Scene {

@@ -63,6 +63,14 @@ def test_a_scene_copied_from_a_moment_finds_that_moment(client, view):
     assert best["us"] == clip["us"]["name"]
 
 
+def test_search_can_exclude_the_source_game_before_ranking(client):
+    clip = client.get("/api/games/demo-game-0/clip", params={"start": 400, "end": 430}).json()
+    scene = drawn(clip, range(10)) | {"origin": {"game_id": "demo-game-0", "start": 400, "view": 0}}
+    found = client.post("/api/search", json={"scene": scene, "other_games": True, "k": 3}).json()
+    assert len(found) == 3
+    assert all(m["game"]["id"] != "demo-game-0" for m in found)
+
+
 def test_search_filters_by_time_and_event(client):
     clip = client.get("/api/games/demo-game-0/clip", params={"start": 400, "end": 430}).json()
     scene = drawn(clip, [2, 3]) | {"clock": [600, 1300], "contains": ["baron"]}

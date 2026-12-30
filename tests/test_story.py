@@ -405,7 +405,7 @@ def test_distances_are_the_simple_search_at_the_speed_drawn():
     rows, ranker = np.arange(50, 900, 5), story_rank.Distances(t, stories.states)
     simple = Baseline(t, Index(pl.DataFrame({"row": [0], "start_s": [0], "game_id": ["a"]})))
     for view, points in enumerate(simple.point_costs(sketch)):
-        assert ranker._cost(sketch, rows, view) == pytest.approx(simple._play(sketch, points, 1.0).numpy()[rows], abs=1e-5)
+        assert ranker._cost(sketch, rows, view) == pytest.approx(simple._play(sketch, points, 1.0).cpu().numpy()[rows], abs=1e-5)
 
 
 def test_someone_dead_is_not_where_a_drawing_wants_them_even_if_nobody_is_seen():

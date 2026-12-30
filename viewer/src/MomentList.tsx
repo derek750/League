@@ -1,10 +1,11 @@
+import { patchLabel } from "./hud/Patch";
 import type { Answer, Moment } from "./api";
 import { clock } from "./playback";
 
 type Open = { open: Moment | null; onOpen: (m: Moment) => void };
 
 export function MomentList({ moments, ...rest }: Open & { moments: Moment[] | null }) {
-  if (!moments) return <p className="empty">Describe a play above, or build a scene in Practice and find similar moments.</p>;
+  if (!moments) return <p className="empty">Describe a play above, or open a scene in Analyze and find similar moments.</p>;
   if (!moments.length) return <p className="empty">No moments fit those filters. Try a wider time range or another event.</p>;
   return <Moments moments={moments} {...rest} />;
 }
@@ -43,7 +44,9 @@ function Moments({ moments, open, onOpen }: Open & { moments: Moment[] }) {
         <li key={m.rank}>
           <button className={m === open ? "open" : ""} onClick={() => onOpen(m)} title={`${m.game.date}. ${Math.round(m.coverage * 100)}% of positions known.`}>
             <strong>{m.rank}. {m.us} v {m.them}</strong>
-            <span className="sub">{clock(m.start)} to {clock(m.end)}</span>
+            <span className="game-meta sub">{clock(m.start)} to {clock(m.end)}
+              <span className="patch-label">{patchLabel(m.game.patch)}</span>
+            </span>
             {m.steps.length
               ? m.steps.map((step, i) => <span key={i} className="sub">{step}</span>)
               : <span className="sub">{m.contains.length ? m.contains.join(", ") : "no kills or objectives"}</span>}

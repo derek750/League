@@ -23,6 +23,9 @@ ICONS = {f"{kind}-{team}": f"{_HISTORY}/{kind}-{team}.png" for kind in ("tower",
 _MINIMAP = "game/assets/ux/minimap/icons"
 ICONS |= {"gold": f"{_HISTORY}/icon_gold.png", "grubs": f"{_MINIMAP}/grub.png", "atakhan": f"{_MINIMAP}/atakhan_r.png"}
 
+_STATS = {"ad": "attackdamage", "ap": "abilitypower", "armor": "armor", "mr": "magicres", "attack-speed": "attackspeed", "haste": "cdrscaling", "move-speed": "movementspeed", "hp": "healthscaling"}
+ICONS |= {f"stat-{name}": f"game/assets/perks/statmods/statmods{file}icon.png" for name, file in _STATS.items()}
+
 
 def slug(champion: str) -> str:
     """File name for a champion's display name, the same as in viewer/src/map/art.ts."""

@@ -333,7 +333,7 @@ live translation checks skipped.
 - Mixed in 10 other contests, so the page doesn't give the rule's answer away.
 
 **Checked along the way**
-- Answering, saving, downloading and drawing every moment work in a real browser. 
+- Answering, saving, downloading and drawing every moment work in a real browser.
 ## 29 December 2026: the first 40 human answers
 
 **People decided**
@@ -417,3 +417,36 @@ live translation checks skipped.
 ## 29 December: a smaller scoreboard
 
 - People asked for a scoreboard that takes less room, with icons for the counts. AI put each side on two lines, using the game's own icons fetched by `ghostline art`.
+
+## 29 December: a stat panel, and the red nexus
+
+- People asked for right-click on a player card to show their stats as the game does. AI added the panel, marked as an estimate.
+- People saw the red nexus was off centre. AI moved both to where the feed records them falling.
+
+## 29 December: one map orientation, camp spots and timers
+
+- People saw some search results flipped. Results now show the real map, and the drawing is turned to match.
+- AI put each camp dot and pit countdown in the middle of its clearing or pool, checked against the map picture, and gave jungle timers their own switch.
+- A screenshot showed the red top inner turret on a wall. AI first centred the markers, then checked Postgame's demo after feedback and restored the lane offsets. Kill matching uses the original game positions.
+
+## 29 December: Analyze a replay
+
+- The coach asked to put editing, macro planning and search together before building the simulator. AI moved Analyze to the playback bar and added a way to clear movement, try another route and search other games.
+- AI checked search, opening a result, resuming the analysis and undoing a route change in the viewer.
+
+## 29 December: replay context and patches
+
+- The coach asked to keep timers and the feed in Analyze. AI linked them to the source clock and checked that a manual clear and a kill carried over.
+- After the coach spotted Atakhan, AI checked the recorded patch against game metadata and added visible patch labels, exact patch search and a panel showing which rules supply the timers and stats.
+
+## 29 December: simplify map drawing
+
+- The coach reported that arrows overlapped the replay. AI removed the extra tools, kept Red and Blue freehand drawing in Analyze, and made champion paths dotted without arrowheads or start rings.
+- The coach clarified that Blue and Red label the two teams. AI renamed the team panels and gave Draw a single yellow pen.
+- The coach noticed future paths at the start of Analyze. AI clipped each dotted trail to the current position and added tests for rewinding, gaps and late sightings.
+- The coach asked to see how long a cut lasts. AI marked recording gaps on the replay and Analyze timelines using the map's “No data” rule. The label shows the full gap even in a shorter scene.
+
+## Merge Analyze with tactic search
+
+- Kept sentence search and its confirmed and possible results in Watch, with scene search in Analyze. Both result lists show patch labels. Replays keep a fixed map orientation.
+- Ran the tactic and story tests with the rest of the backend suite. Updated one test to move its GPU result to the CPU before comparing it with NumPy.

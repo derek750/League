@@ -73,9 +73,14 @@ Only about half of player-time is known. Replay glides a champion across a gap o
 
 **Camps:** the feed records scuttle kills but no other jungle camp. Camps count down to their first spawn, scuttles also after a recorded kill, and clicking a camp starts a timer that is drawn in a different colour as the coach's own. A camp with no countdown may or may not be up.
 
-**Gold and items:** gold is each player's own, from the feed. Items are rebuilt from item events and the patch's recipes, because the feed never says a part was used up. Against the games' final inventories (20 series) about 9 in 10 items match; items that change by themselves don't. Stats are an estimate from base stats, level and items. Without `ghostline art` there are no items or stats.
+**Analyze:** Scenes copied from games use the original replay clock for camps, objectives, kill and action feed, and event ticks. Manual camp marks follow the game while the viewer is open. A saved scene reloads the original game's events from its origin. Blank scenes have no original game.
 
-In a mirrored result the terrain and pit labels are reflected along with the players.
+**Patches:** Click the version under the replay clock or by the scene's start time. It shows the match version, the first spawns from the timer rules and the stats version. Game search matches both 16.1 and 26.1 exactly. The server selects rules by the recorded game version, never by whether an objective was killed.
+
+
+**Gold and items:** gold is each player's own, from the feed. Items are rebuilt from item events and the patch's recipes, because the feed never says a part was used up. Against the games' final inventories (20 series) about 9 in 10 items match; items that change by themselves don't. Stats are an estimate from base stats, level and items; right-click a player card to see them. Without `ghostline art` there are no items or stats.
+
+The replay map is never mirrored: blue is always bottom-left. When a search matched the red team, the coach's drawing is turned to match instead.
 
 ## What we can show
 
@@ -108,7 +113,7 @@ Modelled on pro broadcast and in-game spectate. Confirm the layout against 2026 
 | Left and right | Five champions each: portrait, role, level, K/D/A, ultimate used, dead or alive |
 | Bottom | Scoreboard by lane: items, CS, gold difference |
 | Side | Kill and objective feed |
-| Bottom edge | Timeline with event markers, play, pause, speed, previous and next event (step one second in scenes) |
+| Bottom edge | Timeline with event markers and striped recording gaps. Hover or play through a gap to see its full duration. Play, pause, speed, previous and next event (step one second in scenes) |
 
 A field with no data is left out. It is never shown as zero.
 
@@ -116,14 +121,14 @@ A field with no data is left out. It is never shown as zero.
 
 Each can be switched on or off, and the choice is remembered: champions, names, trails, last-seen markers, structures, objectives, minions (SIM), jungle camps (SIM), timers, ranges, grid, wards (user-placed), coaching marks, HUD panels, and each player or team.
 
-Two modes: **Watch** (scoreboard on, editing off) and **Practice** (editing tools on).
+Choose **Analyze** at the right end of the replay bar to edit the next 30 seconds or the selected search window. **Macro plan** lets a coach draw yellow notes over dotted player paths. **Search games** compares visible players across matches and can exclude the source game. Open a result to watch it with the plan overlaid, then choose **Resume analysis** to keep editing.
 
 ## Editing
 
-- Drag champions, and draw or record a path with timing.
+- Draw freehand in yellow. Blue and Red identify the two teams. Dotted paths stop at the current playback time in Analyze and search comparisons. Seeking back shortens them. Gaps stay disconnected.
 - Add, remove, or change the role or champion of a player. At most five a side, one of each role.
 - Place wards, dummies and notes, and set objective and tower states.
-- Draw, label and erase over the map (see the next section).
+- Hold the middle mouse button to pan and scroll to zoom.
 - Undo and redo.
 - **Fork a clip:** open any real moment as an editable scene. The original never changes.
 
@@ -133,10 +138,8 @@ Looked at on 27 December 2026 (`map.riftkit.net`, version 2.0.1w). It is a stati
 
 | Feature | What we do with it | Phase |
 |---|---|---|
-| Freehand drawing | Coaching marks over a scene, or a copy of a clip. Ink is not searched. The path tool draws a player's route | 2 |
-| Shapes and text labels | Arrows, circles and labels on the map | 5 |
-| Eraser | Removes marks and placed objects, never recorded data | 2 |
-| One key per tool | `m` move, `p` path, `d` draw, `a` arrow, `c` circle, `t` text, `w` ward, `e` erase, `h` or the middle button pans. `Space` plays, because this is a replay tool | 2 |
+| Freehand drawing | Coaching marks over a scene, or a copy of a clip. Ink is not searched. | 2 |
+| Playback and drawing shortcuts | Space plays, Ctrl or Cmd + Z undoes a stroke and Shift with that shortcut redoes it | 2 |
 | Team lists with hide buttons | Hide one player or a whole team. A hidden player is left out of the search, and the UI says so | 2 |
 | Structures mini-map | Click towers and inhibitors on or off, with "all blue" and "all red". Replays set it from events | 5 |
 | Elemental rift | Switch the terrain by dragon type. Replays could set it from dragon events | 5 |

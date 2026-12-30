@@ -273,6 +273,11 @@ export interface components {
             hud: components["schemas"]["HudState"][];
             /** Buildings */
             buildings: components["schemas"]["Building"][];
+            /**
+             * Timer Patch
+             * @description First patch using this set of timer rules
+             */
+            timer_patch?: string | null;
             /** Countdowns */
             countdowns: components["schemas"]["Countdown"][];
             camps: components["schemas"]["CampRules"] | null;
@@ -773,6 +778,11 @@ export interface components {
         /** SearchRequest */
         SearchRequest: {
             scene: components["schemas"]["SceneDraft"];
+            /**
+             * Other Games
+             * @default false
+             */
+            other_games: boolean;
             /**
              * Method
              * @description Leave out for the best one available

@@ -1,6 +1,6 @@
 # Simulator: plan
 
-Status: planned, nothing built.
+Status: Analyze plays recorded player paths and supports yellow freehand notes. Editing player routes, comparing plans and calculating rewards are planned.
 
 ## Goal
 
