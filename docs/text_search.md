@@ -38,7 +38,7 @@ side takes one and nobody fights over either. Counted on training and validation
 | Elder taken | 139 |
 | Elder taken after a fight at the pit | 107 |
 | The dragon-for-Baron example, if fights don't matter | 147 |
-| The same with no fight over either | 28 |
+| The same with no fight over either | 25 |
 
 Deaths and ultimates agree well. At dragons where two or more players died, both teams had at least two players use
 their ultimate 79% of the time. Where nobody died it was 4%. The feed doesn't say where an ultimate was used, so it is
@@ -82,7 +82,7 @@ needs a rethink. Partly useful counts as half.
 
 | Check | Result |
 |---|---|
-| Facts against the cleaned events, for the example on training and validation games | 28 plays found with no fight over either. Counting only who took what gave 147, but most of those were fights, so they weren't trades |
+| Facts against the cleaned events, for the example on training and validation games | 25 plays found with no fight over either. Counting only who took what gave 147, but most of those were fights, so they weren't trades |
 | Distances against the simple search | Same costs on random positions with gaps and deaths, from both sides |
 | Following a play, sides swapped, order, limits, game ends, missing positions | Pass, on made-up games |
 | Vectors on disk | 3,000 random ones embedded again match the stored ones |
