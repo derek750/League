@@ -124,7 +124,7 @@ Choose **Analyze** at the right end of the replay bar to edit the next 30 second
 
 ## Editing
 
-- Draw freehand in yellow. Blue and Red identify the two teams. Replay and search comparisons show dotted player paths without arrowheads or coaching ink.
+- Draw freehand in yellow. Blue and Red identify the two teams. Dotted paths stop at the current playback time in Analyze and search comparisons. Seeking back shortens them. Gaps stay disconnected.
 - Add, remove, or change the role or champion of a player. At most five a side, one of each role.
 - Place wards, dummies and notes, and set objective and tower states.
 - Hold the middle mouse button to pan and scroll to zoom.

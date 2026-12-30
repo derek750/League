@@ -47,8 +47,12 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
   const hud = hudAt(clip.hud, player.t);
   const second = Math.floor(player.t);
   const picture = useMemo(
-    () => clipPicture(clip, player.t, layers, hidden, compare, vision, cleared),
-    [clip, player.t, layers, hidden, compare, vision, cleared],
+    () => {
+      // The comparison starts at the matched moment even in whole-game playback.
+      const overlay = compare && { scene: compare, start: range?.start ?? clip.start };
+      return clipPicture(clip, player.t, layers, hidden, overlay, vision, cleared);
+    },
+    [clip, player.t, layers, hidden, compare, range, vision, cleared],
   );
   if (!active) return null;
   const onTap = (at: Spot, reach: number) => {

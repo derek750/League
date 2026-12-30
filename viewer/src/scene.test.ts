@@ -5,6 +5,25 @@ import { addMark, addPlayer, addWard, copyClip, emptyScene, erase, followLine, h
 
 const withMid = () => addPlayer(emptyScene(), "us", "mid");
 
+describe("dotted player paths", () => {
+  const path = [0, 5, 10].map((t) => ({ t, u: t / 10, v: 0.5, gap: false }));
+
+  test("the trail ends at the champion, including after a rewind", () => {
+    expect(stretches(path, 0).flat()).toEqual([path[0]]);
+    expect(stretches(path, 10)).toEqual([path]);
+    expect(stretches(path, 5)).toEqual([path.slice(0, 2)]);
+    expect(stretches(path, 2.5)).toEqual([[path[0], { t: 2.5, u: 0.25, v: 0.5, gap: false }]]);
+    expect(path).toHaveLength(3);
+  });
+
+  test("no line leads up to a late sighting or crosses a gap", () => {
+    const late = [{ ...path[1], gap: true }, path[2]];
+    expect(stretches(late, 4)).toEqual([]);
+    expect(stretches([path[0], ...late], 4)).toEqual([[path[0]]]);
+    expect(stretches([path[0], ...late], 7)).toEqual([[path[0]], [late[0], { t: 7, u: 0.7, v: 0.5, gap: false }]]);
+  });
+});
+
 describe("players", () => {
   test("clearing movement keeps the first sighting and the original paths for undo", () => {
     const scene = withMid();
@@ -110,7 +129,7 @@ describe("copying a real moment", () => {
     const [{ path }] = copyClip({ ...clip, tracks: [track, clip.tracks[1]] } as Clip, 0, 12).players;
     expect([3, 4, 6, 8.9, 9].map((t) => positionAt(path, t).u)).toEqual([0.1, 0.1, 0.1, 0.1, 0.9]);
     expect([3, 6, 10].map((t) => inGap(path, t))).toEqual([false, true, false]);
-    expect(stretches(path).map((part) => [part[0].t, part[part.length - 1].t])).toEqual([[0, 4], [9, 12]]);
+    expect(stretches(path, 12).map((part) => [part[0].t, part[part.length - 1].t])).toEqual([[0, 4], [9, 12]]);
   });
   test("remembers where it came from, and shows us as blue", () => {
     expect(scene.origin).toEqual({ game_id: "g", start: 2, view: 1 });

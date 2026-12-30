@@ -40,10 +40,17 @@ const clampSpot = ({ u, v }: Spot): Spot => ({ u: Math.min(1, Math.max(0, u)), v
 /** Whether this moment falls where nobody saw them, so the position is only the nearest known one. */
 export const inGap = (path: Keyframe[], t: number): boolean => path.find((k) => k.t > t)?.gap ?? false;
 
-/** The parts of a path that were really walked or drawn, split at every gap. */
-export function stretches(path: Keyframe[]): Keyframe[][] {
+/** Only show the route already travelled. Never join sightings across a gap. */
+export function stretches(path: Keyframe[], t: number): Keyframe[][] {
   const parts: Keyframe[][] = [];
-  for (const k of path) {
+  for (const [i, k] of path.entries()) {
+    if (k.t > t) {
+      // End between samples at the same interpolated spot as the champion.
+      if (i > 0 && !k.gap && path[i - 1].t < t) {
+        parts[parts.length - 1].push({ ...positionAt(path, t), t, gap: false });
+      }
+      break;
+    }
     if (k.gap || !parts.length) parts.push([k]);
     else parts[parts.length - 1].push(k);
   }

@@ -13,7 +13,7 @@ export type Route = { team: Team; points: Spot[] };
 
 export type Picture = {
   bodies: Body[];
-  routes: Route[]; // whole paths of a scene's players
+  routes: Route[];
   buildings: { id: string; kind: Building["kind"]; team: Team; spot: Spot; down: boolean }[];
   timers: Timer[];
   waves: Wave[];
@@ -38,8 +38,8 @@ function eyes(team: Team, bodies: Body[], buildings: Picture["buildings"], wards
 
 const CAST_S = 3; // how long a ring marks an ultimate on the map
 
-const routesOf = (scene: Scene): Route[] =>
-  scene.players.filter((p) => !p.hidden).flatMap((p) => stretches(p.path).filter((part) => part.length > 1).map((points) => ({ team: p.team, points })));
+const routesOf = (scene: Scene, t: number): Route[] =>
+  scene.players.filter((p) => !p.hidden).flatMap((p) => stretches(p.path, t).filter((part) => part.length > 1).map((points) => ({ team: p.team, points })));
 
 function mapCamps(clip: Clip | null, t: number, layers: Layers, cleared: Cleared, mirrored = false): CampState[] {
   if (!layers.camps) return [];
@@ -50,7 +50,7 @@ function mapCamps(clip: Clip | null, t: number, layers: Layers, cleared: Cleared
 }
 
 export function clipPicture(
-  clip: Clip, t: number, layers: Layers, hidden: Set<string>, compare: Scene | null, vision: Team | null = null, cleared: Cleared = {},
+  clip: Clip, t: number, layers: Layers, hidden: Set<string>, compare: { scene: Scene; start: number } | null, vision: Team | null = null, cleared: Cleared = {},
 ): Picture {
   const seconds = t - clip.start;
   const hud = hudAt(clip.hud, t);
@@ -71,7 +71,7 @@ export function clipPicture(
     camps: mapCamps(clip, t, layers, cleared, mirrored),
     vision: vision && { team: vision, sources: eyes(vision, everyone, towers, []) },
     noData: noData(clip.tracks.map((track) => seenAt(track, seconds, clip.walk))),
-    routes: layers.sketch && compare ? routesOf(compare) : [],
+    routes: layers.sketch && compare ? routesOf(compare.scene, t - compare.start) : [],
     buildings: layers.buildings ? towers : [],
     timers: layers.objectives ? timersAt(clip, t) : [],
     waves: layers.minions && clip.minions ? wavesAt(clip.minions, t) : [],
@@ -97,7 +97,7 @@ export function scenePicture(
     mirrored: false,
     camps: mapCamps(clip, gameTime, layers, cleared),
     vision: vision && { team: vision, sources: eyes(vision, bodies, towers, scene.wards) },
-    routes: layers.trails ? routesOf(scene) : [],
+    routes: layers.trails ? routesOf(scene, t) : [],
     buildings: layers.buildings ? towers : [],
     timers: layers.objectives && clip ? timersAt(clip, gameTime) : [],
     waves: [],
