@@ -54,3 +54,27 @@ def test_a_sentence_becomes_the_same_facts_and_a_drawing_of_the_same_place(name)
 def test_new_words_for_trading_and_fighting(sentence, fought):
     """None of these are in the instructions as an example."""
     assert facts(story_ask.read(sentence))[1] == fought
+
+
+def crowds(story):
+    """How many of whom were where. A place is told by its nearest name, or by its half of the map."""
+    return {(c.who, c.role, c.where, c.near and (st.nearest(c.near), c.near.u > c.near.v), c.number) for s in story.steps for c in s.crowd}
+
+
+@pytest.mark.parametrize("sentence, wanted", [
+    (STORIES["06_pull_bot_then_baron"][0], [("them", None, "alive", None), ("them", None, "near", "Baron and Herald pit")]),
+    (STORIES["07_bot_dive_four"][0], [("us", None, "near", "bot")]),
+    (STORIES["09_catch_then_baron"][0], [("them", None, "near", "top"), ("us", None, "near", "top"), ("them", None, "alive", None)]),
+    (STORIES["10_side_lane_answer"][0], [("them", None, "together", None)]),
+    ("three of us gank top and kill their top laner", [("us", None, "near", "top")]),
+    ("their jungler is nowhere near when we take dragon", [("them", "jungle", "near", "dragon pit")]),
+])  # fmt: skip
+def test_who_takes_part_and_who_is_alive(sentence, wanted):
+    numbers = {"four": 4, "three": 3, "nowhere": 0}
+    got = crowds(story_ask.read(sentence))
+    print(got)
+    for who, role, where, place in wanted:
+        found = [n for w, r, x, near, n in got if (w, r, x) == (who, role, where) and (place is None or place == near[0] or place == ("bot" if near[1] else "top"))]
+        assert found, (who, role, where, place)
+        if said := next((n for word, n in numbers.items() if word in sentence and who == ("them" if word == "nowhere" else "us")), None):
+            assert said in found

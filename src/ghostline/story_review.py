@@ -22,12 +22,11 @@ from ghostline.story import TAKES
 from ghostline.story_search import Found, Stories
 from ghostline.tactic_facts import _events
 from ghostline.tactic_review import LANES, _champions, interval, situation
-from ghostline.windows import MISSING, Timeline, folder
+from ghostline.windows import folder
 
 RANKINGS = ("embeddings", "distances", "shuffled")
 WORTH = {"useful": 1.0, "partly": 0.5, "not": 0.0, "unsure": None}  # unsure is left out of the score
 ENOUGH = 30  # with fewer plays than this in the validation games, the training games are searched too
-UNSEEN = 120  # seconds after a clip to look for the next sighting of a player
 LONGEST = 420  # seconds of one clip. Only a runaway one is cut
 LEAD = 0.10  # how much better a ranking must be to be chosen. Fixed before any answers
 CENTRE = (0.5, 0.5)
@@ -68,28 +67,6 @@ def pick(stories: Stories, rankers: dict, wanted: dict[str, tuple[str, st.Story]
     return out
 
 
-def dead(timeline: Timeline, kills: list[tuple[int, int]], rows: slice, last: int) -> np.ndarray:
-    """[rows, 10] who is dead. Only a sighting says so, and for 42% of the time the feed shows nobody.
-
-    Someone unseen is dead if they were last known dead, or were killed since, and are still dead when next seen.
-    """
-    longer = slice(rows.start, min(rows.stop + UNSEEN, last + 1))
-    seen, alive = timeline.state[longer] != MISSING, timeline.alive[longer]
-    killed = np.zeros_like(seen)
-    for row, slot in kills:
-        killed[row - rows.start, slot] = True
-    out, still = seen & ~alive, np.zeros_like(seen)
-    after = np.zeros(10, bool)
-    for t in reversed(range(len(seen))):
-        after = np.where(seen[t], ~alive[t], after)
-        still[t] = after
-    before = np.zeros(10, bool)
-    for t in range(len(seen)):
-        before = np.where(seen[t], ~alive[t], before | killed[t])
-        out[t] |= ~seen[t] & before & still[t]
-    return out[: rows.stop - rows.start]
-
-
 def moment(entry: dict, stories: Stories, acts: pl.DataFrame, champions: list[str | None], first: int, last: int) -> dict:
     """What the page may show. Never team or player names, the ranking, or how the sentence was read."""
     lead, side, states = config.load()["story"]["clip_lead_s"], entry["view"], stories.states
@@ -110,7 +87,7 @@ def moment(entry: dict, stories: Stories, acts: pl.DataFrame, champions: list[st
     return {
         "id": entry["id"], "sentence": entry["sentence"], "start": start,
         "frames": clip(stories.timeline, first + start, side, CENTRE, end - start),
-        "dead": [np.flatnonzero(who).tolist() for who in dead(stories.timeline, kills, rows, first + last)[:, slots]],
+        "dead": [np.flatnonzero(who).tolist() for who in ~stories.alive[rows][:, slots]],
         "events": sorted(events), "state": situation(states, first + start, side), "champions": [champions[s] for s in slots],
     }  # fmt: skip
 
@@ -132,14 +109,22 @@ def write_page(path: Path, moments: list[dict]) -> None:
     path.write_text(page.replace("@DATA@", dump(moments)), encoding="utf-8")
 
 
-def pack(n: int | str | None, root: Path = config.ROOT / "stories") -> None:
-    c, out = config.load(), folder(n, "story_review")
+def chosen(wanted: dict, only: str | None) -> dict:
+    """The sentences whose names start with any of these, such as "06,07". All of them if nothing is said."""
+    starts = tuple(s.strip() for s in only.split(",") if s.strip()) if only else ("",)
+    if missing := [s for s in starts if not any(name.startswith(s) for name in wanted)]:
+        raise SystemExit(f"No sentence starts with {', '.join(missing)}. There are: {', '.join(wanted)}")
+    return {name: x for name, x in wanted.items() if name.startswith(starts)}
+
+
+def pack(n: int | str | None, only: str | None = None, root: Path = config.ROOT / "stories") -> None:
+    c, out, wanted = config.load(), folder(n, "story_review"), chosen(load_stories(root), only)
     stories = story_search.load(n)
     try:
         rankers = {name: story_search.ranker(n, stories, name) for name in RANKINGS}
     except ValueError as error:
         raise SystemExit(str(error)) from None
-    entries = pick(stories, rankers, load_stories(root), c["story"]["review_top"], c["seed"])
+    entries = pick(stories, rankers, wanted, c["story"]["review_top"], c["seed"])
     if not entries:
         raise SystemExit("No play has the right facts for any of the sentences")
     key = out / "key.json"
@@ -154,6 +139,18 @@ def pack(n: int | str | None, root: Path = config.ROOT / "stories") -> None:
     write_page(out / "index.html", moments)
     key.write_text(json.dumps(entries, indent=1), encoding="utf-8")
     print(f"{len(entries)} moments. Open {out / 'index.html'} in a browser on this computer.")
+
+
+def read_answers(given: dict, key: list[dict]) -> tuple[dict, dict, dict]:
+    """The marks, the comment on each moment and the comment on each sentence. The first pages saved only marks."""
+    if not isinstance(given, dict) or "marks" not in given:
+        return given, {}, {}
+    marks, comments, sentences = (given.get(x) or {} for x in ("marks", "comments", "sentences"))
+    if not all(isinstance(x, dict) for x in (marks, comments, sentences)):
+        raise ValueError("These answers don't belong to this review")
+    if not set(comments) <= {e["id"] for e in key} or not set(sentences) <= {e["sentence"] for e in key}:
+        raise ValueError("These comments don't belong to this review")
+    return marks, comments, sentences
 
 
 def compare(answers: dict, key: list[dict]) -> dict:
@@ -209,7 +206,9 @@ def grade(n: int | str | None, answers: Path) -> None:
         raise SystemExit("Run ghostline story-review first")
     try:
         given = json.loads(answers.read_text(encoding="utf-8"))
-        report = compare(given, json.loads((out / "key.json").read_text(encoding="utf-8")))
+        key = json.loads((out / "key.json").read_text(encoding="utf-8"))
+        given_marks, comments, sentences = read_answers(given, key)
+        report = compare(given_marks, key)
     except (OSError, ValueError) as error:
         raise SystemExit(str(error)) from None
     (out / "answers.json").write_text(json.dumps(given, indent=2), encoding="utf-8")
@@ -223,6 +222,10 @@ def grade(n: int | str | None, answers: Path) -> None:
     for name, r in report["sentences"].items():
         print(f"  {name:<26}" + "".join(f"{percent(r[x]):>6}" for x in RANKINGS))
     print(MEANS[report["decision"]])
+    for sentence in dict.fromkeys(e["sentence"] for e in key):
+        said = [f"  {e['id']} ({given_marks.get(e['id'], 'not marked')}): {comments[e['id']]}" for e in key if e["sentence"] == sentence and e["id"] in comments]
+        if said or sentence in sentences:
+            print("\n".join([f"\nComments on \"{sentence}\"", *([f"  In all: {sentences[sentence]}"] if sentence in sentences else []), *said]))
 
 
 PAGE = """<!doctype html>
@@ -239,6 +242,7 @@ button{background:#243740;color:inherit;border:1px solid #436272;border-radius:8
 button:hover{border-color:#89edcf}button[aria-pressed=true]{background:#29665b;border-color:#89edcf}button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid #ffe190;outline-offset:2px}
 .row{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}.row input{flex:1;min-width:120px}
+textarea{display:block;width:100%;min-height:62px;resize:vertical;background:#18242c;color:inherit;border:1px solid #436272;border-radius:8px;padding:8px 10px;font:inherit}label{display:block;margin:12px 0 4px}
 #answers{display:grid;grid-template-columns:1fr 1fr}#answers button{padding:14px 6px;font-weight:600}
 .us{color:#5aa9ff}.them{color:#ff8a7f}.quiet{color:#b4c5ce;font-size:14px}#now{font-weight:600;font-size:18px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:3px 8px 3px 0;text-align:left;font-weight:400}
@@ -256,6 +260,8 @@ thead th{font-weight:600}tbody th{color:#b4c5ce}tbody tr{border-top:1px solid #2
 <p class="quiet" id="progress"></p>
 <p>You searched for:</p>
 <h1 id="sentence"></h1>
+<label for="comment">What is right or wrong with this one? <span class="quiet">Optional. Write it before you mark, as marking opens the next one.</span></label>
+<textarea id="comment" maxlength="2000"></textarea>
 <h2>Would you want this result?</h2>
 <div class="row" id="answers">
 <button value="useful">Useful</button><button value="partly">Partly</button><button value="not">Not useful</button><button value="unsure">Can't tell</button></div>
@@ -264,19 +270,22 @@ thead th{font-weight:600}tbody th{color:#b4c5ce}tbody tr{border-top:1px solid #2
 <p><b>Not useful:</b> you'd skip it.</p>
 <p><b>Can't tell:</b> too few players are visible.</p>
 <div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="blank">Next unmarked</button></div>
+<label for="overall">Anything about all the results for this sentence? <span class="quiet">Optional</span></label>
+<textarea id="overall" maxlength="2000"></textarea>
 <h2>What happened</h2><ul id="events"></ul>
 <h2>The game when this starts</h2>
 <table><thead><tr><th></th><th class="us">Us</th><th class="them">Enemy</th></tr></thead><tbody id="state"></tbody></table>
 <div class="row"><button id="save">Download answers</button></div>
-<p class="quiet" id="status">Answers are saved in this browser as you go. You can stop and come back.</p>
+<p class="quiet" id="status">Marks and comments are saved in this browser as you go. You can stop and come back.</p>
 <p class="quiet">Keys: 1 useful, 2 partly, 3 not useful, 4 can't tell, arrows to move, space to play.</p>
 </section></main>
 <script type="application/json" id="moments">@DATA@</script>
 <script>
 const $=id=>document.getElementById(id), moments=JSON.parse($('moments').textContent), ground=@GROUND@, roles=@ROLES@;
 const SIZE=1000, ctx=$('map').getContext('2d'), key='story-@KEY@', speeds=[2,4,8,16], unit=SIZE/2/ground.size;
-let answers={}, index=0, t=0, playing=true, last=null, speed=1;
-try{answers=JSON.parse(localStorage.getItem(key))||{}}catch{}
+let answers={}, comments={}, sentences={}, index=0, t=0, playing=true, last=null, speed=1;
+try{({marks:answers={},comments={},sentences={}}=JSON.parse(localStorage.getItem(key))||{})}catch{}
+const all=()=>({marks:answers,comments,sentences});
 const px=p=>[SIZE/2+p[0]*unit, SIZE/2-p[1]*unit], end=()=>moments[index].frames.length-1;
 function path(points,color,width){
   ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...px(p)):ctx.moveTo(...px(p)));
@@ -354,17 +363,26 @@ function show(i){
   $('time').max=end();about(m);$('sentence').textContent='“'+m.sentence+'”';
   $('progress').textContent='Result '+(same.indexOf(m)+1)+' of '+same.length+' for this sentence · '+done+' of '+moments.length+' marked in all';
   for(const b of $('answers').children)b.setAttribute('aria-pressed',answers[m.id]===b.value);
-  $('prev').disabled=!i;$('next').disabled=i===moments.length-1;$('blank').disabled=done===moments.length;$('save').disabled=!done;
+  $('prev').disabled=!i;$('next').disabled=i===moments.length-1;$('blank').disabled=done===moments.length;$('comment').value=comments[m.id]||'';$('overall').value=sentences[m.sentence]||'';
+  $('save').disabled=!done&&!Object.keys(comments).length&&!Object.keys(sentences).length;
   if(done===moments.length)$('status').textContent='All marked. Download the answers.';
   draw();label();
 }
-function answer(value){
-  answers[moments[index].id]=value;
-  try{localStorage.setItem(key,JSON.stringify(answers))}
+function store(){
+  try{localStorage.setItem(key,JSON.stringify(all()))}
   catch{$('status').textContent='This browser can\\'t save. Download the answers before you close the page.'}
+}
+function write(box,into,name){  // an emptied box is no comment
+  const text=box.value.trim();if(text)into[name]=text;else delete into[name];
+  $('save').disabled=false;store();
+}
+function answer(value){
+  answers[moments[index].id]=value;store();
   show(Math.min(index+1,moments.length-1));
 }
 $('answers').onclick=e=>{if(e.target.value){answer(e.target.value);e.target.blur()}};
+$('comment').oninput=e=>write(e.target,comments,moments[index].id);
+$('overall').oninput=e=>write(e.target,sentences,moments[index].sentence);
 $('time').oninput=()=>{playing=false;t=Number($('time').value);draw();label()};
 $('play').onclick=toggle;
 $('speed').onclick=()=>{speed=(speed+1)%speeds.length;$('speed').textContent=speeds[speed]+'× speed'};
@@ -372,11 +390,11 @@ $('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);
 $('blank').onclick=()=>show(moments.findIndex(m=>!answers[m.id]));
 $('save').onclick=()=>{
   const link=document.createElement('a');
-  link.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(answers,null,2));
+  link.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(all(),null,2));
   link.download='story_answers.json';link.click();
 };
 onkeydown=e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='TEXTAREA')return;
   const pick={1:'useful',2:'partly',3:'not',4:'unsure'}[e.key];
   if(pick&&!e.repeat)answer(pick);
   else if(e.target.id==='time')return;

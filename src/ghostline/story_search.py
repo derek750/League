@@ -6,15 +6,17 @@ they fit best together. Drawings only decide the order of the results.
 """
 
 from dataclasses import dataclass, fields
+from functools import cached_property
 
 import numpy as np
 import polars as pl
 
-from ghostline import config, damage, gamestate, situation, story_rank, tactics
+from ghostline import config, damage, gamestate, situation, story_rank
 from ghostline.geometry import mirror_uv
-from ghostline.plays import _situation, _where, load_areas, presence_votes
+from ghostline.plays import PLAYER, _situation
+from ghostline.roles import ROLES
 from ghostline.search import clock
-from ghostline.story import PITS, PLACED, PLACES, TAKES, Fighting, Point, Step, Story, Take, describe, near_words, nearest, only_nobody, sketches, tidy
+from ghostline.story import PITS, PLACED, PLACES, TAKES, Crowd, Fighting, Point, Step, Story, Take, describe, near_words, nearest, only_nobody, sketches, tidy, where_words
 from ghostline.story_rank import STEP
 from ghostline.windows import MISSING, Timeline, folder
 
@@ -72,13 +74,14 @@ class Stories:
 
     def __init__(
         self, timeline: Timeline, states: gamestate.Situations, games: pl.DataFrame,
-        areas: np.ndarray | None = None, places: pl.DataFrame | None = None, hurt: damage.Hurt | None = None,
+        alive: np.ndarray | None = None, places: pl.DataFrame | None = None, hurt: damage.Hurt | None = None,
     ) -> None:  # fmt: skip
         """places is where kills and buildings fell: row, kind, side that did it, u and v.
 
-        hurt is the damage players took from each other, from `ghostline damage`.
+        alive is who is alive, [rows, 10], also while nobody is seen. hurt is the damage players took from each other, from `ghostline damage`.
         """
-        self.timeline, self.states, self.areas, self.places, self.hurt = timeline, states, areas, places, hurt
+        self.timeline, self.states, self.places, self.hurt = timeline, states, places, hurt
+        self.alive = timeline.alive if alive is None else alive
         self.games = games.sort("offset")
         self.offsets = self.games["offset"].to_numpy()
         gained = np.diff(states.taken, axis=0, prepend=states.taken[:1] * 0)
@@ -93,6 +96,11 @@ class Stories:
             self.takes["elder", side] = rows
             self.taken["elder", side] = np.cumsum(np.bincount(rows, minlength=len(states.second)))
 
+    @cached_property
+    def where(self) -> np.ndarray:
+        """[steps, 10, 2] where everyone was every STEP seconds, on a line between two sightings."""
+        return damage.places(self.timeline, self.states.alive[:, 0] != gamestate.UNKNOWN)[0]
+
     def find(self, story: Story, ranker, k: int | None = None, split: str | tuple[str, ...] | None = None) -> list[Found]:
         """The plays with the right facts, best fit first. k stops early. split keeps to those games, by one name or several."""
         steps, nobody = [], []
@@ -102,8 +110,6 @@ class Stories:
             else:
                 steps.append(step)
                 nobody.append([])
-        if any(s.present for s in steps) and self.areas is None:
-            raise ValueError("Where players were hasn't been worked out here yet. Run ghostline tactics.")
         if any(t.near for s in steps for t in s.taken) and self.places is None:
             raise ValueError("Where kills happened isn't here. Run ghostline clean.")
         if any(s.fighting for s in steps) and self.hurt is None:
@@ -137,7 +143,7 @@ class _Search:
         self.states = gamestate.Situations(**cut, taken=full.taken, last=full.last[self.source] - shift)
         self.offset = self.rows - self.states.second  # the first row of each row's game
         self.inside = self.states.alive[:, 0] != gamestate.UNKNOWN
-        self.areas = None if stories.areas is None else np.asarray(stories.areas)[self.source]
+        self.counted = {}  # crowds already counted, as every result asks again
         self.takes = {key: self._here(rows)[0] for key, rows in stories.takes.items()}
 
     def _here(self, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -166,10 +172,10 @@ class _Search:
         parts = [self._part(step, after, view) for step, after in zip(steps, nobody)]
         first = parts[0]
         first.score[~allowed] = -np.inf
-        if not any(s.drawings or s.taken for s in steps):
+        if not any(s.drawings or s.taken or s.crowd for s in steps):
             # Nothing happens, so a play is where the situation begins. One that already held counts from the
             # first second asked for.
-            holds = np.isfinite(first.score) & (self._presence(first.step, view) == 1)
+            holds = np.isfinite(first.score)
             first.score[~(holds & ~np.concatenate([[False], holds[:-1]]))] = -np.inf
         # Work out where the facts allow each step before comparing any drawing, which is the slow part.
         self._line_up(parts)
@@ -212,6 +218,8 @@ class _Search:
             after = end + 1  # one event never counts for two steps
         else:
             end = after = self.rows
+            if step.crowd:
+                ok &= self.states.second % STEP == 0
         end = np.minimum(end, np.maximum(last, self.rows))
         for t in step.taken:
             if t.by == "neither":
@@ -225,8 +233,9 @@ class _Search:
                 score += self._nearness(t, self.rows - slack, end + slack, view)
             elif not t.needed and t.by != "neither":
                 score += self._count(t, self.rows - slack - 1, np.minimum(end + slack, last), view) >= t.count
-        if step.present:
-            score += self._during(self._presence(step, view), length) * len(step.present)
+        for crowd in step.crowd:
+            at = np.flatnonzero(ok)
+            score[at] += (1 / (1 + np.abs(self._crowd(crowd, view, at, end[at]) - crowd.number))).astype(np.float32)
         for f in step.fighting:
             at, half = np.flatnonzero(ok), c["fight_half"]
             hurt = self._hurt(f, step, at, end[at], view)
@@ -294,19 +303,26 @@ class _Search:
         total = self.stories.hurt.around(*_spot(f.near, view), c["fight_reach"])
         return total[self.source[until] // damage.STEP + 1] - total[self.source[first] // damage.STEP]
 
-    def _presence(self, step: Step, view: int) -> np.ndarray:
-        """Per second: the share of `present` that holds. Too few positions to tell counts as half."""
-        if not step.present:
-            return np.ones(len(self.rows), np.float32)
-        worth = {tactics.YES: 1.0, tactics.UNKNOWN: 0.5, tactics.NO: 0.0}
-        votes = [presence_votes(self.areas, p, slice(None), view)[0] for p in step.present]
-        return np.mean([np.select([v == k for k in worth], list(worth.values())) for v in votes], 0).astype(np.float32)
+    def _crowd(self, c: Crowd, view: int, at: np.ndarray, end: np.ndarray) -> np.ndarray:
+        """How many of a team were alive and there, on average from `at` to `end`."""
+        key = c.model_dump_json(exclude={"number"}), view
+        if key not in self.counted:  # every result asks again
+            self.counted[key] = np.concatenate([[0.0], np.cumsum(self._count_crowd(c, view), dtype=np.float64)])
+        first, until = self.source[at] // damage.STEP, self.source[end] // damage.STEP + 1
+        return (self.counted[key][until] - self.counted[key][first]) / (until - first)
 
-    def _during(self, values: np.ndarray, length: int) -> np.ndarray:
-        """The average over the seconds a step lasts."""
-        total = np.concatenate([[0.0], np.cumsum(values, dtype=np.float64)])
-        until = np.minimum(self.rows + length, len(values) - 1) + 1
-        return ((total[until] - total[self.rows]) / (until - self.rows)).astype(np.float32)
+    def _count_crowd(self, c: Crowd, view: int) -> np.ndarray:
+        """The same at each step of STEP seconds, over the original rows. Someone further away counts for less, without an edge."""
+        side = view if c.who == "us" else 1 - view
+        slots = slice(5 * side, 5 * side + 5) if c.role is None else [5 * side + ROLES.index(c.role)]
+        alive = self.stories.alive[:: damage.STEP, slots].astype(np.float32)
+        if c.where == "alive":
+            return alive.sum(1)
+        there, reach = self.stories.where[:, slots], config.load()["story"]["crowd_reach"]
+        close = lambda spot: 1 / (1 + (np.linalg.norm(there - spot, axis=-1) / reach) ** 4) * alive  # noqa: E731
+        if c.where == "near":
+            return close(np.array(_spot(c.near, view), np.float32)).sum(1)
+        return np.max([close(there[:, [i]]).sum(1) * alive[:, i] for i in range(5)], axis=0)  # around whoever has most with them
 
     def _line_up(self, parts: list[_Part]) -> None:
         """From the last step to the first: the best play that starts at each second with each step."""
@@ -375,7 +391,7 @@ class _Search:
         """How many things a play is ranked by. Each counts the same."""
         steps = [p.step for p in parts]
         soft = lambda t: t.near is not None or (not t.needed and t.by != "neither")  # noqa: E731
-        return sum(bool(s.drawings) + sum(map(soft, s.taken)) + len(s.fighting) + len(s.present) for s in steps)
+        return sum(bool(s.drawings) + sum(map(soft, s.taken)) + len(s.fighting) + len(s.crowd) for s in steps)
 
     def _told(self, parts: list[_Part], view: int, game: int, start: int, end: int, score: float | None) -> Found:
         """The play as a story, with the numbers it really had."""
@@ -393,7 +409,10 @@ class _Search:
                 rows = self.takes[t]
                 for row in rows[(rows >= max(at - slack, first)) & (rows <= until + slack)].tolist():
                     lines.append((row, f"{WHO['us' if t[1] == view else 'them']} {TAKES[t[0]]}"))
-            lines += [(at, _where(p)) for p in step.present]
+            for c in step.crowd:
+                (number,) = self._crowd(c, view, np.array([at]), np.array([until]))
+                who = f"{number:.1f} of {c.who}" if c.role is None else f"{number:.0%} of the time, {'our' if c.who == 'us' else 'their'} {PLAYER[c.role]}"
+                lines.append((at, f"{who} {where_words(c)}"))
             for f in step.fighting:
                 (hurt,) = self._hurt(f, step, np.array([at]), np.array([until]), view)
                 lines.append((at, f"About {hurt:,.0f} damage taken from each other {near_words(f.near)} (estimated)"))
@@ -438,7 +457,7 @@ def load(n: int | str | None) -> Stories:
         raise SystemExit("Run `ghostline windows` first.")
     games = pl.read_parquet(data / "games.parquet")
     timeline = Timeline.load(data)
-    return Stories(timeline, gamestate.Situations.load(data), games, load_areas(n), load_places(n, games), damage.load(n))
+    return Stories(timeline, gamestate.Situations.load(data), games, gamestate.living(folder(n, "clean"), games, len(timeline.state)), load_places(n, games), damage.load(n))
 
 
 def ranker(n: int | str | None, stories: Stories, name: str | None = None):
@@ -447,7 +466,7 @@ def ranker(n: int | str | None, stories: Stories, name: str | None = None):
     if name == "embeddings":
         return story_rank.Embeddings(story_rank.Vectors(n, stories.timeline, stories.states), stories.states)
     if name == "distances":
-        return story_rank.Distances(stories.timeline, stories.states)
+        return story_rank.Distances(stories.timeline, stories.states, stories.alive)
     if name == "shuffled":
         return story_rank.Shuffled(config.load()["seed"])
     raise ValueError("[story].rank_by must be embeddings, distances or shuffled")

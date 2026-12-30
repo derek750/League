@@ -73,9 +73,17 @@ timers say how long until a monster is on the map when the step starts. "Before 
 "Early" is 20 to 60. Killing or fighting over a monster needs it up: low 0, high 0. Leave timers empty if the coach \
 says nothing about it and no one is at that pit.
 
-present counts players in an area, and only for what a drawing can't show: that nobody or only a few are there. "They \
-never come" to dragon is them, dragon, low 0, high 0. "Without their jungler" is them, role jungle, low 0, high 0. \
-Don't repeat what is drawn.
+crowd says how many living players of a team are somewhere during the step. The closer the game comes to number, the \
+better the play ranks. where is alive (on the whole map), near (close to the point near) or together (in one group, \
+wherever it is). near is null unless where is near. With a role it counts only that player, 1 or 0. Use it when the \
+words say or mean how many take part, who is alive or who isn't there, also if you draw it: "four of us dive bot" is us, \
+near their bot tower, 4. "They never come" to dragon is them, near dragon, 0. "Without their jungler" is them, role \
+jungle, near, 0. "They group mid" is them, together, 4, with the drawings in mid lane. Otherwise leave it empty.
+
+Dead players can't be pulled, distracted or kept busy, so say that they live. "We pull them bot, then take Baron" is \
+several of them near the bot lane and them alive 5, then a step where we take Baron with them alive 5 and them near \
+Baron 0. It isn't a fight we won first. "Catch someone" is one of them alone, killed by several of us, and not a won \
+teamfight: them near 1, us near 3, a kill by us and little fighting there, and them alive 4 in the step after.
 
 from_minute and to_minute limit when the play starts. "Before 20 minutes" is to_minute 20.
 

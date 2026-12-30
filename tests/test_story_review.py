@@ -85,14 +85,12 @@ def test_a_moment_shows_what_happened_from_our_side():
 
 
 def test_a_player_stays_dead_while_nobody_is_seen():
-    """The feed often shows nobody for a while. The jungler dies in one such gap and comes back during another."""
-    stories = world([event(320, "kill", target="r1")], hidden=[("a", 318, 325), ("a", 335, 345)])
-    stories.timeline.alive[326:335, 6] = False
-    acts = pl.DataFrame([(320, "kill", 6)], orient="row", schema=["row", "kind", "slot"])
+    alive = np.ones((2 * (LENGTH + PAD), 10), bool)
+    alive[320:335, 6] = False
+    stories = world([event(320, "kill", target="r1")], hidden=[("a", 318, 340)], alive=alive)
     entry = {"id": "r001", "sentence": "s", "game": "a", "view": 0, "start": 300, "end": 350}
-    page = sr.moment(entry, stories, acts, [None] * 10, 0, LENGTH - 1)
-    dead = [page["start"] + t for t, who in enumerate(page["dead"]) if who]
-    assert dead == list(range(320, 335)) and page["dead"][325 - page["start"]] == [6]  # then nobody knows until 346
+    page = sr.moment(entry, stories, pl.DataFrame([(320, "kill", 6)], orient="row", schema=["row", "kind", "slot"]), [None] * 10, 0, LENGTH - 1)
+    assert [page["start"] + t for t, who in enumerate(page["dead"]) if who == [6]] == list(range(320, 335))
 
 
 def test_a_clip_stays_inside_the_game_and_is_not_endless():
@@ -123,3 +121,31 @@ def test_every_sentence_has_a_story():
     wanted = sr.load_stories(root)
     assert set(wanted) == {p.stem for p in root.glob("*.json")} and len({text for text, _ in wanted.values()}) == len(wanted)
     assert json.dumps(list(wanted)) and np.all([len(text) <= config.load()["ask"]["longest"] for text, _ in wanted.values()])
+
+
+def test_comments_are_read_with_the_marks_and_older_answers_still_work():
+    found = [e | {"sentence": "take dragon"} for e in key([A], [B])]
+    given = {"marks": {"r0": "useful"}, "comments": {"r1": "nobody was caught"}, "sentences": {"take dragon": "good"}}
+    assert sr.read_answers(given, found) == ({"r0": "useful"}, {"r1": "nobody was caught"}, {"take dragon": "good"})
+    assert sr.read_answers({"r0": "useful"}, found) == ({"r0": "useful"}, {}, {})
+    for wrong in ({"comments": {"r9": "?"}}, {"sentences": {"other": "?"}}, {"comments": ["r0"]}):
+        with pytest.raises(ValueError, match="don't belong"):
+            sr.read_answers({"marks": {}} | wrong, found)
+
+
+def test_grading_prints_the_comments(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sr, "folder", lambda *_: tmp_path)
+    (tmp_path / "key.json").write_text(json.dumps([e | {"sentence": "take dragon"} for e in key([A], [B])]))
+    given = {"marks": {"r0": "useful"}, "comments": {"r1": "nobody was caught"}, "sentences": {"take dragon": "good"}}
+    (tmp_path / "given.json").write_text(json.dumps(given))
+    sr.grade(None, tmp_path / "given.json")
+    told = capsys.readouterr().out
+    assert "In all: good" in told and "r1 (not marked): nobody was caught" in told
+    assert json.loads((tmp_path / "answers.json").read_text()) == given
+
+
+def test_some_sentences_can_be_picked():
+    wanted = {"06_a": 1, "07_b": 2, "10_c": 3}
+    assert list(sr.chosen(wanted, "06, 10")) == ["06_a", "10_c"] and sr.chosen(wanted, None) == wanted
+    with pytest.raises(SystemExit, match="99"):
+        sr.chosen(wanted, "99")

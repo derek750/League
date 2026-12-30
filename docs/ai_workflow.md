@@ -373,3 +373,9 @@ live translation checks skipped.
 - A person asked for no rules about fights, and for damage taken and abilities used instead. The rule from the first correction is gone, and so are its counts.
 - The feed's damage totals had never been used. A model now spreads them over time, and the amount only ranks. It was checked against players' health, which it never saw.
 - What "traded" means is now only in the instructions to the language model.
+
+**After the first marks**
+- A person marked 118 results and wrote notes. Distances and embeddings came out about even, so the simpler one is used, as agreed beforehand.
+- The notes showed that dead players were ignored. The search now counts living players near a place, in a group or in all, and ranks by how close that is to what was asked. No rule removes a play.
+- The page has a comment box for each result and each sentence, as the person had asked.
+- The AI had said the OpenRouter credit was used up. It wasn't. It had sent too many requests at once, and the code hid the reason. The code now waits and tries again.

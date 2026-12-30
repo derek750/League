@@ -129,7 +129,15 @@
      "needed": true
     }
    ],
-   "fighting": [],
+   "fighting": [
+    {
+     "near": {
+      "u": 0.41,
+      "v": 0.62
+     },
+     "amount": "little"
+    }
+   ],
    "state": [
     {
      "who": "us",
@@ -139,7 +147,28 @@
     }
    ],
    "timers": [],
-   "present": []
+   "crowd": [
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.41,
+      "v": 0.62
+     },
+     "number": 1
+    },
+    {
+     "who": "us",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.41,
+      "v": 0.62
+     },
+     "number": 3
+    }
+   ]
   },
   {
    "says": "we take Baron",
@@ -157,7 +186,22 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": [
+    {
+     "who": "them",
+     "role": null,
+     "where": "alive",
+     "near": null,
+     "number": 4
+    },
+    {
+     "who": "us",
+     "role": null,
+     "where": "alive",
+     "near": null,
+     "number": 5
+    }
+   ]
   }
  ],
  "from_minute": null,

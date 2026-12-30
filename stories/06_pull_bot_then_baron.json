@@ -179,7 +179,25 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": [
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.88,
+      "v": 0.22
+     },
+     "number": 3
+    },
+    {
+     "who": "them",
+     "role": null,
+     "where": "alive",
+     "near": null,
+     "number": 5
+    }
+   ]
   },
   {
    "says": "we take Baron",
@@ -197,13 +215,30 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": [
+   "crowd": [
     {
      "who": "them",
      "role": null,
-     "area": "baron",
-     "low": 0,
-     "high": 1
+     "where": "alive",
+     "near": null,
+     "number": 5
+    },
+    {
+     "who": "us",
+     "role": null,
+     "where": "alive",
+     "near": null,
+     "number": 5
+    },
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 0
     }
    ]
   }

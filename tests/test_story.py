@@ -7,7 +7,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from ghostline import config, damage, gamestate, story as st, story_rank, tactics
+from ghostline import config, damage, gamestate, story as st, story_rank
 from ghostline.geometry import mirror_uv
 from ghostline.search import Baseline, Index
 from ghostline.story_search import Stories, best_ahead
@@ -27,7 +27,7 @@ def event(clock, kind, team=None, target="", gold=None):
     }  # fmt: skip
 
 
-def world(events=(), later=(), walks=(), hidden=(), areas=None, places=None, hurt=None):
+def world(events=(), later=(), walks=(), hidden=(), alive=None, places=None, hurt=None):
     """events are in game a, later ones in game b. A walk puts players somewhere: (game, side, players, from, to, spot).
 
     Everyone else stands in their own base. hidden is (game, from, to), when nobody is seen.
@@ -48,7 +48,7 @@ def world(events=(), later=(), walks=(), hidden=(), areas=None, places=None, hur
     for game, start, end in hidden:
         state[offset[game] + start : offset[game] + end + 1] = MISSING
     timeline = Timeline(uv, state, np.ones((rows, 10), bool))
-    return Stories(timeline, states, pl.DataFrame(games), areas, places, hurt)
+    return Stories(timeline, states, pl.DataFrame(games), alive, places, hurt)
 
 
 def drawn(spot, who="us", players=3, seconds=10, says="at the pit", **rest):
@@ -58,7 +58,7 @@ def drawn(spot, who="us", players=3, seconds=10, says="at the pit", **rest):
 
 
 def step(**fields):
-    return {"says": "step", "seconds": 0, "drawings": [], "taken": [], "fighting": [], "state": [], "timers": [], "present": []} | fields
+    return {"says": "step", "seconds": 0, "drawings": [], "taken": [], "fighting": [], "state": [], "timers": [], "crowd": []} | fields
 
 
 def took(kind, by="us", count=1, near=None, needed=True):
@@ -275,18 +275,60 @@ def test_fighting_needs_something_to_be_part_of_and_the_estimates():
     assert "[better if: little fighting near the dragon pit, a lot of fighting near the Baron and Herald pit]" in told
 
 
-def test_presence_only_ranks_and_unseen_counts_as_half():
-    rows = 2 * (LENGTH + PAD)
-    areas = np.full((rows, 10), AREAS.index("jungle"), np.int8)
-    areas[:, 5:9] = AREAS.index("bot")
-    areas[LENGTH + PAD :, 5:9] = AREAS.index("top")
+def crowd(who, number, where="near", near=PIT, role=None):
+    spot = {"u": near[0], "v": near[1]} if where == "near" else None
+    return {"who": who, "role": role, "where": where, "near": spot, "number": number}
+
+
+def dragons_with(asked, walks=(), dead=()):
+    """The score each game's dragon at 400 gets for how many players were somewhere. dead is (game's place, players)."""
+    alive = np.ones((2 * (LENGTH + PAD), 10), bool)
+    for game, players in dead:
+        first = game * (LENGTH + PAD)
+        alive[first + 380 : first + 420, players] = False
     events = [event(400, "dragon", "B")]
-    there = {"who": "them", "role": None, "area": "bot", "low": 2, "high": None}
-    first, second = find(world(events, events, areas=areas), tell(step(taken=[took("dragon")], present=[there])))
-    assert (first.game, first.score, second.score) == ("a", 1, 0)
-    areas[LENGTH + PAD :, 5:9] = -1
-    assert find(world(events, events, areas=areas), tell(step(taken=[took("dragon")], present=[there])))[1].score == 0.5
-    assert tactics.UNKNOWN == -1
+    found = find(world(events, events, walks=walks, alive=alive), tell(step(taken=[took("dragon")], crowd=[asked])))
+    assert len(found) == 2  # it never removes a play
+    return [next(p.score for p in found if p.game == g) for g in "ab"]
+
+
+FOUR_AND_THREE = [("a", 0, [0, 1, 2, 3], 300, 500, PIT), ("b", 0, [0, 1, 2], 300, 500, PIT)]
+
+
+def test_four_players_fit_better_than_three_when_four_are_asked_for():
+    four, three = dragons_with(crowd("us", 4), FOUR_AND_THREE)
+    assert four == pytest.approx(1, abs=0.05) and three == pytest.approx(0.5, abs=0.05)
+    assert dragons_with(crowd("us", 3), FOUR_AND_THREE)[1] > 0.9
+
+
+def test_the_dead_are_not_where_they_died():
+    walks = [(g, 0, [0, 1, 2, 3], 300, 500, PIT) for g in "ab"]
+    living, one_dead = dragons_with(crowd("us", 4), walks, dead=[(1, [0])])
+    assert living > 0.9 and one_dead == pytest.approx(0.5, abs=0.05)
+
+
+def test_enemies_kept_busy_fit_better_than_dead_ones():
+    assert dragons_with(crowd("them", 5, "alive"), dead=[(1, [5, 6, 7])]) == [1, 0.25]
+
+
+def test_a_group_counts_wherever_it_stands():
+    walks = [("a", 1, [0, 1, 2, 3], 300, 500, MID), ("b", 1, [0], 300, 500, MID), ("b", 1, [1], 300, 500, PIT), ("b", 1, [2], 300, 500, BARON)]
+    grouped, spread = dragons_with(crowd("them", 4, "together"), walks)
+    assert grouped > 0.9 and spread < 0.5
+
+
+def test_one_role_can_be_asked_for():
+    here, away = dragons_with(crowd("us", 1, role="jungle"), [("a", 0, [1], 300, 500, PIT)])
+    assert here > 0.9 and away < 0.6
+
+
+def test_a_result_says_how_many_were_there():
+    events = [event(400, "dragon", "B")]
+    asked = step(taken=[took("dragon")], crowd=[crowd("us", 4), crowd("them", 5, "alive"), crowd("us", 0, role="jungle")])
+    (found,) = find(world(events, walks=FOUR_AND_THREE), tell(asked))
+    told = "\n".join(found.steps)
+    assert "4.0 of us near the dragon pit" in told and "5.0 of them alive" in told and "our jungler" in told
+    assert "4 of us near the dragon pit, 5 of them alive, our jungler not near the dragon pit" in st.describe(tell(asked))
 
 
 def test_starts_of_one_moment_are_one_result_and_games_can_be_limited():
@@ -308,7 +350,8 @@ def test_a_spawn_timer_can_be_asked_for():
     ([], "Nothing"), ([step()], "empty"), ([step(taken=[took("dragon", "neither")])], "can't begin"),
     ([drawn(PIT, seconds=40)], "5 to 30"), ([drawn(PIT, players=6)], "at most five"), ([drawn((1.2, 0.1))], "between 0 and 1"),
     ([step(taken=[took("dragon", near=PIT)])], "Only kills"), ([step(taken=[took("kill", count=0)])], "1 or more"),
-    ([step(taken=[took("kill")])] * 7, "at most 6"),
+    ([step(taken=[took("kill")])] * 7, "at most 6"), ([step(crowd=[crowd("us", 6)])], "0 to 5"), ([step(crowd=[crowd("us", 2, role="mid")])], "one of each"),
+    ([step(crowd=[crowd("us", 2) | {"where": "alive"}])], "only they do"), ([step(crowd=[crowd("us", 1, "together", role="mid")])], "isn't a group"),
 ])  # fmt: skip
 def test_what_cannot_be_searched_says_why(steps, words):
     with pytest.raises(ValueError, match=words):
@@ -339,7 +382,7 @@ def test_distances_are_the_simple_search_at_the_speed_drawn():
     t = stories.timeline
     t.uv[:] = rng.random(t.uv.shape)
     t.state[:] = np.where(rng.random(t.state.shape) < 0.4, MISSING, OBSERVED)
-    t.alive[:] = rng.random(t.alive.shape) < 0.9
+    t.alive[:] = (rng.random(t.alive.shape) < 0.9) | (t.state == MISSING)  # the simple search doesn't know who died unseen
     path = lambda *spots: [{"u": u, "v": v} for u, v in spots]
     players = [("us", None, path(PIT, MID)), ("us", "jungle", path(MID)), ("us", None, path(HOME, PIT)), ("them", None, path(PIT))]
     (sketch,) = st.sketches(st.Step.model_validate(step(seconds=20, drawings=[
@@ -348,6 +391,15 @@ def test_distances_are_the_simple_search_at_the_speed_drawn():
     simple = Baseline(t, Index(pl.DataFrame({"row": [0], "start_s": [0], "game_id": ["a"]})))
     for view, points in enumerate(simple.point_costs(sketch)):
         assert ranker._cost(sketch, rows, view) == pytest.approx(simple._play(sketch, points, 1.0).numpy()[rows], abs=1e-5)
+
+
+def test_someone_dead_is_not_where_a_drawing_wants_them_even_if_nobody_is_seen():
+    stories = world(hidden=[("a", 100, 200)])
+    (sketch,) = st.sketches(st.Step.model_validate(drawn(PIT, players=5)))
+    alive = np.ones_like(stories.timeline.alive)
+    unseen, dead = (story_rank.Distances(stories.timeline, stories.states, a)._cost(sketch, np.array([150]), 0)[0] for a in (alive, ~alive))
+    c = config.load()["search"]
+    assert (unseen, dead) == (pytest.approx(c["missing_cost"]), pytest.approx(c["d_max"]))
 
 
 @pytest.mark.parametrize("reach", [0, 1, 2, 6, 7, 8, 30, 500])

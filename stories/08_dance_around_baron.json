@@ -179,7 +179,28 @@
      "high": 0
     }
    ],
-   "present": []
+   "crowd": [
+    {
+     "who": "us",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 4
+    },
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 4
+    }
+   ]
   },
   {
    "says": "they are still there",
@@ -270,7 +291,28 @@
    ],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": [
+    {
+     "who": "us",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 4
+    },
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "number": 4
+    }
+   ]
   },
   {
    "says": "then someone dies near Baron",
@@ -291,7 +333,7 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": []
   }
  ],
  "from_minute": null,

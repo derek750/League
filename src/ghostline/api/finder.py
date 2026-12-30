@@ -73,7 +73,7 @@ class Finder:
             if self._stories is None:
                 n, library = self.library.n, self.library
                 stories = story_search.Stories(
-                    library.timeline, self.plays.states, library.games, load_areas(n),
+                    library.timeline, self.plays.states, library.games, gamestate.living(folder(n, "clean"), library.games, len(library.timeline.state)),
                     story_search.load_places(n, library.games), damage.load(n),
                 )
                 self._stories = stories, story_search.ranker(n, stories)

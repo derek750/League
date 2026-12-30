@@ -1,6 +1,7 @@
 """The situation, on made-up events."""
 
 import numpy as np
+import polars as pl
 import pytest
 
 from ghostline import gamestate
@@ -151,3 +152,18 @@ def test_build_fills_every_second_and_later_events_never_change_earlier_ones():
 def test_the_game_state_never_reads_the_feed_it_is_graded_against():
     source = open(gamestate.__file__, encoding="utf-8").read()
     assert "ghostline.feed" not in source and "seriesState" not in source and "includesFullState" not in source
+
+
+def test_who_is_alive_comes_from_deaths_and_respawns(tmp_path):
+    """Also when nobody is seen, up to the end of a game and never into the next one."""
+    roles = ["top", "jungle", "mid", "bot", "support"]
+    people = [(g, f"{s[0]}{i}", s, r) for g in "xy" for s in ("blue", "red") for i, r in enumerate(roles)]
+    pl.DataFrame(people, orient="row", schema=["game_id", "player_id", "side", "role"]).write_parquet(tmp_path / "participants.parquet")
+    events = [("x", "kill", 10, 0, "b1"), ("x", "respawn", 25, 0, "b1"), ("x", "kill", 90, 0, "r4"), ("y", "kill", 5, 0, "b0"),
+              ("y", "respawn", 9, 0, "b0"), ("y", "dragon", 9, 1, None)]  # fmt: skip
+    schema = {"game_id": pl.String, "kind": pl.String, "clock_s": pl.Int64, "seq": pl.Int64, "target_id": pl.String}
+    pl.DataFrame(events, orient="row", schema=schema).write_parquet(tmp_path / "events.parquet")
+    games = pl.DataFrame({"game_id": ["x", "y"], "offset": [0, 120], "duration_s": [99, 50]})
+    alive = gamestate.living(tmp_path, games, 180)
+    dead = {slot: np.flatnonzero(~alive[:, slot]).tolist() for slot in range(10) if not alive[:, slot].all()}
+    assert dead == {0: list(range(125, 129)), 1: list(range(10, 25)), 9: list(range(90, 100))}

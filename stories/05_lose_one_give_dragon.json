@@ -25,7 +25,7 @@
      "high": 60
     }
    ],
-   "present": []
+   "crowd": []
   },
   {
    "says": "the rest of us move away from dragon",
@@ -216,7 +216,7 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": []
   },
   {
    "says": "they take dragon",
@@ -234,7 +234,7 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": []
   }
  ],
  "from_minute": null,

@@ -227,6 +227,7 @@ def run(n: int | None) -> None:
     """Read the totals from the feed, learn from them, and estimate every 5 seconds of every game."""
     c, out, clean, windows = config.load(), folder(n, "damage"), folder(n, "clean"), folder(n, "windows")
     games, timeline, states = pl.read_parquet(windows / "games.parquet"), Timeline.load(windows), gamestate.Situations.load(windows)
+    timeline.alive = gamestate.living(clean, games, len(timeline.state))
     x = features(timeline, states, _events(clean, games))
     weights = folder(None, "damage") / "model.pt"  # a sample is too small to learn from, so it borrows the full model
     if n is None:

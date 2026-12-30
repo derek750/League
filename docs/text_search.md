@@ -24,7 +24,24 @@ A coach's words become facts and drawings, and each game is followed forward to 
   moments match better: 100% means at most 1 in 1,000 do.
 - **Unseen players lower the fit** and never hide a play. Each result says how many positions were known.
 - **Everything asked for counts the same** in the ranking: each drawing, each kill that is only nice to have, how near
-  a kill was to where the coach put it, and how many players were in an area.
+  a kill was to where the coach put it, and how many players were somewhere.
+
+### Who is alive, and how many
+
+A story can ask how many **living** players of a team are near a place, together in one group anywhere, or alive at all.
+The closer a play comes to the number, the higher it ranks. Nothing is removed. A player further from the place counts
+for less, without an edge, and half at 15% of the map.
+
+| Words | What is asked for |
+|---|---|
+| "four of us dive bot" | 4 of us near their bot tower. Three fits half as well |
+| "we pull them bot, then take Baron" | Several of them near bot, then all 5 of them alive and none near Baron. A fight we won first fits badly |
+| "catch someone, then Baron" | 1 of them near, 3 of us, little fighting. Then 4 of them alive |
+| "they group mid" | 4 of them together. The drawings prefer mid, but a group elsewhere still fits |
+
+Deaths come from the kill and respawn events. Positions only say so while a player is seen, and 29% of the time someone
+was dead the feed showed nobody. The drawings, the damage and the marking page use the events too. The encoder is told
+who is dead only for players who are seen, so it can miss deaths.
 
 ### Fighting, disengaging and trading
 
@@ -64,7 +81,7 @@ uv run ghostline damage                                         # learn the dama
 uv run ghostline vectors                                        # embed every window ahead. Stops and resumes
 ```
 
-It needs the full encoder at `artifacts/trials/16_wrong_lengths_long/model.pt`, or `[story].rank_by = "distances"`.
+`[story].rank_by = "embeddings"` needs the full encoder at `artifacts/trials/16_wrong_lengths_long/model.pt`.
 A missing encoder is an error. It is never swapped for something else. The vectors take 3.4 GB in `artifacts/story/`.
 A search embeds the windows it needs if they aren't there yet, which is slow for a story without facts.
 
@@ -73,21 +90,42 @@ Set `[ask].search = "story"` to use it for sentences in the viewer too. There is
 ### Which ranking is better
 
 Two ways of comparing a drawing are built: `embeddings` (version 16, one vector per player) and `distances` (how far
-each player was from the drawing, as in the simple search). Nobody knows yet which finds better plays.
+each player was from the drawing, as in the simple search). **Distances are used**, chosen by the rule below.
 
-```bash
-uv run ghostline story-review                                   # makes the page
-uv run ghostline story-review --answers story_answers.json      # scores what you downloaded
-```
+One person marked all 118 results on 29 December 2026, before players were counted:
 
-Open `artifacts/story_review/index.html`. For each of the 11 sentences in `stories/sentences.toml` it has the top 5 from
-both rankings and from a random order, shuffled together. It asks "would you want this result?" and never for a tactic.
-All of them have the right facts, so the random ones show what ranking adds. Plays come from validation games. The
-training games are added for a sentence with fewer than 30 plays, which is only the first one.
+| | Score | Useful |
+|---|---|---|
+| Embeddings | 75% | 35 of 53 |
+| Distances | 73% | 35 of 54 |
+| Random order | 61% | 24 of 53 |
 
-The rule was fixed before any answers: embeddings are used if they score 10 points above distances and win more
-sentences than they lose. Otherwise distances, which are simpler. If neither is 10 points above random, the ranking
-needs a rethink. Partly useful counts as half.
+The random order is random only for the drawings. It has the right facts and still ranks by fighting. So the drawings
+add about 12 points. Embeddings weren't the 10 points ahead they needed.
+
+The person's notes said more than the marks. Results for "pull them bot" and "catch someone" were won teamfights, and
+"four of us" was often three. That led to counting living players. On the same marks, a useful clip is placed above a
+less useful one this often. 50% is chance:
+
+| Distances | Before | With the counts |
+|---|---|---|
+| All six sentences that changed, 228 pairs | 65% | 72% |
+| Early dragon setup | 73% | 78% |
+| Pull them bot | 41% | 52% |
+| Four-man dive | 80% | 80% |
+| Dance around Baron | 65% | 73% |
+| Catch someone, 14 pairs | 50% | 29% |
+| They group mid | 78% | 90% |
+
+"Catch someone" went down because the clips marked useful there were won teamfights, the best on offer. The person said
+none was a catch. These marks also led to the change, so only new marks can show that it helped.
+
+| Top 10 in validation games | Before | With the counts |
+|---|---|---|
+| Pull them bot: enemies we killed, from a minute before the play | 3.0 | 1.2 |
+| Pull them bot: enemies alive when we take Baron | 4.3 | 4.8 |
+| Catch someone: plays with exactly one enemy dead at Baron | 3 | 7 |
+| Four-man dive: how many of us were at the tower | 2.8 | 3.2 |
 
 ### Checked on 29 December 2026
 
@@ -97,22 +135,22 @@ needs a rethink. Partly useful counts as half.
 | Distances against the simple search | Same costs on random positions with gaps and deaths, from both sides |
 | Following a play, sides swapped, order, limits, game ends, missing positions | Pass, on made-up games |
 | Vectors on disk | 3,000 random ones embedded again match the stored ones |
-| Time on this PC, once its windows are embedded | About 6 s over all games for a story with facts. 1 to 3 s over validation games. Loading takes 4 s |
-| The page | Marking and drawing all 110 moments work in Chrome |
-| Reading sentences with the real model | All 11 sentences and 3 new ones gave the right facts at least once, about 5 cents and 10 to 30 s each. Run it again with `GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` |
-| Whether people want the results | **Not known.** Nobody has marked them |
+| Time on this PC | A few seconds for a story with facts. About 20 s over all games for one without any, such as "they group mid" |
+| The page | Marking, commenting and drawing every moment work in Chrome |
+| Reading sentences with the real model | All 11 sentences and 5 new ones gave the right facts, amounts of fighting and numbers of players, about 3 to 5 cents each. Run it again with `GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` |
+| Whether people want the results | One person marked them, see above. The version that counts players isn't marked yet |
 
 ### Limits
 
 - The 11 stories were written by hand, by an AI, without looking at results. The real model may draw worse ones, and nobody has compared them.
 - The same sentence can be read slightly differently each time. "Dance around Baron before anyone goes in" came back
   with and without a fight at the end.
-- A drawing can't say that nobody is somewhere. `present` can, but it only ranks.
 - For 42% of the time the feed shows nobody, usually for 7 s. The page fades players out where they were last seen.
 - Damage is an estimate. The feed has no damage events, and ultimates are the only abilities it records.
 - Damage dealt can't be used, because it includes minions and monsters.
 - A search also returns plays that fit badly, at the end of the list.
-- Extra players aren't penalised, so "three of us" can return five.
+- Someone unseen is placed on a line between two sightings, so the number of players near a place is an estimate.
+- OpenRouter holds back credit for every request that is running. Many at once are refused, so Ghostline waits and tries again.
 - The encoder saw the training games. For the one sentence that uses them, that could favour it slightly.
 - Teams, champions, wards, items and reasons can't be searched. They are listed as not searched.
 

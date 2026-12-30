@@ -27,6 +27,7 @@ from ghostline.windows import MISSING, Timeline, folder
 
 STEP = 5  # drawings are tried every this many seconds, like the windows
 BATCH = 512  # windows embedded at once
+DEAD, UNSEEN = 10.0, 1000.0  # where such a player is put, in maps. Nobody dead is near anything, and unseen is further still
 
 
 def value(closeness: np.ndarray, reference: np.ndarray) -> np.ndarray:
@@ -62,8 +63,12 @@ class Shuffled:
 class Distances:
     """The simple search's cost of each drawing, with every play at the speed it was drawn."""
 
-    def __init__(self, timeline: Timeline, states: gamestate.Situations) -> None:
-        self.timeline, self.last, self.reference = timeline, states.last, moments(states)
+    def __init__(self, timeline: Timeline, states: gamestate.Situations, alive: np.ndarray | None = None) -> None:
+        self.last, self.reference = states.last, moments(states)
+        # Someone dead or unseen is put far off the map, so one lookup tells where everyone is and whether they are there.
+        uv = np.where((timeline.state == MISSING)[..., None], UNSEEN, timeline.uv)
+        uv[~(timeline.alive if alive is None else alive)] = DEAD  # dead counts, seen or not
+        self.u, self.v = (torch.from_numpy(uv[..., i].astype(np.float16)) for i in (0, 1))  # apart, as that is much faster
 
     def fit(self, drawings: list[Sketch], rows: np.ndarray, view: int) -> np.ndarray:
         if not len(rows):
@@ -78,13 +83,13 @@ class Distances:
 
     def _cost(self, s: Sketch, rows: np.ndarray, view: int) -> np.ndarray:
         """Average distance to where the drawing puts each player, with the best role for those without one."""
-        total = np.zeros(len(rows), np.float32)
+        total, seen = np.zeros(len(rows), np.float32), {}
         for team in (0, 1):
             players = [p for p in s.players if p.team == team]
             taken = {p.role for p in players if p.role is not None}
             table = {0: np.zeros(len(rows), np.float32)}  # the roles used so far -> the least they can cost
             for p in players:
-                each = np.mean([self._away(rows, t, (u, v), team, view) for t, u, v in p.points], axis=0)
+                each = np.mean([self._away(rows, t, (u, v), team, view, seen) for t, u, v in p.points], axis=0)
                 grown = {}
                 for used, cost in table.items():
                     for role in [p.role] if p.role is not None else sorted(set(range(5)) - taken):
@@ -95,18 +100,20 @@ class Distances:
             total += np.min(list(table.values()), axis=0)
         return total / len(s.players)
 
-    def _away(self, rows: np.ndarray, second: float, spot: tuple[float, float], team: int, view: int) -> np.ndarray:
-        """[rows, 5] how far each player of a team was from a spot, a few seconds early or late. A fixed cost if unseen."""
-        c = config.load()["search"]
-        slack = np.arange(-c["time_slack_s"], c["time_slack_s"] + 1)
-        at = np.clip(rows[:, None] + round(second) + slack, 0, self.last[rows][:, None])[:, :, None]
-        slots = np.array([slot(view, team, role) for role in range(5)])
-        there = self.timeline.uv[at, slots].astype(np.float32) - np.array(mirror_uv(*spot) if view else spot, np.float32)
-        away = np.minimum(np.sqrt((there**2).sum(-1)), c["d_max"])
-        away[~self.timeline.alive[at, slots]] = c["d_max"]  # a dead player isn't where the drawing wants one
-        away[self.timeline.state[at, slots] == MISSING] = np.inf
-        best = away.min(1)
-        return np.where(np.isinf(best), c["missing_cost"], best)
+    def _away(self, rows: np.ndarray, second: float, spot: tuple[float, float], team: int, view: int, seen: dict) -> np.ndarray:
+        """[rows, 5] how far each player of a team was from a spot, a few seconds early or late. A fixed cost if unseen.
+
+        seen keeps where a team was around a second, as most players are drawn at the same few.
+        """
+        c, key = config.load()["search"], (round(second), team)
+        if key not in seen:
+            slack = np.arange(-c["time_slack_s"], c["time_slack_s"] + 1)[:, None]
+            at = torch.from_numpy(np.clip(rows + key[0] + slack, 0, self.last[rows]).ravel())
+            first = slot(view, team, 0)
+            seen[key] = [x[:, first : first + 5].index_select(0, at).float().view(len(slack), -1, 5) for x in (self.u, self.v)]
+        (u, v), (a, b) = seen[key], mirror_uv(*spot) if view else spot
+        best = ((u - a).square_() + (v - b).square_()).amin(0).sqrt_().numpy()
+        return np.where(best > UNSEEN / 2, np.float32(c["missing_cost"]), np.minimum(best, np.float32(c["d_max"])))
 
 
 class Vectors:

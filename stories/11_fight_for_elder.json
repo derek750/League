@@ -305,7 +305,7 @@
    ],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": []
   },
   {
    "says": "someone takes Elder dragon",
@@ -323,7 +323,7 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": []
   }
  ],
  "from_minute": null,

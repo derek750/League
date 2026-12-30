@@ -174,7 +174,18 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": [
+    {
+     "who": "us",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.92,
+      "v": 0.31
+     },
+     "number": 4
+    }
+   ]
   },
   {
    "says": "we take the bot tower",
@@ -195,7 +206,7 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": []
   }
  ],
  "from_minute": null,

@@ -109,6 +109,30 @@ def test_every_failure_is_explained_without_the_key(openrouter, reply, words):
     assert SECRET not in "".join(traceback.format_exception(caught.value))
 
 
+BUSY = httpx.Response(402, json={"error": {"message": SECRET, "code": 402, "metadata": {"reason": "in_flight_budget_exhausted"}}})
+
+
+def test_too_many_requests_at_once_waits_and_never_says_the_credit_is_gone(openrouter, monkeypatch):
+    waited = []
+
+    def sleep(seconds):
+        waited.append(seconds)
+        if len(waited) == 2:
+            openrouter.reply = answer(QUERY)
+
+    monkeypatch.setattr(ask.time, "sleep", sleep)
+    openrouter.reply = BUSY
+    assert ask.read(SENTENCE).ignored == QUERY["ignored"] and waited == list(ask.WAITS[:2])
+
+
+def test_it_stops_waiting_in_the_end(openrouter, monkeypatch):
+    monkeypatch.setattr(ask.time, "sleep", lambda _: None)
+    openrouter.reply = BUSY
+    with pytest.raises(ask.AskError, match="Too many searches at once"):
+        ask.read(SENTENCE)
+    assert len(openrouter.sent) == len(ask.WAITS) + 1
+
+
 def test_a_missing_key_says_where_it_goes(openrouter, monkeypatch, tmp_path):
     monkeypatch.delenv(ask.KEY)
     monkeypatch.setattr(config, "_env_file_value", lambda name: None)

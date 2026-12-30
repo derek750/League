@@ -257,7 +257,15 @@
    "fighting": [],
    "state": [],
    "timers": [],
-   "present": []
+   "crowd": [
+    {
+     "who": "them",
+     "role": null,
+     "where": "together",
+     "near": null,
+     "number": 4
+    }
+   ]
   }
  ],
  "from_minute": null,

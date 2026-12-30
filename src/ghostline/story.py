@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ghostline import sketch as sk
-from ghostline.plays import TAKES as ANY_TAKES, Condition, Presence, _asked, _limits, _situation, _where
+from ghostline.plays import TAKES as ANY_TAKES, PLAYER, Condition, _asked, _situation
 
 TAKES = ANY_TAKES | {"elder": "took Elder dragon"}
 SHORTEST, LONGEST = 5, 30  # seconds one drawing may last. The encoder reads 30 s at a time
@@ -68,6 +68,16 @@ class Fighting(_Strict):
     amount: Literal["a lot", "little"]
 
 
+class Crowd(_Strict):
+    """How many living players of a team are somewhere through the step. The closer to the number, the better it fits."""
+
+    who: Literal["us", "them"]
+    role: Literal["top", "jungle", "mid", "bot", "support"] | None = Field(description="Count only this player. Null for the whole team")
+    where: Literal["alive", "together", "near"] = Field(description="alive is anywhere on the map, together is the largest group, wherever it is")
+    near: Point | None = Field(description="The place, only for near. Otherwise null")
+    number: int = Field(description="0 to 5")
+
+
 class Timer(_Strict):
     """How long until a monster is on the map when the step starts."""
 
@@ -86,7 +96,7 @@ class Step(_Strict):
     fighting: list[Fighting] = Field(description="Only what the coach says or means about fighting. Empty if nothing")
     state: list[Condition] = Field(description="What must be true when this step starts")
     timers: list[Timer]
-    present: list[Presence] = Field(description="How many players are in an area. It only ranks")
+    crowd: list[Crowd] = Field(description="How many are alive, and how many are where. It only ranks")
 
 
 class Story(_Strict):
@@ -115,7 +125,7 @@ def tidy(story: Story) -> list[Step]:
     if len(story.steps) > MOST:
         raise ValueError(f"A play can have at most {MOST} steps")
     for step in story.steps:
-        if not (step.drawings or step.taken or step.fighting or step.state or step.timers or step.present):
+        if not (step.drawings or step.taken or step.fighting or step.state or step.timers or step.crowd):
             raise ValueError("One step of the play is empty")
         if step.drawings and not SHORTEST <= step.seconds <= LONGEST:
             raise ValueError(f"A drawing lasts {SHORTEST} to {LONGEST} seconds. Use another step for a longer play.")
@@ -135,9 +145,13 @@ def tidy(story: Story) -> list[Step]:
         for t in step.timers:
             if not 0 <= t.low <= t.high:
                 raise ValueError("A spawn timer needs its lowest number of seconds first")
-        for p in step.present:
-            if not 0 <= _limits(p)[0] <= _limits(p)[1]:
-                raise ValueError("How many players are somewhere needs the lowest number first")
+        for c in step.crowd:
+            if not 0 <= c.number <= (1 if c.role else 5):
+                raise ValueError("A team has 0 to 5 players somewhere, and one of each role")
+            if (c.where == "near") != (c.near is not None):
+                raise ValueError("Players near something need the place, and only they do")
+            if c.role and c.where == "together":
+                raise ValueError("One player isn't a group")
     if only_nobody(story.steps[0]):
         raise ValueError("A play can't begin with nobody taking something. Say what happened first.")
     return story.steps
@@ -148,7 +162,7 @@ PLACED = ("kill", "tower", "inhibitor")  # the feed gives these a position
 
 def only_nobody(step: Step) -> bool:
     """A step like "and nobody took it", which says something about the time after the last one."""
-    rest = step.drawings or step.fighting or step.state or step.timers or step.present
+    rest = step.drawings or step.fighting or step.state or step.timers or step.crowd
     return bool(step.taken) and not rest and all(t.by == "neither" for t in step.taken)
 
 
@@ -158,7 +172,7 @@ def describe(story: Story) -> str:
     for step in story.steps:
         must = [_take(t) for t in step.taken if t.needed or t.by == "neither"]
         must += [_asked(c) for c in step.state] + [_timer(t) for t in step.timers]
-        better = [_take(t) for t in step.taken if not (t.needed or t.by == "neither")] + [_where(p) for p in step.present]
+        better = [_take(t) for t in step.taken if not (t.needed or t.by == "neither")] + [_crowd(c) for c in step.crowd]
         better += [_fighting(f) for f in step.fighting]
         text = step.says
         if must:
@@ -185,6 +199,15 @@ def nearest(p: Point) -> str:
 
 def near_words(p: Point) -> str:
     return f"near the {nearest(p)}".replace("the our", "our").replace("the their", "their")
+
+
+def where_words(c: Crowd) -> str:
+    return near_words(c.near) if c.near else c.where
+
+
+def _crowd(c: Crowd) -> str:
+    whose = "our" if c.who == "us" else "their"
+    return f"{whose} {PLAYER[c.role]} {'' if c.number else 'not '}{where_words(c)}" if c.role else f"{c.number} of {c.who} {where_words(c)}"
 
 
 def _fighting(f: Fighting) -> str:

@@ -209,10 +209,11 @@ tactics = "rules_tactic"    # and its column: the movement rules, or a model suc
 rounds = 4            # times the training games are read
 
 [story]               # search by what a sentence describes, without tactic names. See docs/text_search.md
-rank_by = "embeddings"  # how drawings are compared: embeddings (the encoder) or distances. See tasks/todo.md, step 1
+rank_by = "distances"   # how drawings are compared: distances or embeddings (the encoder). Chosen by marks, see docs/text_search.md
 within_s = 120        # a step may start this long after the one before ended
 slack_s = 5           # something taken "during" a drawing may be this much before or after it
 near_reach = 0.2      # a kill this far from where the coach put it (a fifth of the map) earns nothing
+crowd_reach = 0.15    # a player this far from a place counts as half there. Closer counts more
 fight_reach = 0.3     # damage this far from a place doesn't count towards fighting there. Closer counts more
 fight_half = 2500     # damage taken by both teams together at which "a lot" and "little" fit equally well. About one health bar
 fight_before_s = 45   # fighting over something taken may start this long before it is taken

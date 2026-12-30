@@ -3,6 +3,7 @@
 Only the sentence and the fixed instructions below are sent. Match data never is.
 """
 
+import time
 from functools import lru_cache
 
 import httpx
@@ -99,6 +100,9 @@ PROBLEMS = {
 }
 
 
+WAITS = (5, 10, 20)  # seconds before trying again while other requests are still running
+
+
 class AskError(Exception):
     """The sentence couldn't be read, through no fault of its own. status is for the viewer's server."""
 
@@ -152,14 +156,28 @@ def send[Form: BaseModel](request: dict, form: type[Form], timeout_s: float | No
         raise AskError(PROBLEMS[401])  # it can't be sent, and the error would quote it
     timeout_s = timeout_s or config.load()["ask"]["timeout_s"]
     try:
-        response = httpx.post(URL, json=request, headers={"Authorization": f"Bearer {key}"}, timeout=timeout_s)
+        for wait in (*WAITS, None):
+            response = httpx.post(URL, json=request, headers={"Authorization": f"Bearer {key}"}, timeout=timeout_s)
+            if not _busy(response) or wait is None:
+                break
+            time.sleep(wait)
     except httpx.TimeoutException:
         raise AskError(PROBLEMS[408], 504) from None
     except httpx.HTTPError:
         raise AskError("Couldn't reach OpenRouter. Searching with a sentence needs the internet.") from None
+    if _busy(response):
+        raise AskError(PROBLEMS[429], 503)
     if response.status_code != 200:
         raise AskError(PROBLEMS.get(response.status_code, f"OpenRouter refused the request ({response.status_code})."))
     return _answer(response, form)
+
+
+def _busy(response: httpx.Response) -> bool:
+    """OpenRouter holds back the most each running request could cost. Too many at once gives a 402 with credit left."""
+    try:
+        return response.status_code == 402 and response.json()["error"]["metadata"]["reason"] == "in_flight_budget_exhausted"
+    except (ValueError, KeyError, TypeError):
+        return False
 
 
 def _answer[Form: BaseModel](response: httpx.Response, form: type[Form]) -> Form:
