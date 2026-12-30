@@ -76,6 +76,10 @@ class Library:
             winner_side=g["winner_side"],
         )  # fmt: skip
 
+    def offset(self, game_id: str) -> int:
+        """The timeline row at which this game starts."""
+        return self._game(game_id)["offset"]
+
     def clip(self, game_id: str, start: int = 0, end: int | None = None, view: int = 0) -> Clip:
         """Part of a game as one side sees it. In view 1 red is us, and the map is mirrored."""
         g = self._game(game_id)

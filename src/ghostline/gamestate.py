@@ -230,3 +230,23 @@ def load_events(clean: Path, games: list[str]) -> dict[str, list[dict]]:
     events = pl.read_parquet(clean / "events.parquet").filter(pl.col("game_id").is_in(games))
     events = events.sort("game_id", "clock_s", "seq", maintain_order=True)
     return {key[0]: frame.to_dicts() for key, frame in events.partition_by("game_id", as_dict=True).items()}
+
+
+def living(clean: Path, games: pl.DataFrame, rows: int) -> np.ndarray:
+    """[rows, 10] who is alive, from kills and respawns. The positions only say so while a player is seen."""
+    from ghostline.roles import ROLES
+
+    slot = pl.col("role").replace_strict({r: i for i, r in enumerate(ROLES)}, return_dtype=pl.Int64) + 5 * (pl.col("side") == "red")
+    people = pl.scan_parquet(clean / "participants.parquet").select("game_id", target_id="player_id", slot=slot)
+    events = (
+        pl.scan_parquet(clean / "events.parquet").filter(pl.col("kind").is_in(["kill", "respawn"]))
+        .join(people, on=["game_id", "target_id"]).join(games.lazy().select("game_id", "offset", "duration_s"), on="game_id")
+        .filter(pl.col("clock_s").is_between(0, pl.col("duration_s"))).sort("game_id", "slot", "clock_s", "seq")
+        .with_columns(first=pl.col("offset") + pl.col("clock_s"), end=pl.col("offset") + pl.col("duration_s") + 1)
+        .with_columns(until=pl.col("first").shift(-1).over("game_id", "slot").fill_null(pl.col("end")))
+        .filter(pl.col("kind") == "kill").select("slot", "first", "until").collect()
+    )  # fmt: skip
+    out = np.ones((rows, 10), bool)
+    for one, first, until in events.iter_rows():
+        out[first:until, one] = False
+    return out

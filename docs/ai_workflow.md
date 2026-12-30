@@ -189,6 +189,208 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 **Then**
 - The bushes still didn't look right, so they were taken out and moved to an issue.
 
+## 28 December 2026: labelling dragon approaches
+
+**People decided**
+- To learn what teams do with machine learning instead of writing a rule per situation, and to have subagents label examples and check them.
+
+**AI did**
+- Cut 10,998 dragon approaches from train and validation games and wrote a rubric.
+- Twelve subagents labelled 300 of them twice, a thirteenth settled 29 disagreements, and the AI running them labelled 24 blind.
+
+**Checked along the way**
+- The readers agreed on 90% (kappa 0.74), but the blind check matched none of the 3 agreed `turn` labels. No person has checked any label.
+
+### Dragon movement measurements
+
+The user asked to combine measured movement with frozen player embeddings. Added per-player
+distance, movement, separation and coverage measurements. The timeline can now retain the
+original segment IDs so an interval across a recall or missing track contributes no displacement.
+
+Ran `ghostline behaviour` on 20 series and then train and validation games. Hiding
+30% of observed seconds removed 4,920 of 10,674 provisional tactic labels. Three
+switched classes. This check holds interval boundaries fixed.
+
+The user requested the same 30 s windows as movement search. Replaced the pilot
+intervals with existing regular window IDs. Each team gets three ordered phases
+within one input. Synthetic tests cover game boundaries, masking and mirrored
+views. Earlier pilot totals above apply only to the superseded sampling method.
+
+Added training-only clustering, direct, component and joint heads and a local blind
+review. On validation games the geometry joint model reproduced the rule labels
+with macro F1 0.603. No human judgements were used. The review samples one
+window per game and reports random and targeted cases separately.
+
+Checked repeated phases across overlapping search windows. Added a second
+report and ordered output using only the last phase in each 30 s window. Checked
+that 30,235 phase starts were unique by game, side and clock, with only four
+distinct validation back-offs under the provisional rules.
+
+Regenerated a 400-step v16 checkpoint on 20 series and froze it for both
+comparisons. The combined joint model scored 0.655 macro F1 against automatic
+labels on distinct validation phases. Verified the 48-game review key and
+phase mask, checked the local page in Edge and ran the suite (201 passed).
+Independent human assessment is pending.
+
+### Blind AI evaluation, 29 December
+
+The user requested AI evaluation and a hierarchical alternative in the local
+TODO. Three readers independently assessed 62 anonymous phases. Scored each
+reader and the majority against saved predictions, separating random and
+targeted games. On the random sample the combined joint model matched all
+13 majority holds and missed seven non-holds. No human answers were supplied.
+
+### Discovering strategies from movement
+
+The user allowed alternatives to the four rule labels. Added net displacement
+and deviation from team movement to the measured features. Rebuilt both the
+20-series and full train/validation measurements and retained the corresponding
+masked measurements for a second check on the new classifier.
+
+Added `ghostline strategy` to learn eight movement patterns without the previous
+tactic votes. Checked stability on disjoint training games and missing positions.
+Three blind AI readers assessed one movement from each of 48 additional validation
+games. The nearest prototype matched 22 of 44 in-scope majority decisions. Search
+remains unchanged.
+
+### Component-based tactic search
+
+The user asked to use independent movement components and an inspectable
+definition tree for agent search. Added phase-level evidence and overlapping
+predicates. Checked alignment with existing search windows, side changes,
+unknown tracks, partial turns inside the pit and optional multi-task predictions.
+
+Separated holding the area from keeping a fixed position after checking older
+reviews. The agent can combine components within one phase or order tactics
+across phases. Added offline JSON examples and verified trades against cleaned
+events. Start conditions now apply before pruning alternative sequences.
+Added a regression test for a missing player who could occupy either of two
+roles but cannot fill both. Added opt-in sentence checks for the JSON examples.
+
+Three blind AI reviewers assessed 32 fresh validation games. Recorded
+component coverage and agreement separately from tactic agreement in
+[the evaluation](tactics.md#checks-on-29-december-2026). The older review
+showed a gap on splits. The offline suite passed with 301 tests and the four
+live translation checks skipped.
+
+## 28 December 2026: searching with a sentence
+
+**People decided**
+- A coach should be able to type "back off from dragon and traded for baron". Version 1 ignores the drawing.
+- Claude reads the sentence, reached through OpenRouter with a key. It is fine if they keep the sentences.
+- "Traded" usually means we took Baron while giving them dragon.
+
+**AI did**
+- Built the search over steps, the reader, the command, the server call and the search box, in a separate worktree.
+- Kept moments with too few positions in their own "possible" group instead of guessing.
+
+**Checked along the way**
+- The example has 0 certain matches and 46 possible ones, because the rules label only 54 phases as backing off.
+- Who took what matched the cleaned events in all 60 plays compared. The 20 sketches give the same results as before. The first comparison was void, because the script had crashed on both sides, so it was fixed and run again.
+- No sentence has been sent to a real model yet. That check needs a key.
+
+## 29 December 2026: components that combine
+
+**People decided**
+- A search should read like "backed off from dragon, then ... while ...", built from components of the game instead of one category per play.
+- Participation and cohesion are components of their own.
+- Test the sentence reader with an agent in place of the paid model, then compare the games it finds with public records.
+
+**AI did**
+- Added game state, participation, spacing, deaths, ultimates and Baron to the tactic tree, and "while" to the search, in a separate worktree.
+- Split backing off by choice from being forced away after a death.
+
+**Checked along the way**
+- All 30,235 earlier dragon phases kept every fact except `back_off`, which changed on purpose.
+- The first stand-in reader got 20 of the original 30 sentences right, because the new instructions put "backed off and took Baron" in one step. After a fix, a fresh reader got all 58, including 12 it was not tuned on.
+- Tests caught that "while nobody died" was never applied.
+- gol.gg matched 24 of 25 objectives and 44 of 45 kills in one final. The official feed is missing the other two events.
+- No coach has reviewed the new components, and no sentence has been sent to the real model.
+
+## 29 December 2026: labels from AI readers, public reports and the raw feed
+
+**People decided**
+- Try AI readers and online sources for labels instead of waiting for a coach, and look in the raw data too.
+
+**AI did**
+- Had nine subagents label 129 moments blind, over three rounds on different games.
+- Fixed the two mistakes the first round found in falling back.
+- Searched for reports of 13 games. One described a move around an objective at a known time.
+
+**Checked along the way**
+- The scoring for each round was written before its answers were read.
+- On unseen moments, agreement on `back_off` rose from 26 of 45 to 34 of 44.
+- A third change looked good on the moments it was tuned on and gained nothing on new ones, so it was removed.
+- About half to two thirds of confirmed back-offs look like one to the readers. A coach still has to check them.
+
+## 29 December 2026: a page to check back-offs by eye
+
+**People decided**
+- Merge the components, then have a person judge about 30 back-offs before any more tuning or ML.
+
+**AI did**
+- Added `ghostline tactic-review`: a local page that replays the moments, and a score for the answers.
+- Mixed in 10 other contests, so the page doesn't give the rule's answer away.
+
+**Checked along the way**
+- Answering, saving, downloading and drawing every moment work in a real browser.
+## 29 December 2026: the first 40 human answers
+
+**People decided**
+- Judged all 40 moments: 15 yes, 4 no and 21 still going.
+- Forcing plays into categories removes nuance. The direction gets rethought around components and learned encodings.
+- A search should follow a play forward through the next clips.
+
+**AI did**
+- Joined clips into fights. A result now says whether a team that gave ground went back in.
+
+**Checked along the way**
+- Dropping every retreat that didn't last removed the worked trade example, so nothing is dropped. The result says it instead.
+
+## 29 December 2026: search by story, without tactic names
+
+**People decided**
+- The goal is searching in plain language, not classifying tactics. Plays are followed forward, and quiet stretches get no label.
+- Embeddings may stand for how a play looks.
+- Build it in a worktree and merge only when told to.
+
+**AI did**
+- Added a search that keeps recorded facts exact and only ranks by movement, with drawings in order along the game.
+- Built two rankings and a page that mixes them with random results, with the rule for choosing fixed beforehand.
+- Wrote 10 sentences and their stories by hand, before looking at any results.
+
+**Checked along the way**
+- Tests written first showed two timing mistakes in the label search. A request gave results or none depending on its order, and a situation that already held was missed. Both are fixed there too.
+- All 147 plays found for the example had the right takes. A person then pointed out that a trade means no fight over either objective, and most of them did have one.
+- Nobody has marked the results.
+
+**After a person corrected it**
+- A trade now needs no fight at either pit, which leaves 25 plays. "Fight for elder dragon" finds fights that end in Elder, and no other dragon.
+- Whether there was a fight is counted from deaths and from how many players of each team used an ultimate nearby.
+- Sentences went to the real model for the first time. It read them well, and showed a mistake in the search: "we take Baron while it is up" found nothing, because the situation was read just after Baron died. That is fixed.
+
+**After a second correction**
+- A person asked for no rules about fights, and for damage taken and abilities used instead. The rule from the first correction is gone, and so are its counts.
+- The feed's damage totals had never been used. A model now spreads them over time, and the amount only ranks. It was checked against players' health, which it never saw.
+- What "traded" means is now only in the instructions to the language model.
+
+**After the first marks**
+- A person marked 118 results and wrote notes. Distances and embeddings came out about even, so the simpler one is used, as agreed beforehand.
+- The notes showed that dead players were ignored. The search now counts living players near a place, in a group or in all, and ranks by how close that is to what was asked. No rule removes a play.
+- The page has a comment box for each result and each sentence, as the person had asked.
+- The AI had said the OpenRouter credit was used up. It wasn't. It had sent too many requests at once, and the code hid the reason. The code now waits and tries again.
+
+**After the second marks**
+- The person marked 48 more results, now with comments. Embeddings and distances tied again.
+- The AI had read "it's not always mid where they group" as wanting groups anywhere. The marks showed it meant mid only.
+- Comments said most catches were won teamfights. The search had missed deaths that fell between two steps, which is fixed.
+- The person decides on merging and does it.
+
+**After trying it, 30 December 2026**
+- The person asked the AI to merge the branch, tried the search, and was very happy with the results.
+- They made the story search the default before the blind comparison with the old search was marked. That comparison is still open.
+- Two tests failed after the switch, because they relied on the old default. They now say which search they test.
+- The AI wrote `docs/how_story_search_works.md`.
 ## 28 December: planning the simulator
 
 - The idea came from a person: compare two plans side by side, such as staying for bot plates or rotating to Herald.
@@ -243,3 +445,8 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - The coach clarified that Blue and Red label the two teams. AI renamed the team panels and gave Draw a single yellow pen.
 - The coach noticed future paths at the start of Analyze. AI clipped each dotted trail to the current position and added tests for rewinding, gaps and late sightings.
 - The coach asked to see how long a cut lasts. AI marked recording gaps on the replay and Analyze timelines using the map's “No data” rule. The label shows the full gap even in a shorter scene.
+
+## Merge Analyze with tactic search
+
+- Kept sentence search and its confirmed and possible results in Watch, with scene search in Analyze. Both result lists show patch labels. Replays keep a fixed map orientation.
+- Ran the tactic and story tests with the rest of the backend suite. Updated one test to move its GPU result to the CPU before comparing it with NumPy.

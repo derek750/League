@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team } from "./api";
+import { api, type Answer, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team } from "./api";
+import { AskBox } from "./AskBox";
 import { toggleCamp, type CampControls, type Cleared } from "./camps";
 import { ClipView, type Range } from "./ClipView";
 import { GameList } from "./GameList";
@@ -7,7 +8,7 @@ import { amend, begin, commit, redo, undo } from "./history";
 import { LayerMenu } from "./LayerMenu";
 import { useLayers } from "./map/layers";
 import { VisionToggle } from "./hud/VisionToggle";
-import { MomentList } from "./MomentList";
+import { AnswerList, MomentList } from "./MomentList";
 import { clock } from "./playback";
 import { Patch } from "./hud/Patch";
 import { LONGEST_S, setSeconds, copyClip, otherSide, emptyScene, fromSaved } from "./scene";
@@ -19,8 +20,9 @@ const TABS = { games: "Games", scenes: "Scenes", results: "Results" };
 const COPY_S = 30;
 const ANYTHING: Method = "simple";
 
-/** A search result, with the scene that found it. */
-type Found = { moment: Moment; scene: Scene };
+/** A search result, with the scene that found it, or null if a sentence did. */
+type Found = { moment: Moment; scene: Scene | null };
+type Results = { moments: Moment[]; scene: Scene } | { answer: Answer };
 type Watching = { clip: Clip; range: Range; found: Found | null };
 /** The scene as last saved or opened, to tell whether there is anything to lose. */
 type Saved = { id: string | null; scene: Scene };
@@ -38,7 +40,7 @@ export function App() {
   const [saved, setSaved] = useState<Saved>(() => ({ id: null, scene: history.now }));
   const [opened, setOpened] = useState(0); // counts scenes opened, so each starts with a fresh clock
   const [scenes, setScenes] = useState<SceneSummary[]>([]);
-  const [results, setResults] = useState<{ moments: Moment[]; scene: Scene } | null>(null);
+  const [results, setResults] = useState<Results | null>(null);
   const [method, setMethod] = useState<Method | null>(null);
   const [anyRole, setAnyRole] = useState(false);
   const [otherGames, setOtherGames] = useState(true);
@@ -141,6 +143,23 @@ export function App() {
     }
   };
 
+  const ask = async (text: string) => {
+    const id = ++searchId.current;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const answer = await api.ask(text);
+      if (id === searchId.current) {
+        setResults({ answer });
+        setTab("results");
+      }
+    } catch (e) {
+      if (id === searchId.current) onProblem(e);
+    } finally {
+      if (id === searchId.current) setBusy(false);
+    }
+  };
+
   const controls = (
     <>
       {(mode === "watch" || scene.origin) && (
@@ -152,15 +171,16 @@ export function App() {
     </>
   );
 
+  const sceneResults = results && "scene" in results ? results : null;
   const matches = (
     <MomentList
-      moments={results?.moments ?? null} open={watching?.found?.moment ?? null}
+      moments={sceneResults?.moments ?? null} open={watching?.found?.moment ?? null}
       onOpen={(moment) => {
-        if (!results) return;
+        if (!sceneResults) return;
         // Windows are 30 s, but a longer scene was matched over its whole length.
-        const end = Math.min(moment.game.duration_s, Math.max(moment.end, moment.start + Math.ceil(results.scene.seconds)));
+        const end = Math.min(moment.game.duration_s, Math.max(moment.end, moment.start + Math.ceil(sceneResults.scene.seconds)));
         setTab("results");
-        watch(moment.game.id, { start: moment.start, end }, { moment, scene: results.scene });
+        watch(moment.game.id, { start: moment.start, end }, { moment, scene: sceneResults.scene });
       }}
     />
   );
@@ -186,7 +206,7 @@ export function App() {
             )}
             <div className="switch" role="group" aria-label="Analysis tools">
               <button aria-pressed={panel === "plan"} onClick={() => setPanel("plan")}>Macro plan</button>
-              <button aria-pressed={panel !== "plan"} onClick={() => setPanel(results || busy ? "matches" : "search")}>Search games</button>
+              <button aria-pressed={panel !== "plan"} onClick={() => setPanel(sceneResults || busy ? "matches" : "search")}>Search games</button>
             </div>
             {panel === "plan" ? (
               <section className="plan">
@@ -204,11 +224,11 @@ export function App() {
             ) : panel === "matches" ? (
               <>
                 <div className="match-heading">
-                  <h2>{busy ? "Searching…" : `${results?.moments.length ?? 0} matches`}</h2>
+                  <h2>{busy ? "Searching…" : `${sceneResults?.moments.length ?? 0} matches`}</h2>
                   <button className="quiet" onClick={() => setPanel("search")}>Filters</button>
                 </div>
-                {results && <p className="sub">Open a replay to compare paths.</p>}
-                {results && matches}
+                {sceneResults && <p className="sub">Open a replay to compare paths.</p>}
+                {sceneResults && matches}
               </>
             ) : (
               <>
@@ -217,12 +237,13 @@ export function App() {
                   otherGames={otherGames} setOtherGames={setOtherGames}
                   anyRole={anyRole} setAnyRole={setAnyRole} busy={busy} onSearch={search}
                 />
-                {results && <button onClick={() => setPanel("matches")}>Show last results</button>}
+                {sceneResults && <button onClick={() => setPanel("matches")}>Show last results</button>}
               </>
             )}
           </>
         ) : (
           <>
+            <AskBox busy={busy} onAsk={ask} />
             {opened > 0 && <button className="resume" onClick={() => setMode("analyze")}>Resume analysis <span className="sub">{scene.name}</span></button>}
             <div className="tabs" role="tablist">
               {(Object.keys(TABS) as (keyof typeof TABS)[]).map((name) => (
@@ -236,7 +257,12 @@ export function App() {
                 onOpen={(id) => api.scene(id).then((s) => edit(fromSaved(s), s.id), onProblem)}
               />
             )}
-            {tab === "results" && matches}
+            {tab === "results" && (results && "answer" in results ? (
+              <AnswerList
+                answer={results.answer} open={watching?.found?.moment ?? null}
+                onOpen={(moment) => watch(moment.game.id, { start: moment.start, end: moment.end }, { moment, scene: null })}
+              />
+            ) : matches)}
           </>
         )}
         <LayerMenu layers={layers} toggle={toggleLayer} art={art} />
@@ -259,7 +285,7 @@ export function App() {
       {watching && (
         <ClipView
           active={mode === "watch"}
-          clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} compare={watching.found && (watching.found.moment.view ? otherSide(watching.found.scene) : watching.found.scene)}
+          clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} compare={watching.found?.scene ? (watching.found.moment.view ? otherSide(watching.found.scene) : watching.found.scene) : null}
           controls={controls} cleared={clears[watching.clip.game.id]} onCamp={markCamp}
           onAnalyze={(t, range) => {
             const from = range?.start ?? Math.min(t, watching.clip.end - 1);

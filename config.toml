@@ -142,3 +142,85 @@ lengths = [0.5, 0.67, 1.5]  # also score sketches whose length is wrong by this 
 # Extra snapshots didn't help. All of these did badly when a sketch had the wrong length,
 # so train on wrong lengths too, and for longer.
 16_wrong_lengths_long = { per_player = true, movement = true, starts_s = [0, 5, 10, 15, 20], wrong_length = 2.0, steps = 9000 }
+
+[approaches]          # a team's visit to the dragon pit, cut out to be labelled
+pit = [0.659, 0.304]  # the dragon pit as (u, v), the same spot the viewer draws
+baron_pit = [0.343, 0.699]  # and the Baron pit
+near_units = 3000     # a player this close to the pit is "near" it
+players = 3           # this many of one team near at once
+min_seconds = 5       # for at least this long, so walking past doesn't count
+soon_s = 60           # dragon is on the map, or spawns within this
+merge_s = 15          # visits closer together than this are one approach
+before_s = 10         # shown to the labeller before and after
+after_s = 20
+max_shown_s = 90
+step_s = 3            # one line of the description every this many seconds
+sample = 300
+batch = 50
+
+[behaviour]
+phase_s = 10           # three movement summaries within the existing 30 s window
+radius = 4500          # player involvement and local enemy search radius
+leave_units = 3500
+motion_units = 500     # displacement over one interval
+min_tracks = 3
+hide_fraction = 0.30
+clusters = 8
+cluster_steps = 20
+hidden = 48
+epochs = 20
+batch_size = 512
+learning_rate = 0.003
+review_size = 48
+
+[strategy]
+clusters = 8
+cluster_steps = 80
+restarts = 8
+
+[tactics]
+component_source = "measured"  # or "multitask" for learned pit, enemy and cohesion states
+contest_units = 4000   # opponent distance from pit at phase start
+contest_players = 2
+support_players = 2    # separate players staying near the pit on a partial turn
+grouped_units = 1500   # mean distance to teammates up to this is grouped. A third of tracked training phases at dragon
+scattered_units = 3000 # and beyond this is spread out, which is rare: about 3%
+death_before_s = 10    # a death this long before a movement still explains it
+death_until_s = 5      # and so does one this far into it. Later, the team was already leaving
+fight_gap_s = 30       # a team back at the same pit this soon is still in the same fight
+review_back_offs = 30  # moments to check by eye: this many back-offs, mixed with
+review_others = 10     # this many contests the rule doesn't call one
+
+[ask]                 # search by a sentence. See docs/text_search.md
+search = "story"     # labels (the tactic tree) or story (facts and drawings, set up under [story])
+model = "anthropic/claude-opus-5.6"  # any OpenRouter model that supports structured outputs
+effort = "low"        # how long it may think
+max_tokens = 4000     # thinking and answer together
+timeout_s = 30
+longest = 300         # characters in a sentence
+within_s = 120        # each step of a play must finish within this many seconds of the one before
+while_slack_s = 5     # "while" allows this much either side, because movements are only cut every 5 s
+lead_s = 5            # shown before the play starts and after it ends
+use_tree = true             # prefer ghostline tactics when built, otherwise read the legacy labels
+tactics_from = "geometry"   # the behaviour-trial output to read: geometry or comparison
+tactics = "rules_tactic"    # and its column: the movement rules, or a model such as geometry_joint_tactic
+
+[damage]              # what players took from each other, learned from the feed's totals. See docs/text_search.md
+rounds = 4            # times the training games are read
+
+[story]               # search by what a sentence describes, without tactic names. See docs/text_search.md
+rank_by = "distances"   # how drawings are compared: distances or embeddings (the encoder). Chosen by marks, see docs/text_search.md
+within_s = 120        # a step may start this long after the one before ended. Who is alive when something is taken is read from this long before it
+slack_s = 5           # something taken "during" a drawing may be this much before or after it
+near_reach = 0.2      # a kill this far from where the coach put it (a fifth of the map) earns nothing
+crowd_reach = 0.15    # a player this far from a place counts as half there. Closer counts more
+fight_reach = 0.3     # damage this far from a place doesn't count towards fighting there. Closer counts more
+fight_half = 2500     # damage taken by both teams together at which "a lot" and "little" fit equally well. About one health bar
+fight_before_s = 45   # fighting over something taken may start this long before it is taken
+fight_after_s = 15    # and last this long after
+top_share = 0.001     # a drawing closer than all but this share of random moments counts as a full match
+reference = 20000     # random moments that share is measured on
+clip_lead_s = 15      # shown before and after the play, to see how it came about
+max_tokens = 12000    # thinking and answer together. Drawings take more room than a query
+timeout_s = 90
+review_top = 3        # results of each ranking to mark by eye, for each sentence

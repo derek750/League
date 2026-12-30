@@ -1,0 +1,210 @@
+{
+ "steps": [
+  {
+   "says": "we catch one of them in the river",
+   "seconds": 10,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.36,
+         "v": 0.58
+        },
+        {
+         "u": 0.4,
+         "v": 0.61
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.42,
+         "v": 0.55
+        },
+        {
+         "u": 0.41,
+         "v": 0.6
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.33,
+         "v": 0.6
+        },
+        {
+         "u": 0.39,
+         "v": 0.62
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.41,
+         "v": 0.62
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.45,
+         "v": 0.5
+        },
+        {
+         "u": 0.44,
+         "v": 0.56
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.4,
+         "v": 0.52
+        },
+        {
+         "u": 0.43,
+         "v": 0.57
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.38,
+         "v": 0.6
+        },
+        {
+         "u": 0.42,
+         "v": 0.58
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.45,
+         "v": 0.58
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [
+    {
+     "kind": "kill",
+     "by": "us",
+     "count": 1,
+     "near": {
+      "u": 0.41,
+      "v": 0.61
+     },
+     "needed": true
+    }
+   ],
+   "fighting": [
+    {
+     "near": {
+      "u": 0.41,
+      "v": 0.62
+     },
+     "amount": "little"
+    }
+   ],
+   "state": [
+    {
+     "who": "us",
+     "measure": "gold_lead",
+     "low": null,
+     "high": -1
+    }
+   ],
+   "timers": [],
+   "crowd": [
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.41,
+      "v": 0.62
+     },
+     "number": 1
+    },
+    {
+     "who": "us",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.41,
+      "v": 0.62
+     },
+     "number": 3
+    }
+   ]
+  },
+  {
+   "says": "we take Baron",
+   "seconds": 0,
+   "drawings": [],
+   "taken": [
+    {
+     "kind": "baron",
+     "by": "us",
+     "count": 1,
+     "near": null,
+     "needed": true
+    }
+   ],
+   "fighting": [],
+   "state": [],
+   "timers": [],
+   "crowd": [
+    {
+     "who": "them",
+     "role": null,
+     "where": "alive",
+     "near": null,
+     "number": 4
+    },
+    {
+     "who": "us",
+     "role": null,
+     "where": "alive",
+     "near": null,
+     "number": 5
+    }
+   ]
+  }
+ ],
+ "from_minute": null,
+ "to_minute": null,
+ "ignored": []
+}

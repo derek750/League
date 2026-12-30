@@ -13,7 +13,8 @@ from ghostline import art, demo
 from ghostline.api.finder import Finder, Method
 from ghostline.api.library import Library, UnknownGame, empty_map
 from ghostline.api.scenes import SceneStore, UnknownScene
-from ghostline.api.schemas import Building, Clip, GameSummary, Moment, Scene, SceneDraft, SceneSummary
+from ghostline.api.schemas import Answer, Building, Clip, GameSummary, Moment, Scene, SceneDraft, SceneSummary
+from ghostline.ask import AskError
 from ghostline.windows import folder
 
 HOST = "127.0.0.1"
@@ -32,6 +33,11 @@ class SearchRequest(BaseModel):
     other_games: bool = False
     method: Method | None = Field(None, description="Leave out for the best one available")
     k: int = Field(10, ge=1, le=50)
+
+
+class AskRequest(BaseModel):
+    text: str = Field(description="A play in the coach's words. It is sent to a language model through OpenRouter")
+    k: int = Field(10, ge=1, le=50, description="How many of each group to send back")
 
 
 def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
@@ -71,6 +77,15 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
             raise HTTPException(409, "That search needs a trained encoder, and there isn't one here")
         try:
             return finder.find(request.scene, method, request.k, other_games=request.other_games)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @app.post("/api/ask")
+    def ask(request: AskRequest) -> Answer:
+        try:
+            return finder.answer(request.text, request.k)
+        except AskError as error:
+            raise HTTPException(error.status, str(error)) from error
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 

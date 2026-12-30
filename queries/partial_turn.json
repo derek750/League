@@ -1,0 +1,10 @@
+{
+  "state": [],
+  "steps": [
+    {"actions": [{"who": "us", "did": "partial_turn", "at": "dragon"}], "taken": [],
+     "meanwhile": [], "state": [], "present": []}
+  ],
+  "from_minute": null,
+  "to_minute": null,
+  "ignored": []
+}

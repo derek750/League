@@ -1,0 +1,227 @@
+{
+ "steps": [
+  {
+   "says": "both teams close on each other at dragon and we get kills",
+   "seconds": 20,
+   "drawings": [
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.57,
+         "v": 0.23
+        },
+        {
+         "u": 0.64,
+         "v": 0.29
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.55,
+         "v": 0.29
+        },
+        {
+         "u": 0.63,
+         "v": 0.32
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.62,
+         "v": 0.21
+        },
+        {
+         "u": 0.66,
+         "v": 0.28
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.73,
+         "v": 0.37
+        },
+        {
+         "u": 0.67,
+         "v": 0.32
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.7,
+         "v": 0.42
+        },
+        {
+         "u": 0.66,
+         "v": 0.35
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.76,
+         "v": 0.31
+        },
+        {
+         "u": 0.69,
+         "v": 0.3
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "players": [
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.6,
+         "v": 0.3
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.62,
+         "v": 0.27
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.64,
+         "v": 0.33
+        }
+       ]
+      },
+      {
+       "who": "us",
+       "role": null,
+       "path": [
+        {
+         "u": 0.59,
+         "v": 0.26
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.67,
+         "v": 0.34
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.69,
+         "v": 0.31
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.66,
+         "v": 0.37
+        }
+       ]
+      },
+      {
+       "who": "them",
+       "role": null,
+       "path": [
+        {
+         "u": 0.7,
+         "v": 0.35
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "taken": [
+    {
+     "kind": "kill",
+     "by": "us",
+     "count": 2,
+     "near": {
+      "u": 0.66,
+      "v": 0.3
+     },
+     "needed": true
+    }
+   ],
+   "fighting": [
+    {
+     "near": {
+      "u": 0.66,
+      "v": 0.3
+     },
+     "amount": "a lot"
+    }
+   ],
+   "state": [],
+   "timers": [],
+   "crowd": []
+  },
+  {
+   "says": "we take dragon",
+   "seconds": 0,
+   "drawings": [],
+   "taken": [
+    {
+     "kind": "dragon",
+     "by": "us",
+     "count": 1,
+     "near": null,
+     "needed": true
+    }
+   ],
+   "fighting": [],
+   "state": [],
+   "timers": [],
+   "crowd": []
+  }
+ ],
+ "from_minute": null,
+ "to_minute": null,
+ "ignored": []
+}

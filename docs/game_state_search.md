@@ -6,6 +6,8 @@
 
 Our goal is to help coaches find and compare how pro teams respond to the same tactical situation. A coach can sketch a movement, specify which facts must match and review different decisions and outcomes side by side. For example, with the enemy on three drakes, when did teams keep attacking dragon, turn to fight or back away? Including failed attempts lets coaches study the choices teams made even when nobody secured the objective.
 
+To ask in plain words instead of JSON, see [search by sentence](text_search.md).
+
 A drawn path says where players moved, not why. The same four players walking into river could be setting up for dragon, contesting it, or chasing after a fight.
 
 A coach wants to ask:
@@ -197,6 +199,43 @@ The longer-term goal:
 Measured on a sample of 20 series.
 
 **Decide in this step:** whether enough approaches are visible for this to work. Check that before building anything.
+
+### First labelling round (dragon)
+
+Can AI readers label what a team did at dragon, well enough to train a model? Only partly so far.
+
+`ghostline approaches` found 10,998 times that three or more of one team came near the dragon pit (train and validation games), and picked 300 at random. Two sets of AI subagents each labelled all 300 with [the rubric](dragon_labels.md), without seeing each other's answers. A third settled their disagreements. `ghostline labels` compares them.
+
+| | |
+|---|---|
+| Two readers agree | 90% (271 of 300), Cohen's kappa 0.74 |
+| Agreement when both were sure (190) | 100% |
+| Agreement when either had doubts (110) | 74% |
+| Third reader sure of its verdict | 4 of 29 |
+
+**The labels are mostly one class.** The two readers both said `stay` for 220, `back_off` for 32, `unclear` for 9, `turn` for 8 and `split` for 2. Nobody used `other`. A model that always says `stay` would agree with them about three times in four, so a classifier has to beat that.
+
+**Agreeing is not the same as being right.** The AI that ran the round then labelled 24 of the agreed ones without seeing the answers, drawn mostly from the rarer labels:
+
+| Agreed label | The check matched |
+|---|---|
+| `stay` | 10 of 10 |
+| `split` | 2 of 2 |
+| `back_off` | 3 of 6 |
+| `unclear` | 1 of 3 |
+| `turn` | 0 of 3 |
+
+On a second look, the readers were right in 3 of the 8 misses and the other 5 could go either way. No person has checked any of these labels.
+
+**Where the rubric fails.** The readers kept hitting the same gaps. Proposed changes, not yet tested:
+- A player has left only when more than 3,500 units from the pit on two lines running, and the team has moved only when half of those alive have.
+- If the team leaves while dragon is still up and the enemy is close, that is `back_off`, however long they held first.
+- With under 15 s of positions after the deciding moment and no later dragon or kill, say `unclear`.
+- `split` needs two players near and two clearly elsewhere.
+
+**Not covered:** approaches by one or two players, and Baron. Labels are in `artifacts/labels/`, which is not committed.
+
+**Follow-up.** The [dragon behaviour experiments](dragon_behaviour.md) use three phases within the existing 30 s search window. The first 300 labels remain separate. Search by drawing still has no tactic filter. [Search by sentence](text_search.md) and offline JSON queries can use the [tactic tree](tactics.md) to combine movement with starting conditions and later outcomes.
 
 ## Maybe later: team formation
 

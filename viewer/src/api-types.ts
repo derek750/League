@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask */
+        post: operations["ask_api_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scenes": {
         parameters: {
             query?: never;
@@ -130,6 +147,55 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Answer
+         * @description What a sentence found.
+         */
+        Answer: {
+            /**
+             * Understood
+             * @description The sentence as it was searched, for the coach to check
+             */
+            understood: string;
+            /**
+             * Ignored
+             * @description Parts of the sentence that can't be searched
+             */
+            ignored: string[];
+            /**
+             * Unchecked Games
+             * @description Games where nobody has worked out what teams did at dragon and Baron yet
+             */
+            unchecked_games: number;
+            /**
+             * Matches
+             * @description Every step is confirmed. With [ask].search = story, the best fits, whose facts are right
+             */
+            matches: components["schemas"]["Moment"][];
+            /**
+             * Possible
+             * @description Too few positions to confirm what a team did
+             */
+            possible: components["schemas"]["Moment"][];
+            /** Total Matches */
+            total_matches: number;
+            /** Total Possible */
+            total_possible: number;
+        };
+        /** AskRequest */
+        AskRequest: {
+            /**
+             * Text
+             * @description A play in the coach's words. It is sent to a language model through OpenRouter
+             */
+            text: string;
+            /**
+             * K
+             * @description How many of each group to send back
+             * @default 10
+             */
+            k: number;
+        };
         /**
          * Bag
          * @description What a player carries from this second until the next entry.
@@ -451,9 +517,15 @@ export interface components {
             coverage: number;
             /**
              * Score
-             * @description Lower is closer
+             * @description Lower is closer. None if nothing was drawn
              */
-            score: number;
+            score: number | null;
+            /**
+             * Steps
+             * @description What happened and when, if the coach searched with a sentence
+             * @default []
+             */
+            steps: string[];
         };
         /**
          * Origin
@@ -1005,6 +1077,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Moment"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
                 };
             };
             /** @description Validation Error */
