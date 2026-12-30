@@ -31,14 +31,15 @@ A coach's words become facts and drawings, and each game is followed forward to 
 A story can ask how many **living** players of a team are near a place, together in one group anywhere, or alive at all.
 The closer a play comes to the number, the higher it ranks. Nothing is removed. A player further from the place counts
 for less, without an edge, and half at 15% of the map. Alive means the fewest alive at once. For something taken it is
-read from 45 s before, so a fight won just before counts even if everyone is back.
+read from 120 s before, as long as a step may wait, so a fight between two steps counts even if everyone is back. It is
+also read at the end: someone caught who is back again is no longer missing.
 
 | Words | What is asked for |
 |---|---|
 | "four of us dive bot" | 4 of us near their bot tower. Three fits half as well |
-| "we pull them bot, then take Baron" | Several of them near bot, then all 5 of them alive and none near Baron. A fight we won first fits badly |
+| "we pull them bot, then take Baron" | 3 of them bot side, also when Baron falls. All 5 alive and none near Baron |
 | "catch someone, then Baron" | 1 of them near, 3 of us, little fighting. Then 4 of them alive |
-| "they group mid" | 4 of them together. The drawings prefer mid, but a group elsewhere still fits |
+| "they group mid" | 4 of them near mid. "They group up" is 4 of them together, wherever that is |
 
 Deaths come from the kill and respawn events. Positions only say so while a player is seen, and 29% of the time someone
 was dead the feed showed nobody. The drawings, the damage and the marking page use the events too. The encoder is told
@@ -127,6 +128,27 @@ none was a catch. These marks also led to the change, so only new marks can show
 | Pull them bot: enemies alive when we take Baron | 4.3 | 4.8 |
 | Catch someone: enemies we killed during the play | 2.2 | 1.5 |
 | Four-man dive: how many of us were at the tower | 2.8 | 3.2 |
+
+**The second round,** 48 clips for the five sentences with complaints: embeddings 74%, distances 74%, random order 60%.
+They tied again. With distances, "pull them bot" went from 30% to 50%, the dive from 90% to 100%, dancing around Baron
+from 62% to 75% and "they group mid" from 80% to 100%. "Catch someone" went from 50% to 40%: the comments called most of
+them won teamfights. That was because deaths between two steps were missed beyond 45 s. With the change above, useful
+clips for it are placed above less useful ones 93% of the time in round 1 and 76% in round 2, on 31 pairs. For "pull
+them bot" it is still about chance.
+
+### Is it better than the old search?
+
+```bash
+uv run ghostline story-review --searches                        # needs an OpenRouter key. Each sentence is paid for once
+```
+
+This page mixes the top 3 of three searches: the hand-written stories, the language model's own stories, and the old
+label search. It adds three sentences from `stories/new_sentences.toml`, which have no hand-written story and nothing
+like them in the instructions. The instructions do mention some of the other sentences, so watch these three. A moment
+marked in an earlier round keeps its mark. Move a scored page to `story_review_round3` and so on to keep it.
+
+The rule, fixed beforehand: whichever is 10 points ahead is the default. A search that finds fewer than 3 gets nothing
+for the empty places.
 
 ### Checked on 29 December 2026
 

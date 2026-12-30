@@ -69,6 +69,12 @@ class _Part:
     then: np.ndarray | None = None  # where the next step starts, in that best play
 
 
+LANES, TOWERS = ("top", "mid", "bot"), {1: "outer", 2: "inner", 3: "inhibitor"}
+BUILDINGS = {f"{side}-turret-{lane}-{i}": f"{place} {lane} tower" for side in ("blue", "red") for lane in LANES for i, place in TOWERS.items()}
+BUILDINGS |= {f"{side}-inhibitor-{lane}": f"{lane} inhibitor" for side in ("blue", "red") for lane in LANES}
+BUILDINGS |= {f"{side}-turret-base-{i}": "nexus tower" for side in ("blue", "red") for i in (1, 2)}
+
+
 class Stories:
     """Every game on this computer."""
 
@@ -235,7 +241,10 @@ class _Search:
                 score += self._count(t, self.rows - slack - 1, np.minimum(end + slack, last), view) >= t.count
         for crowd in step.crowd:
             at = np.flatnonzero(ok)
-            score[at] += (1 / (1 + np.abs(self._crowd(crowd, step, view, at, end[at]) - crowd.number))).astype(np.float32)
+            off = np.abs(self._crowd(crowd, step, view, at, end[at]) - crowd.number)
+            if crowd.where == "alive":  # also at the end: someone caught who is back again is no longer missing
+                off = np.maximum(off, np.abs(self.counted[self._key(crowd, view)][self.source[end[at]] // damage.STEP] - crowd.number))
+            score[at] += (1 / (1 + off)).astype(np.float32)
         for f in step.fighting:
             at, half = np.flatnonzero(ok), c["fight_half"]
             hurt = self._hurt(f, step, at, end[at], view)
@@ -306,20 +315,24 @@ class _Search:
     def _crowd(self, c: Crowd, step: Step, view: int, at: np.ndarray, end: np.ndarray) -> np.ndarray:
         """How many of a team were there on average during a step from `at` to `end`, or the fewest alive at once.
 
-        For something taken without a drawing, who is alive is read from before it, like the fighting. Someone may
-        have died and come back in time.
+        For something taken without a drawing, who is alive is read from as long before it as a step may wait. A fight
+        between two steps then counts, even if everyone is back.
         """
-        key = c.model_dump_json(exclude={"number"}), view
+        key = self._key(c, view)
         if key not in self.counted:  # every result asks again
             count = self._count_crowd(c, view)
             self.counted[key] = count if c.where == "alive" else np.concatenate([[0.0], np.cumsum(count, dtype=np.float64)])
         known, until = self.counted[key], self.source[end] // damage.STEP + 1
         if c.where == "alive":
-            before = 0 if step.drawings else config.load()["story"]["fight_before_s"]
+            before = 0 if step.drawings else config.load()["story"]["within_s"]
             first = self.source[np.maximum(at - before, self.offset[at])] // damage.STEP
             return np.minimum.reduceat(np.append(known, 5), np.stack([first, until], 1).ravel())[::2] if len(at) else np.zeros(0)
         first = self.source[at] // damage.STEP
         return (known[until] - known[first]) / (until - first)
+
+    @staticmethod
+    def _key(c: Crowd, view: int) -> tuple[str, int]:
+        return c.model_dump_json(exclude={"number"}), view
 
     def _count_crowd(self, c: Crowd, view: int) -> np.ndarray:
         """The same at each step of STEP seconds, over the original rows. Someone further away counts for less, without an edge."""
@@ -437,7 +450,7 @@ class _Search:
 
 
 def load_places(n: int | str | None, games: pl.DataFrame) -> pl.DataFrame | None:
-    """Where kills and buildings fell, as (row, kind, side that did it, u, v)."""
+    """Where kills and buildings fell, as (row, kind, side that did it, u, v, name). A name is like "outer bot tower"."""
     clean = folder(n, "clean")
     if not (clean / "events.parquet").exists():
         return None
@@ -449,7 +462,7 @@ def load_places(n: int | str | None, games: pl.DataFrame) -> pl.DataFrame | None
         .join(games.lazy().select("game_id", "offset", "duration_s"), on="game_id")
         .filter(pl.col("clock_s").is_between(0, pl.col("duration_s")))
         .join(people, on=["game_id", "target_id"], how="left")
-        .select("kind", "u", "v", row=pl.col("offset") + pl.col("clock_s"), side=(lost == "blue").cast(pl.Int64))
+        .select("kind", "u", "v", name=pl.col("target_id").replace_strict(BUILDINGS, default=""), row=pl.col("offset") + pl.col("clock_s"), side=(lost == "blue").cast(pl.Int64))
         .drop_nulls().sort("row").collect()
     )  # fmt: skip
 

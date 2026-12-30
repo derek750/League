@@ -84,6 +84,7 @@ def main() -> None:
     marks = steps.add_parser("story-review", help="make a local page to mark results by eye, or score your answers")
     marks.add_argument("--series", type=int, help="use the small sample with this many series")
     marks.add_argument("--answers", type=Path, help="the file the page downloaded")
+    marks.add_argument("--searches", action="store_true", help="compare the language model's searches with the hand-written ones and the old search. Costs money once")
     marks.add_argument("--only", help='only the sentences starting with these, such as "06,07"')
     args = parser.parse_args()
 
@@ -152,7 +153,7 @@ def main() -> None:
         if args.answers:
             story_review.grade(args.series, args.answers)
         else:
-            story_review.pack(args.series, args.only)
+            story_review.pack(args.series, args.only, args.searches)
     elif args.step == "damage":
         from ghostline import damage
 

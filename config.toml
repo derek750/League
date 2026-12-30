@@ -210,17 +210,17 @@ rounds = 4            # times the training games are read
 
 [story]               # search by what a sentence describes, without tactic names. See docs/text_search.md
 rank_by = "distances"   # how drawings are compared: distances or embeddings (the encoder). Chosen by marks, see docs/text_search.md
-within_s = 120        # a step may start this long after the one before ended
+within_s = 120        # a step may start this long after the one before ended. Who is alive when something is taken is read from this long before it
 slack_s = 5           # something taken "during" a drawing may be this much before or after it
 near_reach = 0.2      # a kill this far from where the coach put it (a fifth of the map) earns nothing
 crowd_reach = 0.15    # a player this far from a place counts as half there. Closer counts more
 fight_reach = 0.3     # damage this far from a place doesn't count towards fighting there. Closer counts more
 fight_half = 2500     # damage taken by both teams together at which "a lot" and "little" fit equally well. About one health bar
-fight_before_s = 45   # fighting over something taken may start this long before it is taken. Who is alive is read from then too
+fight_before_s = 45   # fighting over something taken may start this long before it is taken
 fight_after_s = 15    # and last this long after
 top_share = 0.001     # a drawing closer than all but this share of random moments counts as a full match
 reference = 20000     # random moments that share is measured on
-clip_lead_s = 5       # shown before and after the play
+clip_lead_s = 15      # shown before and after the play, to see how it came about
 max_tokens = 12000    # thinking and answer together. Drawings take more room than a query
 timeout_s = 90
-review_top = 5        # results of each ranking to mark by eye, for each sentence
+review_top = 3        # results of each ranking to mark by eye, for each sentence

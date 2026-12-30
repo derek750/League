@@ -6,7 +6,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from ghostline import config, story_review as sr
+from ghostline import config, story as st, story_review as sr
 from ghostline.story_search import Found
 from test_story import LENGTH, AT_PIT, PAD, PIT, drawn, event, step, tell, took, world
 
@@ -95,7 +95,7 @@ def test_a_player_stays_dead_while_nobody_is_seen():
 
 def test_a_clip_stays_inside_the_game_and_is_not_endless():
     assert shown(start=2, end=20)["start"] == 0
-    assert len(shown(start=900, end=LENGTH - 1)["frames"]) == 104 + 1
+    assert len(shown(start=900, end=LENGTH - 1)["frames"]) == 99 + config.load()["story"]["clip_lead_s"] + 1
     assert len(shown(start=0, end=900)["frames"]) == sr.LONGEST + 1 < 900
 
 
@@ -149,3 +149,52 @@ def test_some_sentences_can_be_picked():
     assert list(sr.chosen(wanted, "06, 10")) == ["06_a", "10_c"] and sr.chosen(wanted, None) == wanted
     with pytest.raises(SystemExit, match="99"):
         sr.chosen(wanted, "99")
+
+
+def test_the_page_says_which_tower_fell():
+    places = pl.DataFrame({"kind": ["tower"], "side": [0], "row": [340], "u": [0.9], "v": [0.3], "name": ["outer bot tower"]})
+    stories = world([event(340, "tower", "B", target="red-turret-bot-1")], places=places)
+    acts = pl.DataFrame(schema={"row": pl.Int64, "kind": pl.String, "slot": pl.Int64})
+    said = lambda view: sr.moment({"id": "r1", "sentence": "s", "game": "a", "view": view, "start": 300, "end": 350}, stories, acts, [None] * 10, 0, LENGTH - 1)["events"]  # noqa: E731
+    assert said(0) == [(340, "We destroyed their outer bot tower")] and said(1) == [(340, "They destroyed our outer bot tower")]
+
+
+def searched(*found_by, tried=sr.SEARCHES):
+    return [e | {"tried": list(tried), "sentence": "s"} for e in key(*found_by, stories="x")]
+
+
+@pytest.mark.parametrize("new, old, decision", [(5, 4, "switch"), (4, 5, "stay"), (4, 4, "even")])
+def test_the_searches_are_compared_by_all_the_places_they_could_fill(new, old, decision):
+    """All results are useful, but one search found fewer."""
+    found = searched(*[["read"]] * new, *[["labels"]] * old)
+    report = sr.compare({e["id"]: "useful" for e in found}, found)
+    assert report["decision"] == decision and report["rankings"]["read"]["points"] == new
+    assert report["rankings"]["labels"]["places"] == config.load()["story"]["review_top"]
+
+
+def test_a_mark_from_an_earlier_round_is_kept(tmp_path):
+    entry = lambda i, **change: {"id": i, "sentence": "s", "story": "x", "game": "a", "view": 0, "start": 100, "end": 150} | change  # noqa: E731
+    for name, mark in (("r_round1", "not"), ("r_round2", "useful")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "key.json").write_text(json.dumps([entry("r7")]))
+        (tmp_path / name / "answers.json").write_text(json.dumps({"marks": {"r7": mark}} if name.endswith("2") else {"r7": mark}))
+    entries = [entry("r1", start=105), entry("r2", start=120), entry("r3", view=1), entry("r4", sentence="t"), entry("r5", game="b")]
+    sr.carry_over(entries, sorted(tmp_path.glob("r_round*")))
+    assert [e.get("marked") for e in entries] == ["useful", None, None, None, None]
+    found = [e | {"found_by": {"read": 1}, "tried": ["read", "labels"]} for e in entries[:2]]
+    report = sr.compare({"r2": "not"}, found)
+    assert report["moments"] == 1 and report["rankings"]["read"]["score"] == 0.5
+
+
+def test_a_sentence_is_read_once(tmp_path, monkeypatch):
+    from ghostline import ask, story_ask
+
+    read = []
+    answer = lambda way: lambda text: read.append((way, text)) or st.Story(steps=[], from_minute=None, to_minute=None, ignored=[])  # noqa: E731
+    monkeypatch.setattr(ask, "read", answer("old"))
+    monkeypatch.setattr(story_ask, "read", answer("new"))
+    sr.read_all(tmp_path, {"x": "take dragon"})
+    sr.read_all(tmp_path, {"x": "take dragon"})
+    assert sorted(read) == [("new", "take dragon"), ("old", "take dragon")]
+    sr.read_all(tmp_path, {"x": "take baron"})
+    assert len(read) == 4

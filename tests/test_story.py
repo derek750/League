@@ -313,7 +313,17 @@ def test_enemies_kept_busy_fit_better_than_dead_ones():
 
 def test_a_fight_won_just_before_counts_even_if_everyone_is_back():
     assert dragons_with(crowd("them", 5, "alive"), dead=[(1, [5, 6, 7, 8])], when=(360, 390)) == pytest.approx([1, 0.2])
-    assert dragons_with(crowd("them", 5, "alive"), dead=[(1, [5, 6, 7, 8])], when=(300, 340)) == [1, 1]
+    assert dragons_with(crowd("them", 5, "alive"), dead=[(1, [5, 6, 7, 8])], when=(300, 340)) == pytest.approx([1, 0.2])
+    assert dragons_with(crowd("them", 5, "alive"), dead=[(1, [5, 6, 7, 8])], when=(200, 260)) == [1, 1]
+
+
+def test_someone_caught_should_still_be_dead():
+    """One dies in both games. In the second they are back before the dragon."""
+    alive = np.ones((2 * (LENGTH + PAD), 10), bool)
+    alive[380:420, 6] = alive[LENGTH + PAD + 340 : LENGTH + PAD + 370, 6] = False
+    events = [event(400, "dragon", "B")]
+    found = find(world(events, events, alive=alive), tell(step(taken=[took("dragon")], crowd=[crowd("them", 4, "alive")])))
+    assert {p.game: p.score for p in found} == {"a": 1, "b": 0.5}
 
 
 def test_a_group_counts_wherever_it_stands():

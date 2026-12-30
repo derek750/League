@@ -14,6 +14,7 @@ import numpy as np
 import polars as pl
 
 from ghostline import config, gamestate, story as st, story_search
+from ghostline.ask import AskError
 from ghostline.behaviour_review import clip
 from ghostline.geometry import from_uv, mirror_uv, to_uv
 from ghostline.render import PITS, TOWERS
@@ -25,6 +26,8 @@ from ghostline.tactic_review import LANES, _champions, interval, situation
 from ghostline.windows import folder
 
 RANKINGS = ("embeddings", "distances", "shuffled")
+SEARCHES = ("written", "read", "labels")  # a story written by hand, one from the language model, and the old search
+SAME = 10  # seconds. A result this close to one marked before keeps its mark and isn't shown again
 WORTH = {"useful": 1.0, "partly": 0.5, "not": 0.0, "unsure": None}  # unsure is left out of the score
 ENOUGH = 30  # with fewer plays than this in the validation games, the training games are searched too
 LONGEST = 420  # seconds of one clip. Only a runaway one is cut
@@ -53,6 +56,65 @@ def gather(found: dict[str, list[Found]]) -> list[dict]:
     return out
 
 
+def read_all(out: Path, sentences: dict[str, str]) -> dict[str, dict]:
+    """What the language model makes of each sentence, for the new search and the old one. Each is paid for once."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from ghostline import ask, story_ask
+
+    kept = out / "read.json"
+    known = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else {}
+    readers = {"read": story_ask.read, "labels": ask.read}
+    todo = [(name, way) for name, text in sentences.items() for way in SEARCHES[1:] if known.get(name, {}).get(way, {}).get("of") != text]
+    with ThreadPoolExecutor(2) as pool:
+        for (name, way), got in zip(todo, pool.map(lambda x: readers[x[1]](sentences[x[0]]).model_dump(), todo)):
+            known.setdefault(name, {})[way] = {"of": sentences[name], "asked": got}
+            kept.write_text(json.dumps(known, indent=1), encoding="utf-8")
+    return known
+
+
+def search_all(n, stories: Stories, ranker, wanted: dict, fresh: dict[str, str], known: dict, top: int, seed: int) -> list[dict]:
+    """The moments to mark, from each search. The old search shows its certain matches first, then the possible ones, as in the viewer."""
+    from ghostline.plays import Plays, Query, load_areas, load_tactics
+
+    old = Plays(stories.states, stories.games, load_tactics(n), load_areas(n))
+    rng, out = np.random.default_rng(seed), []
+    split = dict(stories.games.select("game_id", "split").iter_rows())
+    for name, sentence in ({k: text for k, (text, _) in wanted.items()} | fresh).items():
+        told = {"written": wanted[name][1]} if name in wanted else {}
+        told["read"] = st.Story.model_validate(known[name]["read"]["asked"])
+        first = next(iter(told.values()))
+        enough = first.steps and len(stories.find(first, ranker, ENOUGH, "validation")) >= ENOUGH
+        splits = ("validation",) if enough else ("validation", "train")
+        found = {way: stories.find(s, ranker, top, splits) if s.steps else [] for way, s in told.items()}
+        try:
+            plays = old.find(Query.model_validate(known[name]["labels"]["asked"]))
+        except ValueError as error:  # it can't hold this sentence
+            print(f"  the old search says: {error}")
+            plays = []
+        found["labels"] = sorted((p for p in plays if split[p.game] in splits), key=lambda p: not p.sure)[:top]
+        moments = gather(found)
+        for i in rng.permutation(len(moments)):
+            out.append({"id": f"r{len(out) + 1:03}", "story": name, "sentence": sentence, "splits": list(splits), "tried": list(found)} | moments[i])
+        print(f"{name}: {', '.join(f'{len(f)} {way}' for way, f in found.items())}, {len(moments)} different moments", flush=True)
+    return out
+
+
+def carry_over(entries: list[dict], rounds: list[Path]) -> None:
+    """Give a moment the mark it got in an earlier round, if it is the same one for the same sentence."""
+    before = []
+    for folder_ in rounds:
+        if (folder_ / "answers.json").exists():
+            key = json.loads((folder_ / "key.json").read_text(encoding="utf-8"))
+            marks = read_answers(json.loads((folder_ / "answers.json").read_text(encoding="utf-8")), key)[0]
+            before += [(e, marks[e["id"]]) for e in key if e["id"] in marks]
+    for e in entries:
+        for b, mark in before:  # the latest round is last and wins
+            same = all(b[x] == e[x] for x in ("sentence", "game", "view"))
+            if same and abs(b["start"] - e["start"]) <= SAME and abs(b["end"] - e["end"]) <= SAME:
+                e["marked"] = mark
+
+
 def pick(stories: Stories, rankers: dict, wanted: dict[str, tuple[str, st.Story]], top: int, seed: int) -> list[dict]:
     """The moments to mark, grouped by sentence and shuffled within each."""
     rng, out = np.random.default_rng(seed), []
@@ -65,6 +127,13 @@ def pick(stories: Stories, rankers: dict, wanted: dict[str, tuple[str, st.Story]
             out.append({"id": f"r{len(out) + 1:03}", "story": name, "sentence": sentence, "splits": list(splits)} | moments[i])
         print(f"{name}: {len(moments)} moments from the {' and '.join(splits)} games", flush=True)
     return out
+
+
+def _fell(places: pl.DataFrame | None, kind: str, side: int, row: int) -> str:
+    """Which buildings a side destroyed in this second, if any."""
+    if places is None or "name" not in places.columns or kind not in ("tower", "inhibitor"):
+        return ""
+    return " and ".join(places.filter(pl.col("kind") == kind, pl.col("side") == side, pl.col("row") == row)["name"].to_list())
 
 
 def moment(entry: dict, stories: Stories, acts: pl.DataFrame, champions: list[str | None], first: int, last: int) -> dict:
@@ -83,7 +152,9 @@ def moment(entry: dict, stories: Stories, acts: pl.DataFrame, champions: list[st
             if kind != "kill":
                 gained = np.flatnonzero(np.diff(states.taken[rows, i, team].astype(int)) > 0)
                 elder = {int(row) - first for row in stories.takes["elder", team]} if kind == "dragon" else ()
-                events += [(at, f"{who} {TAKES['elder' if at in elder else kind]}") for at in (start + gained + 1).tolist()]
+                for at in (start + gained + 1).tolist():
+                    fell = _fell(stories.places, kind, team, first + at)
+                    events.append((at, f"{who} destroyed {'their' if team == side else 'our'} {fell}" if fell else f"{who} {TAKES['elder' if at in elder else kind]}"))
     return {
         "id": entry["id"], "sentence": entry["sentence"], "start": start,
         "frames": clip(stories.timeline, first + start, side, CENTRE, end - start),
@@ -117,14 +188,20 @@ def chosen(wanted: dict, only: str | None) -> dict:
     return {name: x for name, x in wanted.items() if name.startswith(starts)}
 
 
-def pack(n: int | str | None, only: str | None = None, root: Path = config.ROOT / "stories") -> None:
+def pack(n: int | str | None, only: str | None = None, searches: bool = False, root: Path = config.ROOT / "stories") -> None:
     c, out, wanted = config.load(), folder(n, "story_review"), chosen(load_stories(root), only)
     stories = story_search.load(n)
+    top, seed = c["story"]["review_top"], c["seed"]
     try:
-        rankers = {name: story_search.ranker(n, stories, name) for name in RANKINGS}
-    except ValueError as error:
+        if searches:
+            fresh = {} if only else tomllib.loads((root / "new_sentences.toml").read_text(encoding="utf-8"))
+            known = read_all(out, {name: text for name, (text, _) in wanted.items()} | fresh)
+            entries = search_all(n, stories, story_search.ranker(n, stories), wanted, fresh, known, top, seed)
+            carry_over(entries, sorted(out.parent.glob(f"{out.name}_round*")))
+        else:
+            entries = pick(stories, {name: story_search.ranker(n, stories, name) for name in RANKINGS}, wanted, top, seed)
+    except (AskError, ValueError) as error:
         raise SystemExit(str(error)) from None
-    entries = pick(stories, rankers, wanted, c["story"]["review_top"], c["seed"])
     if not entries:
         raise SystemExit("No play has the right facts for any of the sentences")
     key = out / "key.json"
@@ -132,13 +209,16 @@ def pack(n: int | str | None, only: str | None = None, root: Path = config.ROOT 
         raise SystemExit(f"The results changed since {out} was made. Score its answers, then move that folder away to start again.")
     games = {g["game_id"]: g for g in stories.games.iter_rows(named=True)}
     acts = _events(folder(n, "clean"), stories.games)
-    champions = _champions(folder(n, "clean"), list({e["game"] for e in entries}))
+    shown = [e for e in entries if "marked" not in e]
+    champions = _champions(folder(n, "clean"), list({e["game"] for e in shown}))
     moments = [
-        moment(e, stories, acts, champions[e["game"]], games[e["game"]]["offset"], games[e["game"]]["duration_s"]) for e in entries
+        moment(e, stories, acts, champions[e["game"]], games[e["game"]]["offset"], games[e["game"]]["duration_s"]) for e in shown
     ]
     write_page(out / "index.html", moments)
     key.write_text(json.dumps(entries, indent=1), encoding="utf-8")
-    print(f"{len(entries)} moments. Open {out / 'index.html'} in a browser on this computer.")
+    if len(shown) < len(entries):
+        print(f"{len(entries) - len(shown)} were marked before and keep their mark.")
+    print(f"{len(shown)} moments. Open {out / 'index.html'} in a browser on this computer.")
 
 
 def read_answers(given: dict, key: list[dict]) -> tuple[dict, dict, dict]:
@@ -155,18 +235,20 @@ def read_answers(given: dict, key: list[dict]) -> tuple[dict, dict, dict]:
 
 def compare(answers: dict, key: list[dict]) -> dict:
     """How useful each ranking's results were, for each sentence and in all."""
-    ids = {e["id"] for e in key}
+    ids = {e["id"] for e in key if "marked" not in e}
     if not isinstance(answers, dict) or not answers or not set(answers) <= ids:
         raise ValueError("These answers don't belong to this review")
     if wrong := {k: v for k, v in answers.items() if v not in WORTH}:
         raise ValueError(f"Answers must be one of {', '.join(WORTH)}: {wrong}")
     report = {"answered": len(answers), "moments": len(ids), "rankings": {}, "sentences": {}}
+    answers = {e["id"]: e["marked"] for e in key if "marked" in e} | answers
+    names = SEARCHES if any("tried" in e for e in key) else RANKINGS
     marks = lambda ranking, story=None: [  # noqa: E731
         WORTH[answers[e["id"]]] for e in key
         if e["id"] in answers and ranking in e["found_by"] and story in (None, e["story"]) and WORTH[answers[e["id"]]] is not None
     ]
     mean = lambda values: sum(values) / len(values) if values else None  # noqa: E731
-    for ranking in RANKINGS:
+    for ranking in names:
         given = marks(ranking)
         useful = sum(m == 1 for m in given)
         report["rankings"][ranking] = {
@@ -174,8 +256,8 @@ def compare(answers: dict, key: list[dict]) -> dict:
             "useful_range": interval(useful, len(given)) if given else None,
         }  # fmt: skip
     for story in dict.fromkeys(e["story"] for e in key):
-        report["sentences"][story] = {r: mean(marks(r, story)) for r in RANKINGS}
-    report["decision"] = decide(report)
+        report["sentences"][story] = {r: mean(marks(r, story)) for r in names}
+    report["decision"] = decide(report) if names is RANKINGS else decide_search(report, key)
     return report
 
 
@@ -193,7 +275,23 @@ def decide(report: dict) -> str:
     return "embeddings" if a >= b + LEAD - 1e-9 and ahead else "distances"
 
 
+def decide_search(report: dict, key: list[dict]) -> str:
+    """Fixed before anyone marked these. A search that finds fewer than it may show gets nothing for the empty places."""
+    top = config.load()["story"]["review_top"]
+    for way, r in report["rankings"].items():
+        r["places"] = top * len({e["story"] for e in key if way in e["tried"]})
+        r["points"] = (r["score"] or 0) * r["marked"]
+        r["share"] = r["points"] / r["places"] if r["places"] else None
+    if report["answered"] < report["moments"]:
+        return "unfinished"
+    new, old = (report["rankings"][way]["share"] for way in ("read", "labels"))
+    return "switch" if new >= old + LEAD - 1e-9 else "stay" if old >= new + LEAD - 1e-9 else "even"
+
+
 MEANS = {
+    "switch": "The new search is better on typed sentences. Make it the default.",
+    "stay": "The old search is better on typed sentences. Keep it as the default.",
+    "even": "Neither search is 10 points better. Read the comments before choosing.",
     "embeddings": "Rank with embeddings.", "distances": "Rank with distances, which are simpler.",
     "rethink": "The ranking didn't help enough over a random order. Rethink it before going on.",
     "unfinished": "Mark every moment before deciding.",
@@ -217,10 +315,12 @@ def grade(n: int | str | None, answers: Path) -> None:
     print(f"Marked {report['answered']} of {report['moments']}. Partly useful counts as half.")
     for name, r in report["rankings"].items():
         sure = f", useful {r['useful']} of {r['marked']} (likely {r['useful_range'][0]:.0%} to {r['useful_range'][1]:.0%})" if r["marked"] else ""
-        print(f"  {name:<11}{percent(r['score']):>5}{sure}")
-    print("By sentence: " + ", ".join(RANKINGS))
+        places = f", {r['points']:g} points of {r['places']}" if "places" in r else ""
+        print(f"  {name:<11}{percent(r['score']):>5}{sure}{places}")
+    names = list(report["rankings"])
+    print("By sentence: " + ", ".join(names))
     for name, r in report["sentences"].items():
-        print(f"  {name:<26}" + "".join(f"{percent(r[x]):>6}" for x in RANKINGS))
+        print(f"  {name:<26}" + "".join(f"{percent(r[x]):>6}" for x in names))
     print(MEANS[report["decision"]])
     for sentence in dict.fromkeys(e["sentence"] for e in key):
         said = [f"  {e['id']} ({given_marks.get(e['id'], 'not marked')}): {comments[e['id']]}" for e in key if e["sentence"] == sentence and e["id"] in comments]

@@ -78,11 +78,13 @@ better the play ranks. where is alive (on the whole map), near (close to the poi
 wherever it is). near is null unless where is near. With a role it counts only that player, 1 or 0. Use it when the \
 words say or mean how many take part, who is alive or who isn't there, also if you draw it: "four of us dive bot" is us, \
 near their bot tower, 4. "They never come" to dragon is them, near dragon, 0. "Without their jungler" is them, role \
-jungle, near, 0. "They group mid" is them, together, 4, with the drawings in mid lane. Otherwise leave it empty.
+jungle, near, 0. "They group mid" is them, near the middle of mid lane, 4. "They group up" without a place is them, together, 4. \
+Otherwise leave it empty.
 
-Dead players can't be pulled, distracted or kept busy, so say that they live. "We pull them bot, then take Baron" is \
-several of them near the bot lane and them alive 5, then a step where we take Baron with them alive 5 and them near \
-Baron 0. It isn't a fight we won first. "Catch someone" is one of them alone, killed by several of us, and not a won \
+Dead players can't be pulled, distracted or kept busy, so say that they live, and where they still are afterwards. \
+"We pull them bot, then take Baron" is several of them on the bot side, near (0.78, 0.24), and them alive 5, then a \
+step where we take Baron while them near that same place is still 3, them alive 5 and them near Baron 0. It isn't a \
+fight we won first. "Catch someone" is one of them alone, killed by several of us, and not a won \
 teamfight: them near 1, us near 3, a kill by us and little fighting there, and them alive 4 in the step after.
 
 from_minute and to_minute limit when the play starts. "Before 20 minutes" is to_minute 20.

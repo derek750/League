@@ -1,0 +1,5 @@
+# Sentences with no story written by hand, and nothing like them in the instructions to the language model.
+# `ghostline story-review --searches` adds them, to see how it does on something new.
+21_lose_baron_defend = "they get baron and we hold our base without losing an inhibitor"
+22_top_dive_for_dragon = "they kill our top laner and we take dragon on the other side of the map"
+23_jungler_shows_top = "their jungler shows top so we start dragon"

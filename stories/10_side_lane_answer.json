@@ -261,8 +261,11 @@
     {
      "who": "them",
      "role": null,
-     "where": "together",
-     "near": null,
+     "where": "near",
+     "near": {
+      "u": 0.5,
+      "v": 0.5
+     },
      "number": 4
     }
    ]

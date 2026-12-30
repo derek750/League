@@ -379,3 +379,9 @@ live translation checks skipped.
 - The notes showed that dead players were ignored. The search now counts living players near a place, in a group or in all, and ranks by how close that is to what was asked. No rule removes a play.
 - The page has a comment box for each result and each sentence, as the person had asked.
 - The AI had said the OpenRouter credit was used up. It wasn't. It had sent too many requests at once, and the code hid the reason. The code now waits and tries again.
+
+**After the second marks**
+- The person marked 48 more results, now with comments. Embeddings and distances tied again.
+- The AI had read "it's not always mid where they group" as wanting groups anywhere. The marks showed it meant mid only.
+- Comments said most catches were won teamfights. The search had missed deaths that fell between two steps, which is fixed.
+- The person decides on merging and does it.

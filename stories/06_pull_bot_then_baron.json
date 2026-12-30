@@ -185,8 +185,8 @@
      "role": null,
      "where": "near",
      "near": {
-      "u": 0.88,
-      "v": 0.22
+      "u": 0.78,
+      "v": 0.24
      },
      "number": 3
     },
@@ -216,6 +216,16 @@
    "state": [],
    "timers": [],
    "crowd": [
+    {
+     "who": "them",
+     "role": null,
+     "where": "near",
+     "near": {
+      "u": 0.78,
+      "v": 0.24
+     },
+     "number": 3
+    },
     {
      "who": "them",
      "role": null,
