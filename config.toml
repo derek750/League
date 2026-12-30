@@ -192,7 +192,7 @@ review_back_offs = 30  # moments to check by eye: this many back-offs, mixed wit
 review_others = 10     # this many contests the rule doesn't call one
 
 [ask]                 # search by a sentence. See docs/text_search.md
-search = "labels"     # labels (the tactic tree) or story (facts and drawings, set up under [story])
+search = "story"     # labels (the tactic tree) or story (facts and drawings, set up under [story])
 model = "anthropic/claude-opus-5.6"  # any OpenRouter model that supports structured outputs
 effort = "low"        # how long it may think
 max_tokens = 4000     # thinking and answer together
