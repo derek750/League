@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { Clip } from "../api";
-import { clock, jumpTo } from "../playback";
+import { clock, jumpTo, recordingGaps } from "../playback";
 import { describe, IN_FEED } from "./Feed";
 import { SPEEDS, type Player } from "./usePlayer";
 
@@ -13,9 +13,19 @@ type Props = { player: Player; clip: Clip | null; offset?: number; whole: boolea
 
 export function Timeline({ player, clip, offset, whole, onWhole, onAnalyze, controls }: Props) {
   const { t, from, to, playing, speed } = player;
-  const share = (at: number) => `${(100 * (at - from)) / (to - from)}%`;
+  const percent = (seconds: number) => `${(100 * seconds) / (to - from || 1)}%`;
+  const share = (at: number) => percent(at - from);
   const replay = clip && offset === undefined;
   const start = offset ?? 0;
+  const [hover, setHover] = useState<number | null>(null);
+  const gaps = useMemo(() => {
+    if (!clip) return [];
+    // Restrict the stripe to the selected window, but label the full cut.
+    return recordingGaps(clip).filter((g) => g.end > start + from && g.start < start + to);
+  }, [clip, start, from, to]);
+  const gapAt = (time: number) => gaps.find((g) => g.start <= time && time < g.end);
+  const current = gapAt(start + t);
+  const cut = (hover === null ? null : gapAt(start + hover)) ?? current;
   const events = clip?.events.filter((e) => IN_FEED(e) && e.kind !== "plate" && e.t >= start + from && e.t <= start + to) ?? [];
   const jump = (direction: 1 | -1) => {
     const at = jumpTo(events.map((e) => e.t - start), t, direction);
@@ -42,7 +52,29 @@ export function Timeline({ player, clip, offset, whole, onWhole, onAnalyze, cont
             title={`${clock(e.t)} ${describe(clip!, e)}`} aria-label={`${clock(e.t)} ${describe(clip!, e)}`} onClick={() => player.seek(Math.max(from, e.t - start - 5))}
           />
         ))}
-        <input type="range" aria-label="Time" style={{ "--done": share(t) } as CSSProperties} min={from} max={to} step={0.1} value={t} onChange={(e) => player.seek(Number(e.target.value))} />
+        <div className="rail" aria-hidden="true" style={{ "--done": share(t) } as CSSProperties}>
+          {gaps.map((g) => {
+            const left = Math.max(from, g.start - start);
+            const right = Math.min(to, g.end - start);
+            return <span key={g.start} className="data-gap" style={{ left: share(left), width: percent(right - left) }} />;
+          })}
+          {cut && (
+            <span className="gap-label" style={{ left: `clamp(62px, ${share((cut.start + cut.end) / 2 - start)}, 100% - 62px)` }}>
+              No data · {cut.end - cut.start}s
+            </span>
+          )}
+        </div>
+        <input
+          type="range" aria-label="Time" min={from} max={to} step={0.1} value={t}
+          aria-valuetext={current ? `${clock(start + t)}, no data for ${current.end - current.start} seconds` : undefined}
+          onChange={(e) => player.seek(Number(e.target.value))}
+          onPointerMove={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            const fraction = (e.clientX - box.left - 6) / (box.width - 12);
+            setHover(from + Math.max(0, Math.min(1, fraction)) * (to - from));
+          }}
+          onPointerLeave={() => setHover(null)}
+        />
       </div>
       <time>{replay ? clock(t) : `${t.toFixed(1)}s`} <span>/ {replay ? clock(to) : `${to}s`}</span></time>
       {controls}

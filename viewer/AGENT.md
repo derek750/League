@@ -112,7 +112,7 @@ Modelled on pro broadcast and in-game spectate. Confirm the layout against 2026 
 | Left and right | Five champions each: portrait, role, level, K/D/A, ultimate used, dead or alive |
 | Bottom | Scoreboard by lane: items, CS, gold difference |
 | Side | Kill and objective feed |
-| Bottom edge | Timeline with event markers, play, pause, speed, previous and next event (step one second in scenes) |
+| Bottom edge | Timeline with event markers and striped recording gaps. Hover or play through a gap to see its full duration. Play, pause, speed, previous and next event (step one second in scenes) |
 
 A field with no data is left out. It is never shown as zero.
 

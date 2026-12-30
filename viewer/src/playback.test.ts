@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Clip, HudState, Track } from "./api";
-import { clock, hudAt, jumpTo, noData, seenAt, timersAt, trailAt, ultLeft } from "./playback";
+import { clock, hudAt, jumpTo, noData, recordingGaps, seenAt, timersAt, trailAt, ultLeft } from "./playback";
 
 // Seen at 0 and 1, filled in at 2, unknown at 3 and 4, seen again far away at 5, dead at 6, then unknown.
 const track: Track = {
@@ -72,6 +72,21 @@ test("timers count down to the next spawn and vanish once it is up", () => {
   const clip = { countdowns: [{ kind: "baron", start: 0, spawns: 1200 }, { kind: "dragon", start: 0, spawns: 300 }, { kind: "dragon", start: 340, spawns: 640 }] } as Clip;
   expect(timersAt(clip, 290)).toEqual([{ kind: "dragon", left: 10 }, { kind: "baron", left: 910 }]);
   expect(timersAt(clip, 320)).toEqual([{ kind: "baron", left: 880 }]);
+});
+
+describe("recording gaps on the timeline", () => {
+  const sample = { start: 100, end: 107, tracks: [track], walk: { speed: 0.05, slack: 0, gap_s: 10 } };
+
+  test("measures missing seconds on the game clock and closes a cut at the clip boundary", () => {
+    expect(recordingGaps(sample)).toEqual([{ start: 103, end: 105 }]);
+    expect(recordingGaps({ ...sample, end: 104 })).toEqual([{ start: 103, end: 104 }]);
+  });
+
+  test("one visible champion or a walkable gap keeps playback covered", () => {
+    const visible = { ...track, source: track.source.map(() => 1), alive: track.alive.map(() => true) };
+    expect(recordingGaps({ ...sample, tracks: [track, visible] })).toEqual([]);
+    expect(recordingGaps({ ...sample, walk: { ...sample.walk, speed: 1 } })).toEqual([]);
+  });
 });
 
 test("clock reads like the game's", () => expect([0, 65.9, 1500].map(clock)).toEqual(["0:00", "1:05", "25:00"]));

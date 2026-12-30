@@ -57,6 +57,22 @@ export function seenAt(track: Track, seconds: number, walk?: Walk): Seen {
 /** A gap in the recording, as opposed to everyone being dead. */
 export const noData = (players: Seen[]): boolean => players.some((p) => p.kind === "lost") && !players.some((p) => p.kind === "here");
 
+/** Recording gaps in game seconds. The first second with data is outside the gap. */
+export function recordingGaps(clip: Pick<Clip, "start" | "end" | "tracks" | "walk">) {
+  const gaps: { start: number; end: number }[] = [];
+  let start: number | null = null;
+  for (let t = clip.start; t < clip.end; t++) {
+    const missing = noData(clip.tracks.map((track) => seenAt(track, t - clip.start, clip.walk)));
+    if (missing && start === null) start = t;
+    if (!missing && start !== null) {
+      gaps.push({ start, end: t });
+      start = null;
+    }
+  }
+  if (start !== null) gaps.push({ start, end: clip.end });
+  return gaps;
+}
+
 export type TrailLine = { from: Spot; to: Spot; observed: boolean };
 
 /** The lines walked in the last few seconds. Gaps, deaths and recalls stay empty. */

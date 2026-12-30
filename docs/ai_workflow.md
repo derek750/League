@@ -242,3 +242,4 @@ A running log for the hackathon. The AI is Claude Code, working from a written b
 - The coach reported that arrows overlapped the replay. AI removed the extra tools, kept Red and Blue freehand drawing in Analyze, and made champion paths dotted without arrowheads or start rings.
 - The coach clarified that Blue and Red label the two teams. AI renamed the team panels and gave Draw a single yellow pen.
 - The coach noticed future paths at the start of Analyze. AI clipped each dotted trail to the current position and added tests for rewinding, gaps and late sightings.
+- The coach asked to see how long a cut lasts. AI marked recording gaps on the replay and Analyze timelines using the map's “No data” rule. The label shows the full gap even in a shorter scene.
