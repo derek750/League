@@ -9,9 +9,24 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ghostline import sketch as sk
-from ghostline.plays import TAKES, Condition, Presence, _asked, _limits, _situation, _where
+from ghostline.plays import TAKES as ANY_TAKES, Condition, Presence, _asked, _limits, _situation, _where
 
+TAKES = ANY_TAKES | {"elder": "took Elder dragon"}
 SHORTEST, LONGEST = 5, 30  # seconds one drawing may last. The encoder reads 30 s at a time
+# Places in the frame of every drawing, with us starting bottom left. Hand-written, not from the data.
+PLACES = {
+    "our base": (0.06, 0.06), "their base": (0.94, 0.94), "middle of mid lane": (0.50, 0.50),
+    "our outer mid tower": (0.40, 0.43), "their outer mid tower": (0.60, 0.57),
+    "our outer top tower": (0.08, 0.70), "their outer top tower": (0.30, 0.92), "corner of top lane": (0.09, 0.91),
+    "our outer bot tower": (0.70, 0.08), "their outer bot tower": (0.92, 0.31), "corner of bot lane": (0.91, 0.09),
+    "dragon pit": (0.66, 0.30), "our side of dragon": (0.59, 0.26), "their side of dragon": (0.71, 0.36),
+    "Baron and Herald pit": (0.34, 0.70), "our side of Baron": (0.33, 0.61), "their side of Baron": (0.41, 0.74),
+    "river between mid and dragon": (0.57, 0.40), "river between dragon and bot": (0.78, 0.21),
+    "river between mid and Baron": (0.43, 0.59), "river between Baron and top": (0.21, 0.80),
+    "our bot-side jungle": (0.50, 0.22), "our top-side jungle": (0.24, 0.50),
+    "their bot-side jungle": (0.78, 0.50), "their top-side jungle": (0.50, 0.77),
+}  # fmt: skip
+PITS = ("dragon pit", "Baron and Herald pit")
 MOST = 6  # steps, and versions of a drawing. More only makes a search slower
 
 
@@ -39,11 +54,18 @@ class Drawing(_Strict):
 class Take(_Strict):
     """Something taken, destroyed or killed."""
 
-    kind: Literal["dragon", "baron", "herald", "grub", "atakhan", "tower", "inhibitor", "kill"]
+    kind: Literal["dragon", "elder", "baron", "herald", "grub", "atakhan", "tower", "inhibitor", "kill"]
     by: Literal["us", "them", "either", "neither"] = Field(description="Who took it or got the kill. neither means nobody did")
     count: int = Field(description="At least this many")
     near: Point | None = Field(description="Where, for a kill, tower or inhibitor, if the coach says. Closer ranks higher")
     needed: bool = Field(description="True if a play without it is wrong. False if it only makes a play fit better")
+
+
+class Fight(_Strict):
+    """Whether the teams fought near a place during the step. Known from who died and who used an ultimate there."""
+
+    near: Point
+    happened: bool = Field(description="False if they must not have fought there, as in a trade")
 
 
 class Timer(_Strict):
@@ -61,6 +83,7 @@ class Step(_Strict):
     seconds: int = Field(description="How long the drawings last, 5 to 30")
     drawings: list[Drawing] = Field(description="Different ways the same step could look. The best match counts")
     taken: list[Take] = Field(description="During the drawings. Without drawings, these are the step, in any order")
+    fights: list[Fight] = Field(description="Only what the coach says about fighting. Empty if nothing")
     state: list[Condition] = Field(description="What must be true when this step starts")
     timers: list[Timer]
     present: list[Presence] = Field(description="How many players are in an area. It only ranks")
@@ -92,7 +115,7 @@ def tidy(story: Story) -> list[Step]:
     if len(story.steps) > MOST:
         raise ValueError(f"A play can have at most {MOST} steps")
     for step in story.steps:
-        if not (step.drawings or step.taken or step.state or step.timers or step.present):
+        if not (step.drawings or step.taken or step.fights or step.state or step.timers or step.present):
             raise ValueError("One step of the play is empty")
         if step.drawings and not SHORTEST <= step.seconds <= LONGEST:
             raise ValueError(f"A drawing lasts {SHORTEST} to {LONGEST} seconds. Use another step for a longer play.")
@@ -107,6 +130,8 @@ def tidy(story: Story) -> list[Step]:
                 raise ValueError(f"How many times someone {TAKES[t.kind]} must be 1 or more")
             if t.near and t.kind not in PLACED:
                 raise ValueError("Only kills, towers and inhibitors can be asked for near a place")
+        if step.fights and not step.drawings and all(t.by == "neither" for t in step.taken):
+            raise ValueError("A fight needs a drawing of it, or something that was taken around it")
         for t in step.timers:
             if not 0 <= t.low <= t.high:
                 raise ValueError("A spawn timer needs its lowest number of seconds first")
@@ -123,7 +148,7 @@ PLACED = ("kill", "tower", "inhibitor")  # the feed gives these a position
 
 def only_nobody(step: Step) -> bool:
     """A step like "and nobody took it", which says something about the time after the last one."""
-    rest = step.drawings or step.state or step.timers or step.present
+    rest = step.drawings or step.fights or step.state or step.timers or step.present
     return bool(step.taken) and not rest and all(t.by == "neither" for t in step.taken)
 
 
@@ -132,6 +157,7 @@ def describe(story: Story) -> str:
     lines = []
     for step in story.steps:
         must = [_take(t) for t in step.taken if t.needed or t.by == "neither"]
+        must += [_fight(f) for f in step.fights]
         must += [_asked(c) for c in step.state] + [_timer(t) for t in step.timers]
         better = [_take(t) for t in step.taken if not (t.needed or t.by == "neither")] + [_where(p) for p in step.present]
         text = step.says
@@ -150,6 +176,15 @@ def describe(story: Story) -> str:
 def _take(t: Take) -> str:
     who = {"us": "we", "them": "they", "either": "either team", "neither": "nobody"}[t.by]
     return f"{who} {TAKES[t.kind]}" + (f" ({t.count} or more)" if t.count > 1 else "") + (" near there" if t.near else "")
+
+
+def nearest(p: Point) -> str:
+    """The place on the map closest to a point, in words."""
+    return min(PLACES, key=lambda name: (PLACES[name][0] - p.u) ** 2 + (PLACES[name][1] - p.v) ** 2)
+
+
+def _fight(f: Fight) -> str:
+    return f"{'a' if f.happened else 'no'} fight near the {nearest(f.near)}".replace("the our", "our").replace("the their", "their")
 
 
 def _timer(t: Timer) -> str:

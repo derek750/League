@@ -13,17 +13,36 @@ A coach's words become facts and drawings, and each game is followed forward to 
 |---|---|---|
 | 1 | Both teams close to dragon | Their gold lead is above 0 when this starts |
 | 2 | We walk away from dragon | |
-| 3 | | They take dragon and we take Baron, in either order |
+| 3 | | They take dragon and we take Baron, in either order, with no fight over either |
 
 - **No moment is judged alone.** Each step may start up to 120 s after the one before ended, wherever all of them
   fit best together. A play can open at the walk to dragon and end at the take two minutes later.
 - **Nothing is labelled.** "Contested" is only a drawing made for this search. Quiet stretches have no name.
 - **Facts are exact.** A wrong one removes the play. One event never counts for two requests.
-- **Drawings only rank.** Each step has several versions, and the best match counts. The fit says how few random
+- **Fights are looked up, not guessed.** Teams fought near a place if someone died within a fifth of the map of it, or
+  at least two players of each team used their ultimate there. For something taken, it looks from 45 s before to 15 s
+  after. A trade needs no fight at either pit. Bigger fights rank higher.
+- **Drawings only rank. Each step has several versions, and the best match counts. The fit says how few random
   moments match better: 100% means at most 1 in 1,000 do.
 - **Unseen players lower the fit** and never hide a play. Each result says how many positions were known.
 - **Everything asked for counts the same** in the ranking: each drawing, each kill that is only nice to have, how near
   a kill was to where the coach put it, and how many players were in an area.
+
+### Was there a fight?
+
+"Fight for elder dragon" means a fight at the pit, then Elder taken by either team. "Traded" means the opposite: each
+side takes one and nobody fights over either. Counted on training and validation games:
+
+| | Plays |
+|---|---|
+| Elder taken | 139 |
+| Elder taken after a fight at the pit | 107 |
+| The dragon-for-Baron example, if fights don't matter | 147 |
+| The same with no fight over either | 28 |
+
+Deaths and ultimates agree well. At dragons where two or more players died, both teams had at least two players use
+their ultimate 79% of the time. Where nobody died it was 4%. The feed doesn't say where an ultimate was used, so it is
+placed where its user was seen, at most 8 s away.
 
 ### Try it
 
@@ -50,7 +69,7 @@ uv run ghostline story-review                                   # makes the page
 uv run ghostline story-review --answers story_answers.json      # scores what you downloaded
 ```
 
-Open `artifacts/story_review/index.html`. For each of the 10 sentences in `stories/sentences.toml` it has the top 5 from
+Open `artifacts/story_review/index.html`. For each of the 11 sentences in `stories/sentences.toml` it has the top 5 from
 both rankings and from a random order, shuffled together. It asks "would you want this result?" and never for a tactic.
 All of them have the right facts, so the random ones show what ranking adds. Plays come from validation games. The
 training games are added for a sentence with fewer than 30 plays, which is only the first one.
@@ -63,20 +82,24 @@ needs a rethink. Partly useful counts as half.
 
 | Check | Result |
 |---|---|
-| Facts against the cleaned events, for the example on training and validation games | 147 plays found, all real trades of dragon for Baron with the right teams |
+| Facts against the cleaned events, for the example on training and validation games | 28 plays found with no fight over either. Counting only who took what gave 147, but most of those were fights, so they weren't trades |
 | Distances against the simple search | Same costs on random positions with gaps and deaths, from both sides |
 | Following a play, sides swapped, order, limits, game ends, missing positions | Pass, on made-up games |
 | Vectors on disk | 3,000 random ones embedded again match the stored ones |
 | Time on this PC, once its windows are embedded | About 6 s over all games for a story with facts. 1 to 3 s over validation games. Loading takes 4 s |
 | The page | Marking and drawing all 110 moments work in Chrome |
-| Reading sentences with the real model | **Not run.** It needs a key: `GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` |
+| Reading sentences with the real model | All 11 sentences and 3 new ones gave the right facts at least once, about 5 cents and 10 to 30 s each. Run it again with `GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` |
 | Whether people want the results | **Not known.** Nobody has marked them |
 
 ### Limits
 
-- The 10 stories were written by hand, by an AI, without looking at results. The real model may draw worse ones.
+- The 11 stories were written by hand, by an AI, without looking at results. The real model may draw worse ones, and nobody has compared them.
+- The same sentence can be read slightly differently each time. "Dance around Baron before anyone goes in" came back
+  with and without a fight at the end.
 - A drawing can't say that nobody is somewhere. `present` can, but it only ranks.
 - For 42% of the time the feed shows nobody, usually for 7 s. The page fades players out where they were last seen.
+- A fight where nobody dies and few ultimates are used counts as no fight.
+- One death near a pit counts as a fight, even if it was a player caught alone.
 - Extra players aren't penalised, so "three of us" can return five.
 - The encoder saw the training games. For the one sentence that uses them, that could favour it slightly.
 - Teams, champions, wards, items and reasons can't be searched. They are listed as not searched.

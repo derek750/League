@@ -6,20 +6,7 @@ As in ask.py, only the sentence and the fixed instructions below are sent. Match
 from functools import lru_cache
 
 from ghostline import ask, config, story as st
-
-# Places in the frame of every drawing, with us starting bottom left. Hand-written, not from the data.
-PLACES = {
-    "our base": (0.06, 0.06), "their base": (0.94, 0.94), "middle of mid lane": (0.50, 0.50),
-    "our outer mid tower": (0.40, 0.43), "their outer mid tower": (0.60, 0.57),
-    "our outer top tower": (0.08, 0.70), "their outer top tower": (0.30, 0.92), "corner of top lane": (0.09, 0.91),
-    "our outer bot tower": (0.70, 0.08), "their outer bot tower": (0.92, 0.31), "corner of bot lane": (0.91, 0.09),
-    "dragon pit": (0.66, 0.30), "our side of dragon": (0.59, 0.26), "their side of dragon": (0.71, 0.36),
-    "Baron and Herald pit": (0.34, 0.70), "our side of Baron": (0.33, 0.61), "their side of Baron": (0.41, 0.74),
-    "river between mid and dragon": (0.57, 0.40), "river between dragon and bot": (0.78, 0.21),
-    "river between mid and Baron": (0.43, 0.59), "river between Baron and top": (0.21, 0.80),
-    "our bot-side jungle": (0.50, 0.22), "our top-side jungle": (0.24, 0.50),
-    "their bot-side jungle": (0.78, 0.50), "their top-side jungle": (0.50, 0.77),
-}  # fmt: skip
+from ghostline.story import PLACES
 
 INSTRUCTIONS = """\
 You turn a League of Legends coach's description of a play into a search over recorded pro games. You only translate \
@@ -54,15 +41,27 @@ right, so our side of anything has the smaller u + v. Places as (u, v):
 
 taken is what a team took, destroyed or killed. by is us, them, either (someone did, it doesn't matter who) or \
 neither (nobody did). For a kill, by is the team that got it, so "we lose someone" is a kill by them. neither is only \
-for a coach who says nobody did. count is at least how many, usually 1. "Win the fight" is at least 2 kills by us. \
+for a coach who says nobody did. count is at least how many, usually 1. "Win the fight" is at least 2 kills by us, and a fight. \
 near is where, only for kills, towers and inhibitors, and only when the description gives a place. Otherwise null. \
 needed is true for what the coach says happened. It is false for what would only fit well: "we collapse on them" may \
 have a kill that isn't needed. In a step with drawings, taken happens during them. In a step without, taken is the \
-step itself, in any order. grub is Voidgrubs, atakhan is Atakhan, tower is a turret, and Elder counts as dragon.
+step itself, in any order. grub is Voidgrubs, atakhan is Atakhan, tower is a turret. elder is \
+Elder dragon only, and dragon is any dragon, Elder too.
 
-Trading means each side takes one thing. "Traded for Baron" after leaving dragon means we took Baron and they took \
-dragon, both in one step, because either can come first. "Traded dragon for Baron" also means they took dragon and we \
-took Baron. "Give up dragon" means they take it. Without such words, never add what the other team took.
+fights says whether the teams fought near a place, during the step. It is known from who died and who used an \
+ultimate there. happened is true if they fought and false if they didn't, and near is where. Leave fights empty if the \
+coach says neither. Only use it in a step with drawings or something taken. A monster can be taken without a fight, so \
+"fight for", "fight over" or "contest and fight" always needs one with happened true. "Fight for Elder dragon" is a \
+drawn step where both teams meet at the dragon pit, with a fight there, then a step where either team takes elder. \
+Contesting, posturing and dancing around are not fights by themselves: draw them. \
+If the coach says nobody went in yet, or nobody fought, that step has happened false at that place. says is only shown \
+to the coach and never searched, so put every fact in its own field too. Never say there was no fight in a step \
+where someone must die at the same place, or in the step right after it, because that death would count as one.
+
+Trading means each side takes one thing and nobody fights over either. "Traded for Baron" after leaving dragon means we \
+took Baron and they took dragon, both in one step, because either can come first, with two fights in that step that \
+have happened false: at the dragon pit and at the Baron pit. "Traded dragon for Baron" means the same. "Give up dragon" \
+means they take it, with no fight there. Without such words, never add what the other team took.
 
 state is what a team has when the step starts. Conditions on the whole play go in the first step. Set low and high to \
 the same number for an exact amount, and use null for no limit. "Enemy on three drakes" is them, elemental_drakes, 3, \

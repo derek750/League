@@ -129,6 +129,7 @@
      "needed": true
     }
    ],
+   "fights": [],
    "state": [
     {
      "who": "us",
@@ -153,6 +154,7 @@
      "needed": true
     }
    ],
+   "fights": [],
    "state": [],
    "timers": [],
    "present": []

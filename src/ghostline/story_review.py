@@ -16,9 +16,9 @@ import polars as pl
 from ghostline import config, gamestate, story as st, story_search
 from ghostline.behaviour_review import clip
 from ghostline.geometry import from_uv, mirror_uv, to_uv
-from ghostline.plays import TAKES
 from ghostline.render import PITS, TOWERS
 from ghostline.roles import ROLES
+from ghostline.story import TAKES
 from ghostline.story_search import Found, Stories
 from ghostline.tactic_facts import _events
 from ghostline.tactic_review import LANES, _champions, interval, situation
@@ -105,7 +105,8 @@ def moment(entry: dict, stories: Stories, acts: pl.DataFrame, champions: list[st
         for team, who in ((side, "We"), (1 - side, "They")):
             if kind != "kill":
                 gained = np.flatnonzero(np.diff(states.taken[rows, i, team].astype(int)) > 0)
-                events += [(start + int(t) + 1, f"{who} {TAKES[kind]}") for t in gained]
+                elder = {int(row) - first for row in stories.takes["elder", team]} if kind == "dragon" else ()
+                events += [(at, f"{who} {TAKES['elder' if at in elder else kind]}") for at in (start + gained + 1).tolist()]
     return {
         "id": entry["id"], "sentence": entry["sentence"], "start": start,
         "frames": clip(stories.timeline, first + start, side, CENTRE, end - start),

@@ -12,12 +12,14 @@ import polars as pl
 
 from ghostline import config, gamestate, situation, story_rank, tactics
 from ghostline.geometry import mirror_uv
-from ghostline.plays import TAKES, _situation, _where, load_areas, presence_votes
+from ghostline.plays import _situation, _where, load_areas, presence_votes
 from ghostline.search import clock
-from ghostline.story import PLACED, Step, Story, Take, describe, only_nobody, sketches, tidy
+from ghostline.story import PITS, PLACED, PLACES, TAKES, Fight, Point, Step, Story, Take, describe, nearest, only_nobody, sketches, tidy
 from ghostline.story_rank import STEP
+from ghostline.tactic_facts import _events
 from ghostline.windows import MISSING, Timeline, folder
 
+SEEN_S = 8  # a player using an ultimate was where they were seen this many seconds before or after
 NEVER = np.iinfo(np.int64).max // 4  # a row no game reaches
 WHO = {"us": "We", "them": "They"}
 
@@ -72,10 +74,13 @@ class Stories:
 
     def __init__(
         self, timeline: Timeline, states: gamestate.Situations, games: pl.DataFrame,
-        areas: np.ndarray | None = None, places: pl.DataFrame | None = None,
+        areas: np.ndarray | None = None, places: pl.DataFrame | None = None, fighting: pl.DataFrame | None = None,
     ) -> None:  # fmt: skip
-        """places is where kills and buildings fell: row, kind, side that did it, u and v."""
-        self.timeline, self.states, self.areas, self.places = timeline, states, areas, places
+        """places is where kills and buildings fell: row, kind, side that did it, u and v.
+
+        fighting is every death and ultimate: row, kind, slot of who died or used it, u and v.
+        """
+        self.timeline, self.states, self.areas, self.places, self.fighting = timeline, states, areas, places, fighting
         self.games = games.sort("offset")
         self.offsets = self.games["offset"].to_numpy()
         gained = np.diff(states.taken, axis=0, prepend=states.taken[:1] * 0)
@@ -83,6 +88,12 @@ class Stories:
             (kind, side): np.repeat(np.flatnonzero(gained[:, i, side]), gained[gained[:, i, side] > 0, i, side])
             for i, kind in enumerate(gamestate.TAKEN) for side in (0, 1)
         }  # fmt: skip
+        self.taken = {(kind, side): states.taken[:, i, side] for i, kind in enumerate(gamestate.TAKEN) for side in (0, 1)}
+        for side in (0, 1):  # Elder is counted with the dragons, so pick it out
+            rows = self.takes["dragon", side]
+            rows = rows[states.elders[rows, side] > np.where(states.second[rows] > 0, states.elders[rows - 1, side], 0)]
+            self.takes["elder", side] = rows
+            self.taken["elder", side] = np.cumsum(np.bincount(rows, minlength=len(states.second)))
 
     def find(self, story: Story, ranker, k: int | None = None, split: str | tuple[str, ...] | None = None) -> list[Found]:
         """The plays with the right facts, best fit first. k stops early. split keeps to those games, by one name or several."""
@@ -97,6 +108,8 @@ class Stories:
             raise ValueError("Where players were hasn't been worked out here yet. Run ghostline tactics.")
         if any(t.near for s in steps for t in s.taken) and self.places is None:
             raise ValueError("Where kills happened isn't here. Run ghostline clean.")
+        if any(s.fights for s in steps) and self.fighting is None:
+            raise ValueError("Who died and used an ultimate where isn't here. Run ghostline clean.")
         games = self._games(steps, split)
         return _Search(self, games).find(steps, nobody, story, ranker, k) if len(games) else []
 
@@ -175,10 +188,13 @@ class _Search:
         """Where the facts of one step allow it to start, and what else about it fits."""
         c, last = config.load()["story"], self.states.last
         length, slack = step.seconds if step.drawings else 0, c["slack_s"] if step.drawings else 0
-        ok = self.inside & situation.fits(self.states, _situation(step.state), view)
+        needed = [t for t in step.taken if t.needed and t.by != "neither"]
+        ok = situation.fits(self.states, _situation(step.state), view)
         for t in step.timers:
             ok &= self._timer(t)
-        needed = [t for t in step.taken if t.needed and t.by != "neither"]
+        if needed and not step.drawings:  # it starts with something taken, so look at the second before
+            ok = ok[np.maximum(self.rows - 1, self.offset)]
+        ok = ok & self.inside
         if step.drawings:
             ok &= (self.states.second % STEP == 0) & (self.rows + length <= last)
             end, after = self.rows + length, self.rows + (length + 1) // 2  # the next step may already be under way
@@ -213,6 +229,13 @@ class _Search:
                 score += self._count(t, self.rows - slack - 1, np.minimum(end + slack, last), view) >= t.count
         if step.present:
             score += self._during(self._presence(step, view), length) * len(step.present)
+        for f in step.fights:
+            at = np.flatnonzero(ok)  # counting is slow, so only where everything else is right
+            deaths, *casters = self._fought(f, step, at, end[at], view)
+            fewer = np.minimum(*casters)
+            ok[at] = ((deaths > 0) | (fewer >= c["fight_casters"])) == f.happened
+            if f.happened:  # bigger fights first
+                score[at] += np.minimum((deaths + fewer) / c["fight_full"], 1).astype(np.float32)
         score[~ok] = -np.inf
         return _Part(step, score, end, np.minimum(after, len(ok) - 1), c["within_s"] + (length // 2 if step.drawings else 0))
 
@@ -244,17 +267,17 @@ class _Search:
 
     def _count(self, t: Take, before: np.ndarray, until: np.ndarray, view: int) -> np.ndarray:
         """How many of these were taken after `before`, up to and including `until`, in the same game."""
-        i, before = gamestate.TAKEN.index(t.kind), np.maximum(before, self.offset - 1)
+        before = np.maximum(before, self.offset - 1)
         out = np.zeros(len(self.rows), np.int32)
         for side in self._sides(t.by, view):
-            total = self.states.taken[:, i, side]  # counted over the original rows
+            total = self.stories.taken[t.kind, side]  # counted over the original rows
             since = before + self.shift
             out += total[np.minimum(until, len(self.rows) - 1) + self.shift] - np.where(since >= 0, total[np.maximum(since, 0)], 0)
         return out
 
     def _nearness(self, t: Take, first: np.ndarray, until: np.ndarray, view: int) -> np.ndarray:
         """1 if one of these happened right where the coach put it, down to 0 at near_reach."""
-        u, v = mirror_uv(t.near.u, t.near.v) if view else (t.near.u, t.near.v)
+        u, v = _spot(t.near, view)
         there = self.stories.places.filter(pl.col("kind") == t.kind, pl.col("side").is_in(self._sides(t.by, view))).sort("row")
         rows, inside = self._here(there["row"].to_numpy())
         there = there.filter(inside)
@@ -264,6 +287,25 @@ class _Search:
         b = np.searchsorted(rows, np.minimum(until, self.states.last), "right")
         best = np.maximum.reduceat(worth, np.stack([a, np.maximum(b, a)], 1).ravel())[::2]
         return np.where(b > a, best, 0)
+
+    def _fought(self, f: Fight, step: Step, at: np.ndarray, end: np.ndarray, view: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Deaths near a place during a step from `at` to `end`, and how many of us and of them used an ultimate there.
+
+        Around something taken without a drawing it looks further, as the fight often comes first.
+
+        Players are counted, not ultimates, because some champions use theirs every few seconds.
+        """
+        u, v = _spot(f.near, view)
+        near = (pl.col("u") - u) ** 2 + (pl.col("v") - v) ** 2 <= config.load()["story"]["fight_reach"] ** 2
+        there = self.stories.fighting.filter(near).sort("row")
+        rows, inside = self._here(there["row"].to_numpy())
+        kill, slot = (there["kind"] == "kill").to_numpy()[inside], there["slot"].to_numpy()[inside]
+        c = config.load()["story"]
+        before, late = (c["slack_s"], c["slack_s"]) if step.drawings else (c["fight_before_s"], c["fight_after_s"])
+        first, until = np.maximum(at - before, self.offset[at]), np.minimum(end + late, self.states.last[at])
+        count = lambda some: np.searchsorted(some, until, "right") - np.searchsorted(some, first, "left")  # noqa: E731
+        used = [sum((count(rows[~kill & (slot == 5 * side + p)]) > 0).astype(int) for p in range(5)) for side in (view, 1 - view)]
+        return count(rows[kill]), *used
 
     def _presence(self, step: Step, view: int) -> np.ndarray:
         """Per second: the share of `present` that holds. Too few positions to tell counts as half."""
@@ -346,7 +388,7 @@ class _Search:
         """How many things a play is ranked by. Each counts the same."""
         steps = [p.step for p in parts]
         soft = lambda t: t.near is not None or (not t.needed and t.by != "neither")  # noqa: E731
-        return sum(bool(s.drawings) + sum(map(soft, s.taken)) + len(s.present) for s in steps)
+        return sum(bool(s.drawings) + sum(map(soft, s.taken)) + sum(f.happened for f in s.fights) + len(s.present) for s in steps)
 
     def _told(self, parts: list[_Part], view: int, game: int, start: int, end: int, score: float | None) -> Found:
         """The play as a story, with the numbers it really had."""
@@ -365,6 +407,9 @@ class _Search:
                 for row in rows[(rows >= max(at - slack, first)) & (rows <= until + slack)].tolist():
                     lines.append((row, f"{WHO['us' if t[1] == view else 'them']} {TAKES[t[0]]}"))
             lines += [(at, _where(p)) for p in step.present]
+            for f in step.fights:
+                deaths, us, them = (int(x[0]) for x in self._fought(f, step, np.array([at]), np.array([until]), view))
+                lines.append((at, f"Near the {nearest(f.near)}: {deaths or 'nobody'} died, {us} of us and {them} of them used ultimates"))
             if i + 1 < len(parts):
                 at = int(part.then[at])
         within = lambda rows: int(((rows >= start) & (rows <= end)).sum())  # noqa: E731
@@ -393,12 +438,37 @@ def load_places(n: int | str | None, games: pl.DataFrame) -> pl.DataFrame | None
     )  # fmt: skip
 
 
+def _spot(p: Point, view: int) -> tuple[float, float]:
+    """Where a point of a story is on the real map. The pits are in one place, whichever side we have."""
+    if (name := nearest(p)) in PITS:
+        return PLACES[name]
+    return mirror_uv(p.u, p.v) if view else (p.u, p.v)
+
+
+def load_fighting(n: int | str | None, games: pl.DataFrame, timeline: Timeline) -> pl.DataFrame | None:
+    """Every death and ultimate, as (row, kind, slot, u, v). An ultimate is where its user was seen closest in time."""
+    clean = folder(n, "clean")
+    if not (clean / "events.parquet").exists():
+        return None
+    events = _events(clean, games)
+    row, slot = events["row"].to_numpy(), events["slot"].to_numpy()
+    place = events.select(pl.col("u", "v").cast(pl.Float64)).to_numpy().copy()
+    todo = np.flatnonzero(np.isnan(place[:, 0]) | events["u"].is_null().to_numpy())
+    for away in sorted(range(-SEEN_S, SEEN_S + 1), key=abs):  # games are further apart than this
+        at = np.clip(row[todo] + away, 0, len(timeline.state) - 1)
+        seen = timeline.state[at, slot[todo]] != MISSING
+        place[todo[seen]] = timeline.uv[at[seen], slot[todo[seen]]]
+        todo = todo[~seen]
+    return events.with_columns(u=place[:, 0], v=place[:, 1]).filter(pl.col("u").is_not_nan()).sort("row")
+
+
 def load(n: int | str | None) -> Stories:
     data = folder(n, "windows")
     if not (data / "situations.npz").exists():
         raise SystemExit("Run `ghostline windows` first.")
     games = pl.read_parquet(data / "games.parquet")
-    return Stories(Timeline.load(data), gamestate.Situations.load(data), games, load_areas(n), load_places(n, games))
+    timeline = Timeline.load(data)
+    return Stories(timeline, gamestate.Situations.load(data), games, load_areas(n), load_places(n, games), load_fighting(n, games, timeline))
 
 
 def ranker(n: int | str | None, stories: Stories, name: str | None = None):

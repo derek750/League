@@ -27,7 +27,7 @@ def event(clock, kind, team=None, target="", gold=None):
     }  # fmt: skip
 
 
-def world(events=(), later=(), walks=(), hidden=(), areas=None, places=None):
+def world(events=(), later=(), walks=(), hidden=(), areas=None, places=None, fighting=None):
     """events are in game a, later ones in game b. A walk puts players somewhere: (game, side, players, from, to, spot).
 
     Everyone else stands in their own base. hidden is (game, from, to), when nobody is seen.
@@ -48,7 +48,7 @@ def world(events=(), later=(), walks=(), hidden=(), areas=None, places=None):
     for game, start, end in hidden:
         state[offset[game] + start : offset[game] + end + 1] = MISSING
     timeline = Timeline(uv, state, np.ones((rows, 10), bool))
-    return Stories(timeline, states, pl.DataFrame(games), areas, places)
+    return Stories(timeline, states, pl.DataFrame(games), areas, places, fighting)
 
 
 def drawn(spot, who="us", players=3, seconds=10, says="at the pit", **rest):
@@ -58,7 +58,7 @@ def drawn(spot, who="us", players=3, seconds=10, says="at the pit", **rest):
 
 
 def step(**fields):
-    return {"says": "step", "seconds": 0, "drawings": [], "taken": [], "state": [], "timers": [], "present": []} | fields
+    return {"says": "step", "seconds": 0, "drawings": [], "taken": [], "fights": [], "state": [], "timers": [], "present": []} | fields
 
 
 def took(kind, by="us", count=1, near=None, needed=True):
@@ -165,6 +165,16 @@ def test_the_state_is_read_when_the_play_starts():
     assert not find(world(events, walks=[AT_PIT]), behind("us"))
 
 
+def test_a_step_that_is_something_taken_starts_just_before_it():
+    """"We take Baron while it is up" must not look at the second in which Baron has already died."""
+    up = {"monster": "baron", "low": 0, "high": 0}
+    first = step(taken=[took("baron")], timers=[up], state=[has("barons", 0, 0)])
+    events = [event(1, "spawn") | {"monster": "baron"}, event(430, "baron", "B"), event(700, "baron", "B")]
+    stories = world(events)
+    assert (stories.states.status[429:431, 1] == gamestate.ALIVE).tolist() == [True, False]
+    assert [f.end for f in find(stories, tell(first))] == [430]
+
+
 def test_nobody_took_it_covers_the_time_after_the_step_before():
     story = tell(drawn(PIT), step(taken=[took("dragon", "neither")]))
     best = lambda *events: find(world(events, walks=[AT_PIT]), story, k=1)[0]
@@ -183,6 +193,89 @@ def test_a_kill_ranks_by_how_close_it_was_to_where_it_was_asked_for():
     kill = [event(400, "kill", target="r1")]
     near, far = find(world(kill, kill, places=places), tell(step(taken=[took("kill", near=PIT)])))
     assert (near.game, near.score) == ("a", 1) and (far.game, far.score) == ("b", 0)
+
+
+def acts(*rows):
+    """Deaths and ultimates, as (second in game a, or b when over 1000, kind, slot, place)."""
+    return pl.DataFrame([(row, kind, slot, *spot) for row, kind, slot, spot in rows], orient="row",
+                        schema={"row": pl.Int64, "kind": pl.String, "slot": pl.Int64, "u": pl.Float64, "v": pl.Float64})  # fmt: skip
+
+
+def fight(happened, near=PIT):
+    return {"near": {"u": near[0], "v": near[1]}, "happened": happened}
+
+
+BARON, B = (0.34, 0.70), LENGTH + PAD
+SWAP = [event(400, "dragon", "R"), event(430, "baron", "B")]
+OBJECTIVES = [took("dragon", "them"), took("baron")]
+ULTS = [(395, "ultimate", slot, PIT) for slot in (0, 1, 5, 6)]
+
+
+@pytest.mark.parametrize("happened, what", [
+    (False, []),
+    (True, [(390, "kill", 1, PIT)]),
+    (True, [(440, "kill", 6, BARON)]),  # also a fight over the other half of the trade
+    (True, ULTS),  # nobody died, but two of each team used their ultimates
+    (False, ULTS[:3]),  # two against one
+    (False, [(395, "ultimate", 0, PIT)] * 9 + [(395, "ultimate", 5, PIT)] * 9),  # one player each, again and again
+    (False, [(390, "kill", 1, HOME), *[(395, "ultimate", s, HOME) for s in range(10)]]),  # a fight somewhere else
+    (False, [(300, "kill", 1, PIT)]),  # long before
+])  # fmt: skip
+def test_a_trade_has_no_fight_over_either_side_of_it(happened, what):
+    stories = world(SWAP, fighting=acts(*what))
+    assert len(find(stories, tell(step(taken=OBJECTIVES)))) == 1
+    trades = find(stories, tell(step(taken=OBJECTIVES, fights=[fight(False), fight(False, BARON)])))
+    assert len(trades) == (not happened)
+
+
+def test_a_fight_is_searched_from_both_sides_and_bigger_ones_come_first():
+    small, big = [(390, "kill", 1, PIT)], [(B + 390, "kill", s, PIT) for s in (1, 2, 6)] + [(B + r, k, s, p) for r, k, s, p in ULTS]
+    story = tell(step(taken=[took("dragon", "either")], fights=[fight(True)]))
+    dragon = [event(400, "dragon", "R")]
+    first, second = find(world(dragon, dragon, fighting=acts(*small, *big)), story)
+    assert (first.game, second.game) == ("b", "a") and first.score == pytest.approx(5 / 6) and second.score == pytest.approx(1 / 6)
+    assert any("3 died, 2 of us and 2 of them used ultimates" in line for line in first.steps)
+    flipped = acts(*[(r, k, (s + 5) % 10, mirror_uv(*p)) for r, k, s, p in small])
+    (red,) = find(world([event(400, "dragon", "B")], fighting=flipped), tell(step(taken=[took("dragon", "them")], fights=[fight(True)])))
+    assert red.view == 1
+
+
+def test_the_pits_are_in_the_same_place_for_both_teams():
+    """The map isn't quite symmetric, so a mirrored pit would be off by about 900 units."""
+    edge = (BARON[0] + 0.19, BARON[1])  # inside the reach of the real pit, outside a mirrored one's
+    swap = [event(400, "dragon", "B"), event(430, "baron", "R")]
+    story = tell(step(taken=OBJECTIVES, fights=[fight(False), fight(False, BARON)]))
+    assert [f.view for f in find(world(swap, fighting=acts()), story)] == [1]
+    assert not find(world(swap, fighting=acts((429, "kill", 0, edge))), story)
+
+
+def test_elder_is_not_just_any_dragon():
+    drake = event(400, "dragon", "B") | {"type": "player-completed-slayCloudDrake"}
+    elder = event(700, "dragon", "B") | {"type": "player-completed-slayElderDragon"}
+    ends = lambda kind: sorted(f.end for f in find(world([drake, elder]), tell(step(taken=[took(kind)]))))  # noqa: E731
+    assert ends("elder") == [700] and ends("dragon") == [400, 700]
+    assert not find(world([drake]), tell(step(taken=[took("elder")])))
+    late = tell(step(taken=[took("dragon")]), step(taken=[took("elder", "neither")]))
+    assert [f.end for f in find(world([event(650, "dragon", "B") | {"type": "slayCloudDrake"}, elder]), late)] == [700]  # not the drake, as Elder follows it
+
+
+def test_a_fight_for_elder_dragon():
+    """What a coach asked for: a fight at the pit, then Elder. Not Elder taken alone, and not a fight over a drake."""
+    elder = event(420, "dragon", "B") | {"type": "player-completed-slayElderDragon"}
+    story = tell(drawn(PIT, fights=[fight(True)]), step(taken=[took("elder", "either")]))
+    there = [(400, "kill", 6, PIT)]
+    assert find(world([elder], walks=[AT_PIT], fighting=acts(*there)), story)
+    assert not find(world([elder], walks=[AT_PIT], fighting=acts()), story)
+    assert not find(world([event(420, "dragon", "B")], walks=[AT_PIT], fighting=acts(*there)), story)
+
+
+def test_a_fight_needs_something_to_be_part_of_and_the_records_to_see_it():
+    with pytest.raises(ValueError, match="needs a drawing"):
+        st.tidy(tell(step(fights=[fight(True)])))
+    with pytest.raises(ValueError, match="ghostline clean"):
+        find(world(SWAP), tell(step(taken=OBJECTIVES, fights=[fight(False)])))
+    told = st.describe(tell(step(taken=OBJECTIVES, fights=[fight(False), fight(True, BARON)])))
+    assert "no fight near the dragon pit, a fight near the Baron and Herald pit" in told
 
 
 def test_presence_only_ranks_and_unseen_counts_as_half():

@@ -86,7 +86,7 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/story_rank.py` | Compares drawings with moments: embeddings, distances or random |
 | `src/ghostline/story_ask.py` | Turns a sentence into a story, through OpenRouter |
 | `src/ghostline/story_review.py` | The page to mark results by eye, and its score |
-| `stories/` | 10 sentences and their stories, written by hand |
+| `stories/` | 11 sentences and their stories, written by hand |
 | `src/ghostline/scoreboard.py` | Grades the game state and the search by situation |
 | `src/ghostline/approaches.py` | Dragon approaches to label, and comparing the labels. Rubric in `docs/dragon_labels.md` |
 | `src/ghostline/behaviour*.py` | Movement measurements, weak supervision, frozen v16 experiments and blind review |

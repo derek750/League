@@ -1,7 +1,7 @@
 {
  "steps": [
   {
-   "says": "both teams stand around Baron and nobody dies",
+   "says": "both teams stand around Baron and don't fight",
    "seconds": 30,
    "drawings": [
     {
@@ -155,18 +155,20 @@
    ],
    "taken": [
     {
-     "kind": "kill",
-     "by": "neither",
-     "count": 1,
-     "near": null,
-     "needed": true
-    },
-    {
      "kind": "baron",
      "by": "neither",
      "count": 1,
      "near": null,
      "needed": true
+    }
+   ],
+   "fights": [
+    {
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "happened": false
     }
    ],
    "state": [],
@@ -250,18 +252,20 @@
    ],
    "taken": [
     {
-     "kind": "kill",
-     "by": "neither",
-     "count": 1,
-     "near": null,
-     "needed": true
-    },
-    {
      "kind": "baron",
      "by": "neither",
      "count": 1,
      "near": null,
      "needed": true
+    }
+   ],
+   "fights": [
+    {
+     "near": {
+      "u": 0.34,
+      "v": 0.7
+     },
+     "happened": false
     }
    ],
    "state": [],
@@ -284,6 +288,7 @@
      "needed": true
     }
    ],
+   "fights": [],
    "state": [],
    "timers": [],
    "present": []

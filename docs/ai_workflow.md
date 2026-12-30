@@ -361,5 +361,10 @@ live translation checks skipped.
 
 **Checked along the way**
 - Tests written first showed two timing mistakes in the label search. A request gave results or none depending on its order, and a situation that already held was missed. Both are fixed there too.
-- All 147 trades found for the example match the cleaned events.
-- Nobody has marked the results, and no sentence has been sent to the real model.
+- All 147 plays found for the example had the right takes. A person then pointed out that a trade means no fight over either objective, and most of them did have one.
+- Nobody has marked the results.
+
+**After a person corrected it**
+- A trade now needs no fight at either pit, which leaves 28 plays. "Fight for elder dragon" finds fights that end in Elder, and no other dragon.
+- Whether there was a fight is counted from deaths and from how many players of each team used an ultimate nearby.
+- Sentences went to the real model for the first time. It read them well, and showed a mistake in the search: "we take Baron while it is up" found nothing, because the situation was read just after Baron died. That is fixed.
