@@ -87,7 +87,7 @@ def test_a_moment_shows_what_happened_from_our_side():
 def test_a_clip_stays_inside_the_game_and_is_not_endless():
     assert shown(start=2, end=20)["start"] == 0
     assert len(shown(start=900, end=LENGTH - 1)["frames"]) == 104 + 1
-    assert len(shown(start=0, end=900)["frames"]) == sr.LONGEST + 1
+    assert len(shown(start=0, end=900)["frames"]) == sr.LONGEST + 1 < 900
 
 
 def test_the_page_never_says_which_ranking_found_a_moment(tmp_path):

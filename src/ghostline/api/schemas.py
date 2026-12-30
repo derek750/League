@@ -245,7 +245,7 @@ class Answer(BaseModel):
     understood: str = Field(description="The sentence as it was searched, for the coach to check")
     ignored: list[str] = Field(description="Parts of the sentence that can't be searched")
     unchecked_games: int = Field(description="Games where nobody has worked out what teams did at dragon and Baron yet")
-    matches: list[Moment] = Field(description="Every step is confirmed")
+    matches: list[Moment] = Field(description="Every step is confirmed. With [ask].search = story, the best fits, whose facts are right")
     possible: list[Moment] = Field(description="Too few positions to confirm what a team did")
     total_matches: int
     total_possible: int

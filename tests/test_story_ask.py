@@ -2,10 +2,15 @@
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from test_ask import SECRET, SENTENCE, answer, openrouter  # noqa: F401
 from test_story import MID, PIT, drawn, step, took
 
-from ghostline import ask, story_ask
+from ghostline import ask, config, story_ask
+from ghostline.api.app import create_app
+from ghostline.api.finder import Finder
+from ghostline.api.library import Library
+from ghostline.api.scenes import SceneStore
 from ghostline.geometry import mirror_uv, to_uv
 from ghostline.render import PITS, TOWERS
 
@@ -73,3 +78,31 @@ def test_the_places_in_the_instructions_are_where_they_say():
     for pit in ("dragon", "Baron"):
         assert sum(places[f"our side of {pit}"]) < 0.96 < 1.04 < sum(places[f"their side of {pit}"])
     assert all(f"{name}: ({u:.2f}, {v:.2f})" in story_ask.INSTRUCTIONS for name, (u, v) in places.items())
+
+
+@pytest.fixture
+def follow(demo_games, tmp_path, model, monkeypatch):
+    """The viewer's server on the made-up games, with story search on and nothing learned."""
+    settings, rank_by = config.load(), ["distances"]
+    monkeypatch.setattr(config, "load", lambda: settings | {
+        "ask": settings["ask"] | {"search": "story"}, "story": settings["story"] | {"rank_by": rank_by[0]}})  # fmt: skip
+    library = Library("demo")
+    client = TestClient(create_app(library, Finder(library), SceneStore(tmp_path)), base_url="http://127.0.0.1")
+    return client, rank_by
+
+
+def test_the_viewer_gets_stories_it_can_open(follow, model):
+    """Blue takes the first dragon in each demo game, at 5:10."""
+    model.reply = answer(STORY | {"steps": [drawn(PIT, says="we are at dragon"), step(taken=[took("dragon")])], "to_minute": 6})
+    found = follow[0].post("/api/ask", json={"text": SENTENCE, "k": 5}).json()
+    assert found["understood"].startswith("we are at dragon → ") and found["ignored"] == ["bait"]
+    assert (len(found["matches"]), found["total_matches"], found["possible"]) == (2, 2, [])
+    moment = found["matches"][0]
+    assert moment["view"] == 0 and moment["start"] < 310 < moment["end"] and "5:10 · We took dragon" in moment["steps"]
+
+
+def test_a_missing_encoder_is_said_and_never_swapped_for_something_else(follow):
+    client, rank_by = follow
+    rank_by[0] = "embeddings"
+    reply = client.post("/api/ask", json={"text": SENTENCE, "k": 5})
+    assert reply.status_code == 422 and "rank_by to distances" in reply.json()["detail"]

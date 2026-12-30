@@ -514,3 +514,17 @@ def test_everything_in_a_step_is_said_back():
 def test_saved_queries_can_all_be_searched():
     for path in (Path(__file__).parents[1] / "queries").glob("*.json"):
         spots(tree_world([STILL]), {}).find(Query.model_validate_json(path.read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_our_kill_and_nobody_getting_one_contradict_in_any_order(order):
+    kills = [during(took("kill")), during(took("kill", "neither"))]
+    stories = world([event(108, "kill", target="r1")], [LEFT])
+    assert stories.find(ask([did("back_off"), kills[0]]))
+    assert not stories.find(ask([did("back_off"), *(kills[i] for i in order)]))
+
+
+def test_a_state_that_already_holds_counts_from_the_first_minute_asked_for():
+    gold = [event(t, "gold") | {"blue_gold": 500, "red_gold": 0} for t in range(50, 990, 20)]
+    (play,) = world(gold).find(ask([has("gold_lead", 1)], from_minute=10))
+    assert play.start == 600

@@ -1,5 +1,85 @@
 # Search by sentence
 
+There are two searches behind the same sentence. **Labels**, described from "Why" down, is on by default. **Story**
+is new and has no tactic names. It replaces labels once people have marked its results as better.
+
+## Story search
+
+A coach's words become facts and drawings, and each game is followed forward to see where they fit.
+
+"Enemy team was up gold and contested dragon, we backed off and traded baron" becomes:
+
+| Step | Drawn, only ranks | Must be true |
+|---|---|---|
+| 1 | Both teams close to dragon | Their gold lead is above 0 when this starts |
+| 2 | We walk away from dragon | |
+| 3 | | They take dragon and we take Baron, in either order |
+
+- **No moment is judged alone.** Each step may start up to 120 s after the one before ended, wherever all of them
+  fit best together. A play can open at the walk to dragon and end at the take two minutes later.
+- **Nothing is labelled.** "Contested" is only a drawing made for this search. Quiet stretches have no name.
+- **Facts are exact.** A wrong one removes the play. One event never counts for two requests.
+- **Drawings only rank.** Each step has several versions, and the best match counts. The fit says how few random
+  moments match better: 100% means at most 1 in 1,000 do.
+- **Unseen players lower the fit** and never hide a play. Each result says how many positions were known.
+- **Everything asked for counts the same** in the ranking: each drawing, each kill that is only nice to have, how near
+  a kill was to where the coach put it, and how many players were in an area.
+
+### Try it
+
+```bash
+uv run ghostline find stories/01_dragon_for_baron.json          # a story written by hand, no key needed
+uv run ghostline find stories/02_win_dragon_fight.json --rank-by distances --split validation
+uv run ghostline ask "we win a fight at dragon and take it" --search story    # needs an OpenRouter key
+uv run ghostline vectors                                        # embed every window ahead. Stops and resumes
+```
+
+It needs the full encoder at `artifacts/trials/16_wrong_lengths_long/model.pt`, or `[story].rank_by = "distances"`.
+A missing encoder is an error. It is never swapped for something else. The vectors take 3.4 GB in `artifacts/story/`.
+A search embeds the windows it needs if they aren't there yet, which is slow for a story without facts.
+
+Set `[ask].search = "story"` to use it for sentences in the viewer too. There is no "possible" group then.
+
+### Which ranking is better
+
+Two ways of comparing a drawing are built: `embeddings` (version 16, one vector per player) and `distances` (how far
+each player was from the drawing, as in the simple search). Nobody knows yet which finds better plays.
+
+```bash
+uv run ghostline story-review                                   # makes the page
+uv run ghostline story-review --answers story_answers.json      # scores what you downloaded
+```
+
+Open `artifacts/story_review/index.html`. For each of the 10 sentences in `stories/sentences.toml` it has the top 5 from
+both rankings and from a random order, shuffled together. It asks "would you want this result?" and never for a tactic.
+All of them have the right facts, so the random ones show what ranking adds. Plays come from validation games. The
+training games are added for a sentence with fewer than 30 plays, which is only the first one.
+
+The rule was fixed before any answers: embeddings are used if they score 10 points above distances and win more
+sentences than they lose. Otherwise distances, which are simpler. If neither is 10 points above random, the ranking
+needs a rethink. Partly useful counts as half.
+
+### Checked on 29 December 2026
+
+| Check | Result |
+|---|---|
+| Facts against the cleaned events, for the example on training and validation games | 147 plays found, all real trades of dragon for Baron with the right teams |
+| Distances against the simple search | Same costs on random positions with gaps and deaths, from both sides |
+| Following a play, sides swapped, order, limits, game ends, missing positions | Pass, on made-up games |
+| The page | Marking, saving, going back and drawing all moments work in Chrome |
+| Reading sentences with the real model | **Not run.** It needs a key: `GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` |
+| Whether people want the results | **Not known.** Nobody has marked them |
+
+### Limits
+
+- The 10 stories were written by hand, by an AI, without looking at results. The real model may draw worse ones.
+- A drawing can't say that nobody is somewhere. `present` can, but it only ranks.
+- Extra players aren't penalised, so "three of us" can return five.
+- The encoder saw the training games. For the one sentence that uses them, that could favour it slightly.
+- Teams, champions, wards, items and reasons can't be searched. They are listed as not searched.
+
+# The label search
+
 **29 December 2026.** The [tactic tree](tactics.md) supports simultaneous
 components and overlapping tactics at dragon and Baron, with "then" and "while".
 Run `ghostline tactics` to build it. Use `ask --query` to search locally without a

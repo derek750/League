@@ -346,3 +346,20 @@ live translation checks skipped.
 
 **Checked along the way**
 - Dropping every retreat that didn't last removed the worked trade example, so nothing is dropped. The result says it instead.
+
+## 29 December 2026: search by story, without tactic names
+
+**People decided**
+- The goal is searching in plain language, not classifying tactics. Plays are followed forward, and quiet stretches get no label.
+- Embeddings may stand for how a play looks.
+- Build it in a worktree and merge only when told to.
+
+**AI did**
+- Added a search that keeps recorded facts exact and only ranks by movement, with drawings in order along the game.
+- Built two rankings and a page that mixes them with random results, with the rule for choosing fixed beforehand.
+- Wrote 10 sentences and their stories by hand, before looking at any results.
+
+**Checked along the way**
+- Tests written first showed two timing mistakes in the label search. A request gave results or none depending on its order, and a situation that already held was missed. Both are fixed there too.
+- All 147 trades found for the example match the cleaned events.
+- Nobody has marked the results, and no sentence has been sent to the real model.

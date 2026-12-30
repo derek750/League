@@ -169,7 +169,7 @@ export interface components {
             unchecked_games: number;
             /**
              * Matches
-             * @description Every step is confirmed
+             * @description Every step is confirmed. With [ask].search = story, the best fits, whose facts are right
              */
             matches: components["schemas"]["Moment"][];
             /**

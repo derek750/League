@@ -120,7 +120,7 @@ class Vectors:
         name = config.load()["trials"]["chosen"]
         weights = folder(None, "trials") / name / "model.pt"  # the model trained on every game, also for a sample
         if not weights.exists():
-            raise SystemExit(f"The full encoder isn't at {weights}. Copy it there, or set [story].rank_by to distances.")
+            raise ValueError(f"The full encoder isn't at {weights}. Copy it there, or set [story].rank_by to distances.")
         self.model: Encoder = read_model(weights, versions()[name])
         self.timeline, self._tokens = timeline, None
         inside = states.alive[:, 0] != gamestate.UNKNOWN

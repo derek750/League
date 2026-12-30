@@ -27,7 +27,7 @@ from ghostline.windows import folder
 RANKINGS = ("embeddings", "distances", "shuffled")
 WORTH = {"useful": 1.0, "partly": 0.5, "not": 0.0, "unsure": None}  # unsure is left out of the score
 ENOUGH = 30  # with fewer plays than this in the validation games, the training games are searched too
-LONGEST = 240  # seconds of one clip
+LONGEST = 420  # seconds of one clip. Only a runaway one is cut
 LEAD = 0.10  # how much better a ranking must be to be chosen. Fixed before any answers
 CENTRE = (0.5, 0.5)
 
@@ -110,7 +110,10 @@ def write_page(path: Path, moments: list[dict]) -> None:
 def pack(n: int | str | None, root: Path = config.ROOT / "stories") -> None:
     c, out = config.load(), folder(n, "story_review")
     stories = story_search.load(n)
-    rankers = {name: story_search.ranker(n, stories, name) for name in RANKINGS}
+    try:
+        rankers = {name: story_search.ranker(n, stories, name) for name in RANKINGS}
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
     entries = pick(stories, rankers, load_stories(root), c["story"]["review_top"], c["seed"])
     if not entries:
         raise SystemExit("No play has the right facts for any of the sentences")
@@ -222,7 +225,7 @@ thead th{font-weight:600}tbody th{color:#b4c5ce}tbody tr{border-top:1px solid #2
 <canvas width="1000" height="1000" id="map" aria-label="Where every player is"></canvas>
 <div class="row"><button id="play">Pause</button><input type="range" min="0" step="0.1" id="time" aria-label="Time"><button id="speed"></button></div>
 <p><b class="us">Blue is us.</b> <b class="them">Red is the enemy.</b>
-<span class="quiet">T top, J jungle, M mid, B bot, S support. A hollow circle is a position worked out between two sightings.</span></p>
+<span class="quiet">T top, J jungle, M mid, B bot, S support. A hollow circle is a position worked out between two sightings. A faint one is where they were last seen.</span></p>
 <p class="quiet" id="missing"></p>
 </section><section>
 <p class="quiet" id="progress"></p>
@@ -279,7 +282,16 @@ function draw(){
       if(a&&b&&q&&q[3])path([a,b],color+'88',4);
     }
     const p=at(m,i,t);
-    if(!p){if(!m.dead[frame].includes(i))hidden.push(name);continue}
+    if(!p){
+      if(m.dead[frame].includes(i))continue;
+      hidden.push(name);
+      let s=frame;while(s>=0&&frame-s<=20&&!m.frames[s][i]&&!m.dead[s].includes(i))s--;
+      if(s>=0&&frame-s<=20&&m.frames[s][i]){  // where they were last seen, fading
+        const [x,y]=px(m.frames[s][i]);ctx.globalAlpha=.55-.02*(frame-s);
+        dot(m.frames[s][i],15,null,color,2);ctx.fillStyle=color;ctx.font='600 16px system-ui';ctx.fillText('TJMBS'[i%5],x,y+1);ctx.globalAlpha=1;
+      }
+      continue;
+    }
     const [x,y]=px(p);
     dot(p,15,p[2]===1?color:'#1d2a24',p[2]===1?'#10181e':color,3);
     ctx.fillStyle=p[2]===1?'#10181e':color;ctx.font='700 17px system-ui';ctx.fillText('TJMBS'[i%5],x,y+1);

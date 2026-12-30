@@ -410,7 +410,7 @@ def ranker(n: int | str | None, stories: Stories, name: str | None = None):
         return story_rank.Distances(stories.timeline, stories.states)
     if name == "shuffled":
         return story_rank.Shuffled(config.load()["seed"])
-    raise SystemExit("[story].rank_by must be embeddings, distances or shuffled")
+    raise ValueError("[story].rank_by must be embeddings, distances or shuffled")
 
 
 def run(story: Story, k: int, n: int | None, name: str | None = None, split: str | None = None) -> None:

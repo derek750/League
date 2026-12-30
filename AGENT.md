@@ -44,6 +44,9 @@ uv run ghostline behaviour    # measure the three phases in each regular dragon 
 uv run ghostline tactics      # index what teams did at dragon and Baron, and where every player was
 uv run ghostline tactics --catalog  # print components, tactic requirements and trade recipes
 uv run ghostline ask --query queries/contest_disengage_trade.json  # offline search
+uv run ghostline find stories/01_dragon_for_baron.json  # facts and drawings in order, without tactic names
+uv run ghostline vectors      # embed every window ahead of time for find. It stops and resumes
+uv run ghostline story-review # make a local page to mark results by eye. --answers FILE scores it
 uv run ghostline tactic-review      # make a local page to check back-offs by eye. --answers FILE scores it
 uv run ghostline strategy     # learn movement classes without the four tactic rules
 uv run ghostline behaviour-trial    # frozen v16, geometry, and both. See docs/dragon_behaviour.md
@@ -78,6 +81,12 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/situation.py` | Which seconds are in the situation a sketch asks for |
 | `src/ghostline/plays.py` | Search for a play described in steps. The only reader of the tactic labels |
 | `src/ghostline/ask.py` | Turns a sentence into those steps, through OpenRouter |
+| `src/ghostline/story.py` | The form of a story: facts, and drawings in order. No tactic names |
+| `src/ghostline/story_search.py` | Follows each game forward to where a story fits |
+| `src/ghostline/story_rank.py` | Compares drawings with moments: embeddings, distances or random |
+| `src/ghostline/story_ask.py` | Turns a sentence into a story, through OpenRouter |
+| `src/ghostline/story_review.py` | The page to mark results by eye, and its score |
+| `stories/` | 10 sentences and their stories, written by hand |
 | `src/ghostline/scoreboard.py` | Grades the game state and the search by situation |
 | `src/ghostline/approaches.py` | Dragon approaches to label, and comparing the labels. Rubric in `docs/dragon_labels.md` |
 | `src/ghostline/behaviour*.py` | Movement measurements, weak supervision, frozen v16 experiments and blind review |

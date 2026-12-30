@@ -384,7 +384,7 @@ class Plays:
             anyone = lambda t: Take(kind=t.kind, by="either") if t.by == "neither" else t
             moves, during = len(options), [(t, self._taken(anyone(t), game, view)) for t in step.meanwhile]
             if not step.actions and not step.taken:
-                options = [self._moments(step, game, view, true, first=chains is None)]
+                options = [self._moments(step, game, view, true, allowed if chains is None else None)]
             options += [self._taken(t, game, view) for t in step.taken if t.by != "neither"]
             nobody = [self._taken(anyone(t), game, view) for t in step.taken if t.by == "neither"]
             quiet = [f"Nobody {TAKES[t.kind]} within {within}s" for t in step.taken if t.by == "neither"]
@@ -430,9 +430,10 @@ class Plays:
             first, last = min(e.start for e in moves) - slack, max(e.end for e in moves) + slack
             # "Either" goes last, so it can't use up the one thing that a named team took.
             for take, events in sorted(during, key=lambda d: d[0].by == "either"):
-                inside = [e for e in events if first <= e.start <= last and e not in out]
+                near = [e for e in events if first <= e.start <= last]
+                inside = [e for e in near if e not in out]
                 if take.by == "neither":
-                    if inside:
+                    if near:  # also one that another part of this step asked for
                         return None
                     out.append(Event(start, start, f"Nobody {TAKES[take.kind]} meanwhile", context=True))
                 elif not inside:
@@ -456,14 +457,18 @@ class Plays:
             return vote, named[0].upper() + named[1:] + (" (position not known)" if vote == tree.UNKNOWN else "")
         return vote, f"{there} of {whose} {'is' if there == 1 else 'are'} {_place(p)}" + (f", {unseen} not seen" if unseen else "")
 
-    def _moments(self, step: Step, game: dict, view: int, true: np.ndarray | None, first: bool) -> list[Event]:
-        """A step with nothing but conditions: when they begin to hold, or any second they do after an earlier step."""
+    def _moments(self, step: Step, game: dict, view: int, true: np.ndarray | None, allowed: np.ndarray | None) -> list[Event]:
+        """A step with nothing but conditions: when they begin to hold, or any second they do after an earlier step.
+
+        allowed is where a play may start, for the first step. One that already holds there begins there.
+        """
         rows = slice(game["offset"], game["offset"] + game["duration_s"] + 1)
         votes = [presence_votes(self.areas, p, rows, view)[0] for p in step.present]
         if true is not None:
             votes.append(np.where(true[rows], tree.YES, tree.NO))
         vote = tree.combine(votes)
-        if first:
+        if allowed is not None:
+            vote = np.where(allowed[rows], vote, tree.NO)
             # Seconds without positions don't end a stretch, or each gap would start a new one.
             known = np.flatnonzero(vote != tree.UNKNOWN)
             before = np.concatenate([[tree.NO], vote[known][:-1]])

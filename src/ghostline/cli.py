@@ -70,6 +70,7 @@ def main() -> None:
     source.add_argument("--query", type=Path, metavar="PATH", help="search a strict JSON query offline")
     question.add_argument("-k", type=int, default=10, help="how many moments to show in each group")
     question.add_argument("--series", type=int, help="search the small sample with this many series")
+    question.add_argument("--search", choices=("labels", "story"), help="how a sentence is searched, instead of [ask].search in config.toml")
     tell = steps.add_parser("find", help="find plays by a story file: facts, and drawings in order")
     tell.add_argument("story", type=Path, help="story JSON file, such as those in stories/")
     tell.add_argument("-k", type=int, default=10, help="how many moments to show")
@@ -116,8 +117,17 @@ def main() -> None:
 
         tactics.run(args.series, args.catalog)
     elif args.step == "ask":
-        from ghostline import ask
+        from ghostline import ask, config
 
+        if args.query is None and (args.search or config.load()["ask"]["search"]) == "story":
+            from ghostline import story_ask, story_search
+
+            try:
+                wanted = story_ask.read(args.sentence)
+            except (ask.AskError, ValueError) as error:
+                raise SystemExit(str(error)) from None
+            story_search.run(wanted, args.k, args.series)
+            return
         query = args.sentence
         if args.query is not None:
             try:
