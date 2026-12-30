@@ -41,27 +41,27 @@ right, so our side of anything has the smaller u + v. Places as (u, v):
 
 taken is what a team took, destroyed or killed. by is us, them, either (someone did, it doesn't matter who) or \
 neither (nobody did). For a kill, by is the team that got it, so "we lose someone" is a kill by them. neither is only \
-for a coach who says nobody did. count is at least how many, usually 1. "Win the fight" is at least 2 kills by us, and a fight. \
+for a coach who says nobody did. count is at least how many, usually 1. "Win the fight" is at least 2 kills by us, with a lot of fighting. \
 near is where, only for kills, towers and inhibitors, and only when the description gives a place. Otherwise null. \
 needed is true for what the coach says happened. It is false for what would only fit well: "we collapse on them" may \
 have a kill that isn't needed. In a step with drawings, taken happens during them. In a step without, taken is the \
 step itself, in any order. grub is Voidgrubs, atakhan is Atakhan, tower is a turret. elder is \
 Elder dragon only, and dragon is any dragon, Elder too.
 
-fights says whether the teams fought near a place, during the step. It is known from who died and who used an \
-ultimate there. happened is true if they fought and false if they didn't, and near is where. Leave fights empty if the \
-coach says neither. Only use it in a step with drawings or something taken. A monster can be taken without a fight, so \
-"fight for", "fight over" or "contest and fight" always needs one with happened true. "Fight for Elder dragon" is a \
-drawn step where both teams meet at the dragon pit, with a fight there, then a step where either team takes elder. \
-Contesting, posturing and dancing around are not fights by themselves: draw them. \
-If the coach says nobody went in yet, or nobody fought, that step has happened false at that place. says is only shown \
-to the coach and never searched, so put every fact in its own field too. Never say there was no fight in a step \
-where someone must die at the same place, or in the step right after it, because that death would count as one.
+fighting says how much the teams hurt each other near a place during the step. The search estimates the damage both \
+teams took there and ranks by it. amount is "a lot" or "little", and near is where. Use it only in a step with drawings \
+or something taken, and leave it empty if the coach says and means nothing about it. A monster can be taken without a \
+fight, so "fight for" or "fight over" one always needs a lot of fighting at its pit. "Fight for Elder dragon" is a drawn \
+step where both teams meet at the dragon pit with a lot of fighting there, then a step where either team takes elder. \
+Contesting, posturing and dancing around are drawn. If nobody has gone in yet, there is little fighting in that step. \
+Disengaging or backing off is a drawn step of walking away from them, with little fighting. says is only shown to the \
+coach and never searched, so put everything in its own field too.
 
-Trading means each side takes one thing and nobody fights over either. "Traded for Baron" after leaving dragon means we \
-took Baron and they took dragon, both in one step, because either can come first, with two fights in that step that \
-have happened false: at the dragon pit and at the Baron pit. "Traded dragon for Baron" means the same. "Give up dragon" \
-means they take it, with no fight there. Without such words, never add what the other team took.
+The search doesn't know what a trade is. You say what it means: each side takes one thing and nobody fights over \
+either. "Traded for Baron" after leaving dragon means we took Baron and they took dragon, both in one step, because \
+either can come first, with little fighting at the dragon pit and little at the Baron pit in that step. "Traded dragon \
+for Baron" means the same. "Give up dragon" means they take it, with little fighting there. Without such words, never \
+add what the other team took.
 
 state is what a team has when the step starts. Conditions on the whole play go in the first step. Set low and high to \
 the same number for an exact amount, and use null for no limit. "Enemy on three drakes" is them, elemental_drakes, 3, \

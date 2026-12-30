@@ -61,11 +61,11 @@ class Take(_Strict):
     needed: bool = Field(description="True if a play without it is wrong. False if it only makes a play fit better")
 
 
-class Fight(_Strict):
-    """Whether the teams fought near a place during the step. Known from who died and who used an ultimate there."""
+class Fighting(_Strict):
+    """How much the teams hurt each other near a place during the step. It only ranks: nothing is called a fight or not."""
 
     near: Point
-    happened: bool = Field(description="False if they must not have fought there, as in a trade")
+    amount: Literal["a lot", "little"]
 
 
 class Timer(_Strict):
@@ -83,7 +83,7 @@ class Step(_Strict):
     seconds: int = Field(description="How long the drawings last, 5 to 30")
     drawings: list[Drawing] = Field(description="Different ways the same step could look. The best match counts")
     taken: list[Take] = Field(description="During the drawings. Without drawings, these are the step, in any order")
-    fights: list[Fight] = Field(description="Only what the coach says about fighting. Empty if nothing")
+    fighting: list[Fighting] = Field(description="Only what the coach says or means about fighting. Empty if nothing")
     state: list[Condition] = Field(description="What must be true when this step starts")
     timers: list[Timer]
     present: list[Presence] = Field(description="How many players are in an area. It only ranks")
@@ -115,7 +115,7 @@ def tidy(story: Story) -> list[Step]:
     if len(story.steps) > MOST:
         raise ValueError(f"A play can have at most {MOST} steps")
     for step in story.steps:
-        if not (step.drawings or step.taken or step.fights or step.state or step.timers or step.present):
+        if not (step.drawings or step.taken or step.fighting or step.state or step.timers or step.present):
             raise ValueError("One step of the play is empty")
         if step.drawings and not SHORTEST <= step.seconds <= LONGEST:
             raise ValueError(f"A drawing lasts {SHORTEST} to {LONGEST} seconds. Use another step for a longer play.")
@@ -130,8 +130,8 @@ def tidy(story: Story) -> list[Step]:
                 raise ValueError(f"How many times someone {TAKES[t.kind]} must be 1 or more")
             if t.near and t.kind not in PLACED:
                 raise ValueError("Only kills, towers and inhibitors can be asked for near a place")
-        if step.fights and not step.drawings and all(t.by == "neither" for t in step.taken):
-            raise ValueError("A fight needs a drawing of it, or something that was taken around it")
+        if step.fighting and not step.drawings and all(t.by == "neither" for t in step.taken):
+            raise ValueError("Fighting needs a drawing of it, or something that was taken around it")
         for t in step.timers:
             if not 0 <= t.low <= t.high:
                 raise ValueError("A spawn timer needs its lowest number of seconds first")
@@ -148,7 +148,7 @@ PLACED = ("kill", "tower", "inhibitor")  # the feed gives these a position
 
 def only_nobody(step: Step) -> bool:
     """A step like "and nobody took it", which says something about the time after the last one."""
-    rest = step.drawings or step.fights or step.state or step.timers or step.present
+    rest = step.drawings or step.fighting or step.state or step.timers or step.present
     return bool(step.taken) and not rest and all(t.by == "neither" for t in step.taken)
 
 
@@ -157,9 +157,9 @@ def describe(story: Story) -> str:
     lines = []
     for step in story.steps:
         must = [_take(t) for t in step.taken if t.needed or t.by == "neither"]
-        must += [_fight(f) for f in step.fights]
         must += [_asked(c) for c in step.state] + [_timer(t) for t in step.timers]
         better = [_take(t) for t in step.taken if not (t.needed or t.by == "neither")] + [_where(p) for p in step.present]
+        better += [_fighting(f) for f in step.fighting]
         text = step.says
         if must:
             text += f" [must: {', '.join(must)}]"
@@ -183,8 +183,12 @@ def nearest(p: Point) -> str:
     return min(PLACES, key=lambda name: (PLACES[name][0] - p.u) ** 2 + (PLACES[name][1] - p.v) ** 2)
 
 
-def _fight(f: Fight) -> str:
-    return f"{'a' if f.happened else 'no'} fight near the {nearest(f.near)}".replace("the our", "our").replace("the their", "their")
+def near_words(p: Point) -> str:
+    return f"near the {nearest(p)}".replace("the our", "our").replace("the their", "their")
+
+
+def _fighting(f: Fighting) -> str:
+    return f"{f.amount} of fighting {near_words(f.near)}" if f.amount == "a lot" else f"little fighting {near_words(f.near)}"
 
 
 def _timer(t: Timer) -> str:

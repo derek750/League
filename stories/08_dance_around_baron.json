@@ -162,13 +162,13 @@
      "needed": true
     }
    ],
-   "fights": [
+   "fighting": [
     {
      "near": {
       "u": 0.34,
       "v": 0.7
      },
-     "happened": false
+     "amount": "little"
     }
    ],
    "state": [],
@@ -259,13 +259,13 @@
      "needed": true
     }
    ],
-   "fights": [
+   "fighting": [
     {
      "near": {
       "u": 0.34,
       "v": 0.7
      },
-     "happened": false
+     "amount": "little"
     }
    ],
    "state": [],
@@ -288,7 +288,7 @@
      "needed": true
     }
    ],
-   "fights": [],
+   "fighting": [],
    "state": [],
    "timers": [],
    "present": []

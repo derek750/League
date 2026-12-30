@@ -176,7 +176,7 @@
     }
    ],
    "taken": [],
-   "fights": [],
+   "fighting": [],
    "state": [],
    "timers": [],
    "present": []
@@ -194,7 +194,7 @@
      "needed": true
     }
    ],
-   "fights": [],
+   "fighting": [],
    "state": [],
    "timers": [],
    "present": [

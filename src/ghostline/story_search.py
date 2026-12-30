@@ -10,16 +10,14 @@ from dataclasses import dataclass, fields
 import numpy as np
 import polars as pl
 
-from ghostline import config, gamestate, situation, story_rank, tactics
+from ghostline import config, damage, gamestate, situation, story_rank, tactics
 from ghostline.geometry import mirror_uv
 from ghostline.plays import _situation, _where, load_areas, presence_votes
 from ghostline.search import clock
-from ghostline.story import PITS, PLACED, PLACES, TAKES, Fight, Point, Step, Story, Take, describe, nearest, only_nobody, sketches, tidy
+from ghostline.story import PITS, PLACED, PLACES, TAKES, Fighting, Point, Step, Story, Take, describe, near_words, nearest, only_nobody, sketches, tidy
 from ghostline.story_rank import STEP
-from ghostline.tactic_facts import _events
 from ghostline.windows import MISSING, Timeline, folder
 
-SEEN_S = 8  # a player using an ultimate was where they were seen this many seconds before or after
 NEVER = np.iinfo(np.int64).max // 4  # a row no game reaches
 WHO = {"us": "We", "them": "They"}
 
@@ -74,13 +72,13 @@ class Stories:
 
     def __init__(
         self, timeline: Timeline, states: gamestate.Situations, games: pl.DataFrame,
-        areas: np.ndarray | None = None, places: pl.DataFrame | None = None, fighting: pl.DataFrame | None = None,
+        areas: np.ndarray | None = None, places: pl.DataFrame | None = None, hurt: damage.Hurt | None = None,
     ) -> None:  # fmt: skip
         """places is where kills and buildings fell: row, kind, side that did it, u and v.
 
-        fighting is every death and ultimate: row, kind, slot of who died or used it, u and v.
+        hurt is the damage players took from each other, from `ghostline damage`.
         """
-        self.timeline, self.states, self.areas, self.places, self.fighting = timeline, states, areas, places, fighting
+        self.timeline, self.states, self.areas, self.places, self.hurt = timeline, states, areas, places, hurt
         self.games = games.sort("offset")
         self.offsets = self.games["offset"].to_numpy()
         gained = np.diff(states.taken, axis=0, prepend=states.taken[:1] * 0)
@@ -108,8 +106,8 @@ class Stories:
             raise ValueError("Where players were hasn't been worked out here yet. Run ghostline tactics.")
         if any(t.near for s in steps for t in s.taken) and self.places is None:
             raise ValueError("Where kills happened isn't here. Run ghostline clean.")
-        if any(s.fights for s in steps) and self.fighting is None:
-            raise ValueError("Who died and used an ultimate where isn't here. Run ghostline clean.")
+        if any(s.fighting for s in steps) and self.hurt is None:
+            raise ValueError("How much players hurt each other hasn't been worked out here yet. Run ghostline damage.")
         games = self._games(steps, split)
         return _Search(self, games).find(steps, nobody, story, ranker, k) if len(games) else []
 
@@ -229,13 +227,10 @@ class _Search:
                 score += self._count(t, self.rows - slack - 1, np.minimum(end + slack, last), view) >= t.count
         if step.present:
             score += self._during(self._presence(step, view), length) * len(step.present)
-        for f in step.fights:
-            at = np.flatnonzero(ok)  # counting is slow, so only where everything else is right
-            deaths, *casters = self._fought(f, step, at, end[at], view)
-            fewer = np.minimum(*casters)
-            ok[at] = ((deaths > 0) | (fewer >= c["fight_casters"])) == f.happened
-            if f.happened:  # bigger fights first
-                score[at] += np.minimum((deaths + fewer) / c["fight_full"], 1).astype(np.float32)
+        for f in step.fighting:
+            at, half = np.flatnonzero(ok), c["fight_half"]
+            hurt = self._hurt(f, step, at, end[at], view)
+            score[at] += ((hurt if f.amount == "a lot" else half) / (hurt + half)).astype(np.float32)
         score[~ok] = -np.inf
         return _Part(step, score, end, np.minimum(after, len(ok) - 1), c["within_s"] + (length // 2 if step.drawings else 0))
 
@@ -288,24 +283,16 @@ class _Search:
         best = np.maximum.reduceat(worth, np.stack([a, np.maximum(b, a)], 1).ravel())[::2]
         return np.where(b > a, best, 0)
 
-    def _fought(self, f: Fight, step: Step, at: np.ndarray, end: np.ndarray, view: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Deaths near a place during a step from `at` to `end`, and how many of us and of them used an ultimate there.
+    def _hurt(self, f: Fighting, step: Step, at: np.ndarray, end: np.ndarray, view: int) -> np.ndarray:
+        """Damage the teams took from each other near a place, during a step from `at` to `end`.
 
-        Around something taken without a drawing it looks further, as the fight often comes first.
-
-        Players are counted, not ultimates, because some champions use theirs every few seconds.
+        Around something taken without a drawing it looks further, as the fighting often comes first.
         """
-        u, v = _spot(f.near, view)
-        near = (pl.col("u") - u) ** 2 + (pl.col("v") - v) ** 2 <= config.load()["story"]["fight_reach"] ** 2
-        there = self.stories.fighting.filter(near).sort("row")
-        rows, inside = self._here(there["row"].to_numpy())
-        kill, slot = (there["kind"] == "kill").to_numpy()[inside], there["slot"].to_numpy()[inside]
         c = config.load()["story"]
         before, late = (c["slack_s"], c["slack_s"]) if step.drawings else (c["fight_before_s"], c["fight_after_s"])
         first, until = np.maximum(at - before, self.offset[at]), np.minimum(end + late, self.states.last[at])
-        count = lambda some: np.searchsorted(some, until, "right") - np.searchsorted(some, first, "left")  # noqa: E731
-        used = [sum((count(rows[~kill & (slot == 5 * side + p)]) > 0).astype(int) for p in range(5)) for side in (view, 1 - view)]
-        return count(rows[kill]), *used
+        total = self.stories.hurt.around(*_spot(f.near, view), c["fight_reach"])
+        return total[self.source[until] // damage.STEP + 1] - total[self.source[first] // damage.STEP]
 
     def _presence(self, step: Step, view: int) -> np.ndarray:
         """Per second: the share of `present` that holds. Too few positions to tell counts as half."""
@@ -388,7 +375,7 @@ class _Search:
         """How many things a play is ranked by. Each counts the same."""
         steps = [p.step for p in parts]
         soft = lambda t: t.near is not None or (not t.needed and t.by != "neither")  # noqa: E731
-        return sum(bool(s.drawings) + sum(map(soft, s.taken)) + sum(f.happened for f in s.fights) + len(s.present) for s in steps)
+        return sum(bool(s.drawings) + sum(map(soft, s.taken)) + len(s.fighting) + len(s.present) for s in steps)
 
     def _told(self, parts: list[_Part], view: int, game: int, start: int, end: int, score: float | None) -> Found:
         """The play as a story, with the numbers it really had."""
@@ -407,9 +394,9 @@ class _Search:
                 for row in rows[(rows >= max(at - slack, first)) & (rows <= until + slack)].tolist():
                     lines.append((row, f"{WHO['us' if t[1] == view else 'them']} {TAKES[t[0]]}"))
             lines += [(at, _where(p)) for p in step.present]
-            for f in step.fights:
-                deaths, us, them = (int(x[0]) for x in self._fought(f, step, np.array([at]), np.array([until]), view))
-                lines.append((at, f"Near the {nearest(f.near)}: {deaths or 'nobody'} died, {us} of us and {them} of them used ultimates"))
+            for f in step.fighting:
+                (hurt,) = self._hurt(f, step, np.array([at]), np.array([until]), view)
+                lines.append((at, f"About {hurt:,.0f} damage taken from each other {near_words(f.near)} (estimated)"))
             if i + 1 < len(parts):
                 at = int(part.then[at])
         within = lambda rows: int(((rows >= start) & (rows <= end)).sum())  # noqa: E731
@@ -445,30 +432,13 @@ def _spot(p: Point, view: int) -> tuple[float, float]:
     return mirror_uv(p.u, p.v) if view else (p.u, p.v)
 
 
-def load_fighting(n: int | str | None, games: pl.DataFrame, timeline: Timeline) -> pl.DataFrame | None:
-    """Every death and ultimate, as (row, kind, slot, u, v). An ultimate is where its user was seen closest in time."""
-    clean = folder(n, "clean")
-    if not (clean / "events.parquet").exists():
-        return None
-    events = _events(clean, games)
-    row, slot = events["row"].to_numpy(), events["slot"].to_numpy()
-    place = events.select(pl.col("u", "v").cast(pl.Float64)).to_numpy().copy()
-    todo = np.flatnonzero(np.isnan(place[:, 0]) | events["u"].is_null().to_numpy())
-    for away in sorted(range(-SEEN_S, SEEN_S + 1), key=abs):  # games are further apart than this
-        at = np.clip(row[todo] + away, 0, len(timeline.state) - 1)
-        seen = timeline.state[at, slot[todo]] != MISSING
-        place[todo[seen]] = timeline.uv[at[seen], slot[todo[seen]]]
-        todo = todo[~seen]
-    return events.with_columns(u=place[:, 0], v=place[:, 1]).filter(pl.col("u").is_not_nan()).sort("row")
-
-
 def load(n: int | str | None) -> Stories:
     data = folder(n, "windows")
     if not (data / "situations.npz").exists():
         raise SystemExit("Run `ghostline windows` first.")
     games = pl.read_parquet(data / "games.parquet")
     timeline = Timeline.load(data)
-    return Stories(timeline, gamestate.Situations.load(data), games, load_areas(n), load_places(n, games), load_fighting(n, games, timeline))
+    return Stories(timeline, gamestate.Situations.load(data), games, load_areas(n), load_places(n, games), damage.load(n))
 
 
 def ranker(n: int | str | None, stories: Stories, name: str | None = None):

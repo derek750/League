@@ -368,3 +368,8 @@ live translation checks skipped.
 - A trade now needs no fight at either pit, which leaves 25 plays. "Fight for elder dragon" finds fights that end in Elder, and no other dragon.
 - Whether there was a fight is counted from deaths and from how many players of each team used an ultimate nearby.
 - Sentences went to the real model for the first time. It read them well, and showed a mistake in the search: "we take Baron while it is up" found nothing, because the situation was read just after Baron died. That is fixed.
+
+**After a second correction**
+- A person asked for no rules about fights, and for damage taken and abilities used instead. The rule from the first correction is gone, and so are its counts.
+- The feed's damage totals had never been used. A model now spreads them over time, and the amount only ranks. It was checked against players' health, which it never saw.
+- What "traded" means is now only in the instructions to the language model.

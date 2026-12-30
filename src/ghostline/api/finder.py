@@ -6,7 +6,7 @@ from typing import Literal
 import numpy as np
 import torch
 
-from ghostline import ask, config, gamestate, story as st, story_ask, story_search
+from ghostline import ask, config, damage, gamestate, story as st, story_ask, story_search
 from ghostline.api.library import Library
 from ghostline.api.scenes import to_sketch
 from ghostline.api.schemas import Answer, Moment, SceneDraft
@@ -74,7 +74,7 @@ class Finder:
                 n, library = self.library.n, self.library
                 stories = story_search.Stories(
                     library.timeline, self.plays.states, library.games, load_areas(n),
-                    story_search.load_places(n, library.games), story_search.load_fighting(n, library.games, library.timeline),
+                    story_search.load_places(n, library.games), damage.load(n),
                 )
                 self._stories = stories, story_search.ranker(n, stories)
             stories, ranker = self._stories

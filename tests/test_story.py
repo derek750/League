@@ -7,7 +7,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from ghostline import config, gamestate, story as st, story_rank, tactics
+from ghostline import config, damage, gamestate, story as st, story_rank, tactics
 from ghostline.geometry import mirror_uv
 from ghostline.search import Baseline, Index
 from ghostline.story_search import Stories, best_ahead
@@ -27,7 +27,7 @@ def event(clock, kind, team=None, target="", gold=None):
     }  # fmt: skip
 
 
-def world(events=(), later=(), walks=(), hidden=(), areas=None, places=None, fighting=None):
+def world(events=(), later=(), walks=(), hidden=(), areas=None, places=None, hurt=None):
     """events are in game a, later ones in game b. A walk puts players somewhere: (game, side, players, from, to, spot).
 
     Everyone else stands in their own base. hidden is (game, from, to), when nobody is seen.
@@ -48,7 +48,7 @@ def world(events=(), later=(), walks=(), hidden=(), areas=None, places=None, fig
     for game, start, end in hidden:
         state[offset[game] + start : offset[game] + end + 1] = MISSING
     timeline = Timeline(uv, state, np.ones((rows, 10), bool))
-    return Stories(timeline, states, pl.DataFrame(games), areas, places, fighting)
+    return Stories(timeline, states, pl.DataFrame(games), areas, places, hurt)
 
 
 def drawn(spot, who="us", players=3, seconds=10, says="at the pit", **rest):
@@ -58,7 +58,7 @@ def drawn(spot, who="us", players=3, seconds=10, says="at the pit", **rest):
 
 
 def step(**fields):
-    return {"says": "step", "seconds": 0, "drawings": [], "taken": [], "fights": [], "state": [], "timers": [], "present": []} | fields
+    return {"says": "step", "seconds": 0, "drawings": [], "taken": [], "fighting": [], "state": [], "timers": [], "present": []} | fields
 
 
 def took(kind, by="us", count=1, near=None, needed=True):
@@ -195,58 +195,55 @@ def test_a_kill_ranks_by_how_close_it_was_to_where_it_was_asked_for():
     assert (near.game, near.score) == ("a", 1) and (far.game, far.score) == ("b", 0)
 
 
-def acts(*rows):
-    """Deaths and ultimates, as (second in game a, or b when over 1000, kind, slot, place)."""
-    return pl.DataFrame([(row, kind, slot, *spot) for row, kind, slot, spot in rows], orient="row",
-                        schema={"row": pl.Int64, "kind": pl.String, "slot": pl.Int64, "u": pl.Float64, "v": pl.Float64})  # fmt: skip
+def hurt(*fights):
+    """Damage, as (second, slot, place, how much). Everyone else is far away and unhurt."""
+    steps = 2 * (LENGTH + PAD) // damage.STEP
+    took, uv = np.zeros((steps, 10), np.float32), np.full((steps, 10, 2), 5.0, np.float16)
+    for second, slot, spot, much in fights:
+        took[second // damage.STEP, slot], uv[second // damage.STEP, slot] = much, spot
+    return damage.Hurt(took, uv)
 
 
-def fight(happened, near=PIT):
-    return {"near": {"u": near[0], "v": near[1]}, "happened": happened}
+def fighting(amount, near=PIT):
+    return {"near": {"u": near[0], "v": near[1]}, "amount": amount}
 
 
 BARON, B = (0.34, 0.70), LENGTH + PAD
 SWAP = [event(400, "dragon", "R"), event(430, "baron", "B")]
 OBJECTIVES = [took("dragon", "them"), took("baron")]
-ULTS = [(395, "ultimate", slot, PIT) for slot in (0, 1, 5, 6)]
+HALF = config.load()["story"]["fight_half"]
 
 
-@pytest.mark.parametrize("happened, what", [
-    (False, []),
-    (True, [(390, "kill", 1, PIT)]),
-    (True, [(440, "kill", 6, BARON)]),  # also a fight over the other half of the trade
-    (True, ULTS),  # nobody died, but two of each team used their ultimates
-    (False, ULTS[:3]),  # two against one
-    (False, [(395, "ultimate", 0, PIT)] * 9 + [(395, "ultimate", 5, PIT)] * 9),  # one player each, again and again
-    (False, [(390, "kill", 1, HOME), *[(395, "ultimate", s, HOME) for s in range(10)]]),  # a fight somewhere else
-    (False, [(300, "kill", 1, PIT)]),  # long before
+@pytest.mark.parametrize("where, when, counts", [
+    (PIT, 390, True), (BARON, 425, True), (PIT, 360, True), (BARON, 440, True),  # either pit, a little before or after
+    (HOME, 390, False), (PIT, 300, False), (PIT, 500, False),
 ])  # fmt: skip
-def test_a_trade_has_no_fight_over_either_side_of_it(happened, what):
-    stories = world(SWAP, fighting=acts(*what))
-    assert len(find(stories, tell(step(taken=OBJECTIVES)))) == 1
-    trades = find(stories, tell(step(taken=OBJECTIVES, fights=[fight(False), fight(False, BARON)])))
-    assert len(trades) == (not happened)
+def test_fighting_ranks_plays_and_never_removes_one(where, when, counts):
+    """The same trade in two games. In game a the teams also hurt each other."""
+    stories = world(SWAP, SWAP, hurt=hurt((when, 1, where, HALF)))
+    quiet = find(stories, tell(step(taken=OBJECTIVES, fighting=[fighting("little"), fighting("little", BARON)])))
+    loud = find(stories, tell(step(taken=OBJECTIVES, fighting=[fighting("a lot"), fighting("a lot", BARON)])))
+    assert len(quiet) == len(loud) == 2
+    if counts:
+        assert [f.game for f in quiet] == ["b", "a"] and [f.game for f in loud] == ["a", "b"]
+        assert quiet[0].score == 1 and quiet[1].score < 0.8 and loud[1].score == 0
+    else:
+        assert {f.score for f in quiet} == {1.0} and {f.score for f in loud} == {0.0}
 
 
-def test_a_fight_is_searched_from_both_sides_and_bigger_ones_come_first():
-    small, big = [(390, "kill", 1, PIT)], [(B + 390, "kill", s, PIT) for s in (1, 2, 6)] + [(B + r, k, s, p) for r, k, s, p in ULTS]
-    story = tell(step(taken=[took("dragon", "either")], fights=[fight(True)]))
-    dragon = [event(400, "dragon", "R")]
-    first, second = find(world(dragon, dragon, fighting=acts(*small, *big)), story)
-    assert (first.game, second.game) == ("b", "a") and first.score == pytest.approx(5 / 6) and second.score == pytest.approx(1 / 6)
-    assert any("3 died, 2 of us and 2 of them used ultimates" in line for line in first.steps)
-    flipped = acts(*[(r, k, (s + 5) % 10, mirror_uv(*p)) for r, k, s, p in small])
-    (red,) = find(world([event(400, "dragon", "B")], fighting=flipped), tell(step(taken=[took("dragon", "them")], fights=[fight(True)])))
-    assert red.view == 1
+def test_more_damage_counts_more_without_a_line_between_a_fight_and_none():
+    story = tell(step(taken=[took("dragon", "either")], fighting=[fighting("a lot")]))
+    fits = [find(world([event(400, "dragon", "R")], hurt=hurt((390, 1, PIT, much))), story)[0].score for much in (0, 100, HALF, 4 * HALF)]
+    assert fits == pytest.approx([0, 100 / (100 + HALF), 0.5, 0.8], abs=0.01)
+    (play,) = find(world([event(400, "dragon", "R")], hurt=hurt((390, 1, PIT, 1200))), story)
+    assert "6:40 · About 1,200 damage taken from each other near the dragon pit (estimated)" in play.steps
 
 
 def test_the_pits_are_in_the_same_place_for_both_teams():
     """The map isn't quite symmetric, so a mirrored pit would be off by about 900 units."""
-    edge = (BARON[0] + 0.19, BARON[1])  # inside the reach of the real pit, outside a mirrored one's
-    swap = [event(400, "dragon", "B"), event(430, "baron", "R")]
-    story = tell(step(taken=OBJECTIVES, fights=[fight(False), fight(False, BARON)]))
-    assert [f.view for f in find(world(swap, fighting=acts()), story)] == [1]
-    assert not find(world(swap, fighting=acts((429, "kill", 0, edge))), story)
+    story = tell(step(taken=[took("baron")], fighting=[fighting("a lot", BARON)]))
+    fits = [find(world([event(430, "baron", team)], hurt=hurt((425, 1, (0.5, 0.7), HALF))), story)[0] for team in "BR"]
+    assert [f.view for f in fits] == [0, 1] and fits[0].score == fits[1].score > 0
 
 
 def test_elder_is_not_just_any_dragon():
@@ -260,22 +257,22 @@ def test_elder_is_not_just_any_dragon():
 
 
 def test_a_fight_for_elder_dragon():
-    """What a coach asked for: a fight at the pit, then Elder. Not Elder taken alone, and not a fight over a drake."""
+    """What a coach asked for. Every Elder is found, the fought-over ones first, and no other dragon."""
     elder = event(420, "dragon", "B") | {"type": "player-completed-slayElderDragon"}
-    story = tell(drawn(PIT, fights=[fight(True)]), step(taken=[took("elder", "either")]))
-    there = [(400, "kill", 6, PIT)]
-    assert find(world([elder], walks=[AT_PIT], fighting=acts(*there)), story)
-    assert not find(world([elder], walks=[AT_PIT], fighting=acts()), story)
-    assert not find(world([event(420, "dragon", "B")], walks=[AT_PIT], fighting=acts(*there)), story)
+    story = tell(drawn(PIT, fighting=[fighting("a lot")]), step(taken=[took("elder", "either")]))
+    there = [AT_PIT, ("b", *AT_PIT[1:])]
+    found = find(world([elder], [elder], walks=there, hurt=hurt((B + 400, 6, PIT, 6000))), story)
+    assert [f.game for f in found] == ["b", "a"]
+    assert not find(world([event(420, "dragon", "B")], walks=[AT_PIT], hurt=hurt((400, 6, PIT, 6000))), story)
 
 
-def test_a_fight_needs_something_to_be_part_of_and_the_records_to_see_it():
+def test_fighting_needs_something_to_be_part_of_and_the_estimates():
     with pytest.raises(ValueError, match="needs a drawing"):
-        st.tidy(tell(step(fights=[fight(True)])))
-    with pytest.raises(ValueError, match="ghostline clean"):
-        find(world(SWAP), tell(step(taken=OBJECTIVES, fights=[fight(False)])))
-    told = st.describe(tell(step(taken=OBJECTIVES, fights=[fight(False), fight(True, BARON)])))
-    assert "no fight near the dragon pit, a fight near the Baron and Herald pit" in told
+        st.tidy(tell(step(fighting=[fighting("a lot")])))
+    with pytest.raises(ValueError, match="ghostline damage"):
+        find(world(SWAP), tell(step(taken=OBJECTIVES, fighting=[fighting("little")])))
+    told = st.describe(tell(step(taken=OBJECTIVES, fighting=[fighting("little"), fighting("a lot", BARON)])))
+    assert "[better if: little fighting near the dragon pit, a lot of fighting near the Baron and Herald pit]" in told
 
 
 def test_presence_only_ranks_and_unseen_counts_as_half():

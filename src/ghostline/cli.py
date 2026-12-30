@@ -77,6 +77,8 @@ def main() -> None:
     tell.add_argument("--rank-by", choices=("embeddings", "distances", "shuffled"), help="instead of the setting in config.toml")
     tell.add_argument("--split", choices=("train", "validation", "test"), help="only these games")
     tell.add_argument("--series", type=int, help="search the small sample with this many series")
+    hurt = steps.add_parser("damage", help="learn how much damage players took from each other, so sentences about fighting can be ranked")
+    hurt.add_argument("--series", type=int, help="estimate for the small sample with this many series, with the full model")
     vectors = steps.add_parser("vectors", help="embed every window ahead of time, so searches don't wait. It can be stopped and resumed")
     vectors.add_argument("--series", type=int, help="use the small sample with this many series")
     marks = steps.add_parser("story-review", help="make a local page to mark results by eye, or score your answers")
@@ -150,6 +152,10 @@ def main() -> None:
             story_review.grade(args.series, args.answers)
         else:
             story_review.pack(args.series)
+    elif args.step == "damage":
+        from ghostline import damage
+
+        damage.run(args.series)
     elif args.step == "vectors":
         from ghostline import story_rank
 

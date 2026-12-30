@@ -294,13 +294,13 @@
     }
    ],
    "taken": [],
-   "fights": [
+   "fighting": [
     {
      "near": {
       "u": 0.66,
       "v": 0.3
      },
-     "happened": true
+     "amount": "a lot"
     }
    ],
    "state": [],
@@ -320,7 +320,7 @@
      "needed": true
     }
    ],
-   "fights": [],
+   "fighting": [],
    "state": [],
    "timers": [],
    "present": []

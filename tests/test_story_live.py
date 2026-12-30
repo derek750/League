@@ -1,7 +1,7 @@
 """Does the language model turn sentences into the right facts and usable drawings? Costs money, so it is off by default.
 
 Switch it on with GHOSTLINE_LIVE=1. It sends only the hand-written sentences and the fixed instructions.
-The facts must match the stories written by hand, and so must whether there was a fight. Drawings can differ, so they are only checked for being about
+The facts must match the stories written by hand, and so must how much fighting they ask for. Drawings can differ, so they are only checked for being about
 the same place. Which drawings find better plays is for a person to mark.
 """
 
@@ -22,7 +22,7 @@ def facts(story):
     # "Nobody took it" and "someone died" can be said in several right ways, so only what one team must do is compared.
     taken = {(t.kind, t.by) for s in story.steps for t in s.taken if t.needed and t.by in ("us", "them")}
     taken |= {("elder", "either") for s in story.steps for t in s.taken if t.kind == "elder" and t.by == "either"}
-    fights = {(st.nearest(f.near), f.happened) for s in story.steps for f in s.fights}
+    fights = {(st.nearest(f.near), f.amount == "a lot") for s in story.steps for f in s.fighting}
     lead = {(c.who, c.measure, (c.low or 0) > 0) for c in story.steps[0].state}
     # Us being behind and them being ahead are the same thing.
     return taken, fights, {(who if up else {"us": "them", "them": "us"}[who], what) for who, what, up in lead}

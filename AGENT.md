@@ -45,6 +45,7 @@ uv run ghostline tactics      # index what teams did at dragon and Baron, and wh
 uv run ghostline tactics --catalog  # print components, tactic requirements and trade recipes
 uv run ghostline ask --query queries/contest_disengage_trade.json  # offline search
 uv run ghostline find stories/01_dragon_for_baron.json  # facts and drawings in order, without tactic names
+uv run ghostline damage       # learn how much damage players took from each other. Needed for sentences about fighting
 uv run ghostline vectors      # embed every window ahead of time for find. It stops and resumes
 uv run ghostline story-review # make a local page to mark results by eye. --answers FILE scores it
 uv run ghostline tactic-review      # make a local page to check back-offs by eye. --answers FILE scores it
@@ -84,6 +85,7 @@ Leave out `--series` to run on everything. Run on 20 series first.
 | `src/ghostline/story.py` | The form of a story: facts, and drawings in order. No tactic names |
 | `src/ghostline/story_search.py` | Follows each game forward to where a story fits |
 | `src/ghostline/story_rank.py` | Compares drawings with moments: embeddings, distances or random |
+| `src/ghostline/damage.py` | Estimates damage taken from the other team every 5 s, learned from the feed's totals |
 | `src/ghostline/story_ask.py` | Turns a sentence into a story, through OpenRouter |
 | `src/ghostline/story_review.py` | The page to mark results by eye, and its score |
 | `stories/` | 11 sentences and their stories, written by hand |

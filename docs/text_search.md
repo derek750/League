@@ -9,40 +9,50 @@ A coach's words become facts and drawings, and each game is followed forward to 
 
 "Enemy team was up gold and contested dragon, we backed off and traded baron" becomes:
 
-| Step | Drawn, only ranks | Must be true |
+| Step | Only ranks | Must be true |
 |---|---|---|
 | 1 | Both teams close to dragon | Their gold lead is above 0 when this starts |
 | 2 | We walk away from dragon | |
-| 3 | | They take dragon and we take Baron, in either order, with no fight over either |
+| 3 | Little damage between the teams at both pits | They take dragon and we take Baron, in either order |
 
 - **No moment is judged alone.** Each step may start up to 120 s after the one before ended, wherever all of them
   fit best together. A play can open at the walk to dragon and end at the take two minutes later.
 - **Nothing is labelled.** "Contested" is only a drawing made for this search. Quiet stretches have no name.
 - **Facts are exact.** A wrong one removes the play. One event never counts for two requests.
-- **Fights are looked up, not guessed.** Teams fought near a place if someone died within a fifth of the map of it, or
-  at least two players of each team used their ultimate there. For something taken, it looks from 45 s before to 15 s
-  after. A trade needs no fight at either pit. Bigger fights rank higher.
-- **Drawings only rank. Each step has several versions, and the best match counts. The fit says how few random
+- **Fighting is an amount.** It only ranks, by estimated damage. For something taken it looks from 45 s before to 15 s after.
+- **Drawings only rank.** Each step has several versions, and the best match counts. The fit says how few random
   moments match better: 100% means at most 1 in 1,000 do.
 - **Unseen players lower the fit** and never hide a play. Each result says how many positions were known.
 - **Everything asked for counts the same** in the ranking: each drawing, each kill that is only nice to have, how near
   a kill was to where the coach put it, and how many players were in an area.
 
-### Was there a fight?
+### Fighting, disengaging and trading
 
-"Fight for elder dragon" means a fight at the pit, then Elder taken by either team. "Traded" means the opposite: each
-side takes one and nobody fights over either. Counted on training and validation games:
+Nothing in the search decides whether there was a fight. It estimates **how much damage the teams took from each other**
+near a place, and ranks by it. "Fight for elder dragon" finds every Elder and puts the most damage first. A trade asks
+for little damage at both pits, so the clean swaps come first and the brawls last. No play is removed for it.
 
-| | Plays |
+The search has no idea what a trade is. The language model turns the word into who took what, with little fighting.
+
+**Where the damage comes from.** The feed gives running totals of the damage each player has taken, but only when a
+monster falls, about every 4 minutes. `ghostline damage` trains a small model to fill in every 5 seconds from who was
+near, who used an ultimate and who died. It learns only from its guesses having to add up to the real totals. Camps,
+towers and Baron hurt too, so what counts is the guess minus the guess with no enemies around.
+
+| Check on validation games | Result |
 |---|---|
-| Elder taken | 139 |
-| Elder taken after a fight at the pit | 107 |
-| The dragon-for-Baron example, if fights don't matter | 147 |
-| The same with no fight over either | 25 |
+| Share of the variation in damage between two totals it explains | 63%. Without enemies, ultimates and deaths: 47% |
+| Finding players under half health when a monster falls, which it never saw. 0.5 is guessing | 0.72. Counting deaths: 0.62 |
+| The same where nobody had died | 0.65 |
+| The same with its guess from 2 minutes earlier | 0.50, as it should be |
 
-Deaths and ultimates agree well. At dragons where two or more players died, both teams had at least two players use
-their ultimate 79% of the time. Where nobody died it was 4%. The feed doesn't say where an ultimate was used, so it is
-placed where its user was seen, at most 8 s away.
+| On training and validation games | Deaths near the pits, in each fifth of the ranking |
+|---|---|
+| Fight for Elder, 139 plays | 5.2, 2.9, 2.0, 0.6, 0.0 |
+| Dragon traded for Baron, 273 plays | 0.2, 2.0, 2.8, 2.6, 3.9 |
+
+The model is given deaths, so the second table shows that the ranking works, not that the damage is right. The health
+check is the independent one.
 
 ### Try it
 
@@ -50,6 +60,7 @@ placed where its user was seen, at most 8 s away.
 uv run ghostline find stories/01_dragon_for_baron.json          # a story written by hand, no key needed
 uv run ghostline find stories/02_win_dragon_fight.json --rank-by distances --split validation
 uv run ghostline ask "we win a fight at dragon and take it" --search story    # needs an OpenRouter key
+uv run ghostline damage                                         # learn the damage. About 6 minutes, once
 uv run ghostline vectors                                        # embed every window ahead. Stops and resumes
 ```
 
@@ -82,7 +93,7 @@ needs a rethink. Partly useful counts as half.
 
 | Check | Result |
 |---|---|
-| Facts against the cleaned events, for the example on training and validation games | 25 plays found with no fight over either. Counting only who took what gave 147, but most of those were fights, so they weren't trades |
+| Facts against the cleaned events, for the example on training and validation games | All 147 plays found have the right takes. Ranking puts the ones that look like a trade first |
 | Distances against the simple search | Same costs on random positions with gaps and deaths, from both sides |
 | Following a play, sides swapped, order, limits, game ends, missing positions | Pass, on made-up games |
 | Vectors on disk | 3,000 random ones embedded again match the stored ones |
@@ -98,8 +109,9 @@ needs a rethink. Partly useful counts as half.
   with and without a fight at the end.
 - A drawing can't say that nobody is somewhere. `present` can, but it only ranks.
 - For 42% of the time the feed shows nobody, usually for 7 s. The page fades players out where they were last seen.
-- A fight where nobody dies and few ultimates are used counts as no fight.
-- One death near a pit counts as a fight, even if it was a player caught alone.
+- Damage is an estimate. The feed has no damage events, and ultimates are the only abilities it records.
+- Damage dealt can't be used, because it includes minions and monsters.
+- A search also returns plays that fit badly, at the end of the list.
 - Extra players aren't penalised, so "three of us" can return five.
 - The encoder saw the training games. For the one sentence that uses them, that could favour it slightly.
 - Teams, champions, wards, items and reasons can't be searched. They are listed as not searched.

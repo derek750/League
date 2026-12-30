@@ -205,15 +205,17 @@ use_tree = true             # prefer ghostline tactics when built, otherwise rea
 tactics_from = "geometry"   # the behaviour-trial output to read: geometry or comparison
 tactics = "rules_tactic"    # and its column: the movement rules, or a model such as geometry_joint_tactic
 
+[damage]              # what players took from each other, learned from the feed's totals. See docs/text_search.md
+rounds = 4            # times the training games are read
+
 [story]               # search by what a sentence describes, without tactic names. See docs/text_search.md
 rank_by = "embeddings"  # how drawings are compared: embeddings (the encoder) or distances. See tasks/todo.md, step 1
 within_s = 120        # a step may start this long after the one before ended
 slack_s = 5           # something taken "during" a drawing may be this much before or after it
 near_reach = 0.2      # a kill this far from where the coach put it (a fifth of the map) earns nothing
-fight_reach = 0.2     # deaths and ultimates this close to a place belong to a fight there. A fifth of the map
-fight_casters = 2     # it is a fight if someone died there, or this many of each team used their ultimate
-fight_full = 6        # deaths plus casters of the team with fewer. This many or more is as big as a fight counts
-fight_before_s = 45   # a fight over something taken may start this long before it is taken
+fight_reach = 0.3     # damage this far from a place doesn't count towards fighting there. Closer counts more
+fight_half = 2500     # damage taken by both teams together at which "a lot" and "little" fit equally well. About one health bar
+fight_before_s = 45   # fighting over something taken may start this long before it is taken
 fight_after_s = 15    # and last this long after
 top_share = 0.001     # a drawing closer than all but this share of random moments counts as a full match
 reference = 20000     # random moments that share is measured on

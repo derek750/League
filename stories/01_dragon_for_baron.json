@@ -228,7 +228,7 @@
     }
    ],
    "taken": [],
-   "fights": [],
+   "fighting": [],
    "state": [
     {
      "who": "them",
@@ -426,7 +426,7 @@
     }
    ],
    "taken": [],
-   "fights": [],
+   "fighting": [],
    "state": [],
    "timers": [],
    "present": []
@@ -451,20 +451,20 @@
      "needed": true
     }
    ],
-   "fights": [
+   "fighting": [
     {
      "near": {
       "u": 0.66,
       "v": 0.3
      },
-     "happened": false
+     "amount": "little"
     },
     {
      "near": {
       "u": 0.34,
       "v": 0.7
      },
-     "happened": false
+     "amount": "little"
     }
    ],
    "state": [],
