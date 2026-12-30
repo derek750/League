@@ -385,3 +385,9 @@ live translation checks skipped.
 - The AI had read "it's not always mid where they group" as wanting groups anywhere. The marks showed it meant mid only.
 - Comments said most catches were won teamfights. The search had missed deaths that fell between two steps, which is fixed.
 - The person decides on merging and does it.
+
+**After trying it, 30 December 2026**
+- The person asked the AI to merge the branch, tried the search, and was very happy with the results.
+- They made the story search the default before the blind comparison with the old search was marked. That comparison is still open.
+- Two tests failed after the switch, because they relied on the old default. They now say which search they test.
+- The AI wrote `docs/how_story_search_works.md`.

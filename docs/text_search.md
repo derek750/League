@@ -1,7 +1,11 @@
 # Search by sentence
 
-There are two searches behind the same sentence. **Labels**, described from "Why" down, is on by default. **Story**
-is new and has no tactic names. It replaces labels once people have marked its results as better.
+There are two searches behind the same sentence. **Story** has no tactic names and is the default since 30 December 2026.
+**Labels**, described from "Why" down, is the older one. For how story works and how it was built, start with
+[how_story_search_works.md](how_story_search_works.md). This page has the details, checks and scores.
+
+A person switched the default before the [comparison](#is-it-better-than-the-old-search)
+was marked.
 
 ## Story search
 
@@ -78,7 +82,7 @@ check is the independent one.
 ```bash
 uv run ghostline find stories/01_dragon_for_baron.json          # a story written by hand, no key needed
 uv run ghostline find stories/02_win_dragon_fight.json --rank-by distances --split validation
-uv run ghostline ask "we win a fight at dragon and take it" --search story    # needs an OpenRouter key
+uv run ghostline ask "we win a fight at dragon and take it"     # needs an OpenRouter key. --search labels uses the old one
 uv run ghostline damage                                         # learn the damage. About 6 minutes, once
 uv run ghostline vectors                                        # embed every window ahead. Stops and resumes
 ```
@@ -87,7 +91,7 @@ uv run ghostline vectors                                        # embed every wi
 A missing encoder is an error. It is never swapped for something else. The vectors take 3.4 GB in `artifacts/story/`.
 A search embeds the windows it needs if they aren't there yet, which is slow for a story without facts.
 
-Set `[ask].search = "story"` to use it for sentences in the viewer too. There is no "possible" group then.
+`[ask].search` in `config.toml` picks the search for the viewer and for `ask`: `story` or `labels`. Story has no "possible" group.
 
 ### Which ranking is better
 
@@ -161,7 +165,8 @@ for the empty places.
 | Time on this PC | A few seconds for a story with facts. About 20 s over all games for one without any, such as "they group mid" |
 | The page | Marking, commenting and drawing every moment work in Chrome |
 | Reading sentences with the real model | All 11 sentences and 5 new ones gave the right facts, amounts of fighting and numbers of players, about 3 to 5 cents each. Run it again with `GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` |
-| Whether people want the results | One person marked them, see above. The version that counts players isn't marked yet |
+| The viewer, on 30 December 2026 | Its server answers a story on all 1,697 games in 12 to 16 s, not counting reading the sentence. A person then tried it and was very happy with it |
+| Whether people want the results | One person marked two rounds, see above. The comparison with the old search isn't marked yet |
 
 ### Limits
 

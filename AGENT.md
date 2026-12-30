@@ -36,7 +36,7 @@ uv run ghostline profile --series 20
 uv run ghostline clean --series 20
 uv run ghostline windows --series 20
 uv run ghostline search sketches/01_bot_dive_4man.json --series 20
-uv run ghostline ask "back off from dragon and traded for baron" --series 20   # see docs/text_search.md
+uv run ghostline ask "back off from dragon and traded for baron" --series 20   # see docs/how_story_search_works.md
 uv run ghostline scoreboard
 uv run ghostline approaches   # sample dragon approaches into artifacts/labels/ to be labelled
 uv run ghostline labels       # compare two sets of labels
@@ -60,7 +60,9 @@ The encoder steps are `train`, `embed`, `evaluate`, `grading-pack` and `grade`. 
 
 `uv run ghostline serve` opens the viewer. `viewer/AGENT.md` has its setup, and made-up games to try it without the data.
 
-`GHOSTLINE_LIVE=1 uv run pytest tests/test_ask_live.py -s` checks how well sentences are read. It costs money, so it is off by default.
+Sentences use the story search, set by `[ask].search`. `docs/how_story_search_works.md` explains it. `--search labels` uses the older one.
+
+`GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` checks how well sentences are read, and `tests/test_ask_live.py` does so for the older search. They cost money, so they are off by default.
 
 Leave out `--series` to run on everything. Run on 20 series first.
 
