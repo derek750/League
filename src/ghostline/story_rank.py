@@ -171,14 +171,14 @@ class Embeddings:
     def fit(self, drawings: list[Sketch], rows: np.ndarray, view: int) -> np.ndarray:
         if not len(rows):
             return np.zeros(0, np.float32)
-        best = np.full(len(rows), -np.inf, np.float32)
-        usual = np.full(len(self.reference), -np.inf, np.float32)
-        for s in drawings:
-            query, start = self._encode(s)
-            best = np.maximum(best, self._likeness(query, rows - start, view))
-            for v in (0, 1):
-                mine = self.reference[:, 1] == v
-                usual[mine] = np.maximum(usual[mine], self._likeness(query, self.reference[mine, 0], v))
+        by_start = {}  # drawings of one length look at the same windows, so those are read once
+        for query, start in map(self._encode, drawings):
+            by_start.setdefault(start, []).append(query)
+        best = np.max([self._likeness(some, rows - start, view) for start, some in by_start.items()], axis=0)
+        usual, queries = np.zeros(len(self.reference), np.float32), sum(by_start.values(), [])
+        for v in (0, 1):
+            mine = self.reference[:, 1] == v
+            usual[mine] = self._likeness(queries, self.reference[mine, 0], v)
         fitted = value(best, usual)
         fitted[~np.isfinite(best)] = 0  # too near the start or end of a game for a whole window
         return fitted
@@ -192,15 +192,15 @@ class Embeddings:
         i = min(fits, key=lambda i: abs(starts[i] - (model.seconds - s.seconds) / 2))
         return Query(q.z[:, i : i + 1], q.starts[:, i : i + 1], q.fits, q.drawn), starts[i]
 
-    def _likeness(self, q: Query, windows: np.ndarray, view: int) -> np.ndarray:
+    def _likeness(self, queries: list[Query], windows: np.ndarray, view: int) -> np.ndarray:
+        """The best cosine of any of the drawings with each window. Minus infinity where there is no window."""
         out = np.full(len(windows), -np.inf, np.float32)
         place = self.vectors.place[np.maximum(windows, 0)]
         known = np.flatnonzero((place >= 0) & (windows >= 0))
         self.vectors.fill(place[known], view)
-        for first in range(0, len(known), 65536):
-            some = known[first : first + 65536]
-            z = torch.from_numpy(self.vectors.kept[place[some], view].astype(np.float32)).to(device())
-            out[some] = match(q, z)[0].cpu().numpy()
+        for some in np.array_split(known, len(known) // 16384 + 1):
+            z = torch.from_numpy(self.vectors.kept[place[some], view]).to(device()).float()
+            out[some] = torch.stack([match(q, z)[0] for q in queries]).amax(0).cpu().numpy()
         return out
 
 

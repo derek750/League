@@ -22,11 +22,12 @@ from ghostline.roles import ROLES
 from ghostline.story_search import Found, Stories
 from ghostline.tactic_facts import _events
 from ghostline.tactic_review import LANES, _champions, interval, situation
-from ghostline.windows import folder
+from ghostline.windows import MISSING, Timeline, folder
 
 RANKINGS = ("embeddings", "distances", "shuffled")
 WORTH = {"useful": 1.0, "partly": 0.5, "not": 0.0, "unsure": None}  # unsure is left out of the score
 ENOUGH = 30  # with fewer plays than this in the validation games, the training games are searched too
+UNSEEN = 120  # seconds after a clip to look for the next sighting of a player
 LONGEST = 420  # seconds of one clip. Only a runaway one is cut
 LEAD = 0.10  # how much better a ranking must be to be chosen. Fixed before any answers
 CENTRE = (0.5, 0.5)
@@ -67,15 +68,38 @@ def pick(stories: Stories, rankers: dict, wanted: dict[str, tuple[str, st.Story]
     return out
 
 
+def dead(timeline: Timeline, kills: list[tuple[int, int]], rows: slice, last: int) -> np.ndarray:
+    """[rows, 10] who is dead. Only a sighting says so, and for 42% of the time the feed shows nobody.
+
+    Someone unseen is dead if they were last known dead, or were killed since, and are still dead when next seen.
+    """
+    longer = slice(rows.start, min(rows.stop + UNSEEN, last + 1))
+    seen, alive = timeline.state[longer] != MISSING, timeline.alive[longer]
+    killed = np.zeros_like(seen)
+    for row, slot in kills:
+        killed[row - rows.start, slot] = True
+    out, still = seen & ~alive, np.zeros_like(seen)
+    after = np.zeros(10, bool)
+    for t in reversed(range(len(seen))):
+        after = np.where(seen[t], ~alive[t], after)
+        still[t] = after
+    before = np.zeros(10, bool)
+    for t in range(len(seen)):
+        before = np.where(seen[t], ~alive[t], before | killed[t])
+        out[t] |= ~seen[t] & before & still[t]
+    return out[: rows.stop - rows.start]
+
+
 def moment(entry: dict, stories: Stories, acts: pl.DataFrame, champions: list[str | None], first: int, last: int) -> dict:
     """What the page may show. Never team or player names, the ranking, or how the sentence was read."""
     lead, side, states = config.load()["story"]["clip_lead_s"], entry["view"], stories.states
     end = min(entry["end"] + lead, last)
     start = max(entry["start"] - lead, 0, end - LONGEST)
     rows, slots = slice(first + start, first + end + 1), (np.arange(10) + side * 5) % 10
+    kills = acts.filter(pl.col("kind") == "kill", pl.col("row").is_between(rows.start, rows.stop - 1)).select("row", "slot").rows()
     events = [
         (row - first, f"{'Our' if slot // 5 == side else 'Enemy'} {ROLES[slot % 5]} died")
-        for row, slot in acts.filter(pl.col("kind") == "kill", pl.col("row").is_between(rows.start, rows.stop - 1)).select("row", "slot").iter_rows()
+        for row, slot in kills
     ]
     for i, kind in enumerate(gamestate.TAKEN):
         for team, who in ((side, "We"), (1 - side, "They")):
@@ -85,7 +109,7 @@ def moment(entry: dict, stories: Stories, acts: pl.DataFrame, champions: list[st
     return {
         "id": entry["id"], "sentence": entry["sentence"], "start": start,
         "frames": clip(stories.timeline, first + start, side, CENTRE, end - start),
-        "dead": [np.flatnonzero(~alive).tolist() for alive in stories.timeline.alive[rows][:, slots]],
+        "dead": [np.flatnonzero(who).tolist() for who in dead(stories.timeline, kills, rows, first + last)[:, slots]],
         "events": sorted(events), "state": situation(states, first + start, side), "champions": [champions[s] for s in slots],
     }  # fmt: skip
 

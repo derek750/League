@@ -66,7 +66,9 @@ needs a rethink. Partly useful counts as half.
 | Facts against the cleaned events, for the example on training and validation games | 147 plays found, all real trades of dragon for Baron with the right teams |
 | Distances against the simple search | Same costs on random positions with gaps and deaths, from both sides |
 | Following a play, sides swapped, order, limits, game ends, missing positions | Pass, on made-up games |
-| The page | Marking, saving, going back and drawing all moments work in Chrome |
+| Vectors on disk | 3,000 random ones embedded again match the stored ones |
+| Time on this PC, once its windows are embedded | About 6 s over all games for a story with facts. 1 to 3 s over validation games. Loading takes 4 s |
+| The page | Marking and drawing all 110 moments work in Chrome |
 | Reading sentences with the real model | **Not run.** It needs a key: `GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` |
 | Whether people want the results | **Not known.** Nobody has marked them |
 
@@ -74,6 +76,7 @@ needs a rethink. Partly useful counts as half.
 
 - The 10 stories were written by hand, by an AI, without looking at results. The real model may draw worse ones.
 - A drawing can't say that nobody is somewhere. `present` can, but it only ranks.
+- For 42% of the time the feed shows nobody, usually for 7 s. The page fades players out where they were last seen.
 - Extra players aren't penalised, so "three of us" can return five.
 - The encoder saw the training games. For the one sentence that uses them, that could favour it slightly.
 - Teams, champions, wards, items and reasons can't be searched. They are listed as not searched.

@@ -84,6 +84,17 @@ def test_a_moment_shows_what_happened_from_our_side():
     assert not {"found_by", "story", "game", "view"} & set(ours)
 
 
+def test_a_player_stays_dead_while_nobody_is_seen():
+    """The feed often shows nobody for a while. The jungler dies in one such gap and comes back during another."""
+    stories = world([event(320, "kill", target="r1")], hidden=[("a", 318, 325), ("a", 335, 345)])
+    stories.timeline.alive[326:335, 6] = False
+    acts = pl.DataFrame([(320, "kill", 6)], orient="row", schema=["row", "kind", "slot"])
+    entry = {"id": "r001", "sentence": "s", "game": "a", "view": 0, "start": 300, "end": 350}
+    page = sr.moment(entry, stories, acts, [None] * 10, 0, LENGTH - 1)
+    dead = [page["start"] + t for t, who in enumerate(page["dead"]) if who]
+    assert dead == list(range(320, 335)) and page["dead"][325 - page["start"]] == [6]  # then nobody knows until 346
+
+
 def test_a_clip_stays_inside_the_game_and_is_not_endless():
     assert shown(start=2, end=20)["start"] == 0
     assert len(shown(start=900, end=LENGTH - 1)["frames"]) == 104 + 1
