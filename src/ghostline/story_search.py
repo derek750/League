@@ -235,7 +235,7 @@ class _Search:
                 score += self._count(t, self.rows - slack - 1, np.minimum(end + slack, last), view) >= t.count
         for crowd in step.crowd:
             at = np.flatnonzero(ok)
-            score[at] += (1 / (1 + np.abs(self._crowd(crowd, view, at, end[at]) - crowd.number))).astype(np.float32)
+            score[at] += (1 / (1 + np.abs(self._crowd(crowd, step, view, at, end[at]) - crowd.number))).astype(np.float32)
         for f in step.fighting:
             at, half = np.flatnonzero(ok), c["fight_half"]
             hurt = self._hurt(f, step, at, end[at], view)
@@ -303,13 +303,23 @@ class _Search:
         total = self.stories.hurt.around(*_spot(f.near, view), c["fight_reach"])
         return total[self.source[until] // damage.STEP + 1] - total[self.source[first] // damage.STEP]
 
-    def _crowd(self, c: Crowd, view: int, at: np.ndarray, end: np.ndarray) -> np.ndarray:
-        """How many of a team were alive and there, on average from `at` to `end`."""
+    def _crowd(self, c: Crowd, step: Step, view: int, at: np.ndarray, end: np.ndarray) -> np.ndarray:
+        """How many of a team were there on average during a step from `at` to `end`, or the fewest alive at once.
+
+        For something taken without a drawing, who is alive is read from before it, like the fighting. Someone may
+        have died and come back in time.
+        """
         key = c.model_dump_json(exclude={"number"}), view
         if key not in self.counted:  # every result asks again
-            self.counted[key] = np.concatenate([[0.0], np.cumsum(self._count_crowd(c, view), dtype=np.float64)])
-        first, until = self.source[at] // damage.STEP, self.source[end] // damage.STEP + 1
-        return (self.counted[key][until] - self.counted[key][first]) / (until - first)
+            count = self._count_crowd(c, view)
+            self.counted[key] = count if c.where == "alive" else np.concatenate([[0.0], np.cumsum(count, dtype=np.float64)])
+        known, until = self.counted[key], self.source[end] // damage.STEP + 1
+        if c.where == "alive":
+            before = 0 if step.drawings else config.load()["story"]["fight_before_s"]
+            first = self.source[np.maximum(at - before, self.offset[at])] // damage.STEP
+            return np.minimum.reduceat(np.append(known, 5), np.stack([first, until], 1).ravel())[::2] if len(at) else np.zeros(0)
+        first = self.source[at] // damage.STEP
+        return (known[until] - known[first]) / (until - first)
 
     def _count_crowd(self, c: Crowd, view: int) -> np.ndarray:
         """The same at each step of STEP seconds, over the original rows. Someone further away counts for less, without an edge."""
@@ -410,8 +420,8 @@ class _Search:
                 for row in rows[(rows >= max(at - slack, first)) & (rows <= until + slack)].tolist():
                     lines.append((row, f"{WHO['us' if t[1] == view else 'them']} {TAKES[t[0]]}"))
             for c in step.crowd:
-                (number,) = self._crowd(c, view, np.array([at]), np.array([until]))
-                who = f"{number:.1f} of {c.who}" if c.role is None else f"{number:.0%} of the time, {'our' if c.who == 'us' else 'their'} {PLAYER[c.role]}"
+                (number,) = self._crowd(c, step, view, np.array([at]), np.array([until]))
+                who = f"At least {number:.0f} of {c.who}" if c.where == "alive" and c.role is None else f"{number:.1f} of {c.who}" if c.role is None else f"{number:.0%} of the time, {'our' if c.who == 'us' else 'their'} {PLAYER[c.role]}"
                 lines.append((at, f"{who} {where_words(c)}"))
             for f in step.fighting:
                 (hurt,) = self._hurt(f, step, np.array([at]), np.array([until]), view)

@@ -280,12 +280,12 @@ def crowd(who, number, where="near", near=PIT, role=None):
     return {"who": who, "role": role, "where": where, "near": spot, "number": number}
 
 
-def dragons_with(asked, walks=(), dead=()):
+def dragons_with(asked, walks=(), dead=(), when=(380, 420)):
     """The score each game's dragon at 400 gets for how many players were somewhere. dead is (game's place, players)."""
     alive = np.ones((2 * (LENGTH + PAD), 10), bool)
     for game, players in dead:
         first = game * (LENGTH + PAD)
-        alive[first + 380 : first + 420, players] = False
+        alive[first + when[0] : first + when[1], players] = False
     events = [event(400, "dragon", "B")]
     found = find(world(events, events, walks=walks, alive=alive), tell(step(taken=[took("dragon")], crowd=[asked])))
     assert len(found) == 2  # it never removes a play
@@ -311,6 +311,11 @@ def test_enemies_kept_busy_fit_better_than_dead_ones():
     assert dragons_with(crowd("them", 5, "alive"), dead=[(1, [5, 6, 7])]) == [1, 0.25]
 
 
+def test_a_fight_won_just_before_counts_even_if_everyone_is_back():
+    assert dragons_with(crowd("them", 5, "alive"), dead=[(1, [5, 6, 7, 8])], when=(360, 390)) == pytest.approx([1, 0.2])
+    assert dragons_with(crowd("them", 5, "alive"), dead=[(1, [5, 6, 7, 8])], when=(300, 340)) == [1, 1]
+
+
 def test_a_group_counts_wherever_it_stands():
     walks = [("a", 1, [0, 1, 2, 3], 300, 500, MID), ("b", 1, [0], 300, 500, MID), ("b", 1, [1], 300, 500, PIT), ("b", 1, [2], 300, 500, BARON)]
     grouped, spread = dragons_with(crowd("them", 4, "together"), walks)
@@ -327,7 +332,7 @@ def test_a_result_says_how_many_were_there():
     asked = step(taken=[took("dragon")], crowd=[crowd("us", 4), crowd("them", 5, "alive"), crowd("us", 0, role="jungle")])
     (found,) = find(world(events, walks=FOUR_AND_THREE), tell(asked))
     told = "\n".join(found.steps)
-    assert "4.0 of us near the dragon pit" in told and "5.0 of them alive" in told and "our jungler" in told
+    assert "4.0 of us near the dragon pit" in told and "At least 5 of them alive" in told and "our jungler" in told
     assert "4 of us near the dragon pit, 5 of them alive, our jungler not near the dragon pit" in st.describe(tell(asked))
 
 

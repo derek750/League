@@ -30,7 +30,8 @@ A coach's words become facts and drawings, and each game is followed forward to 
 
 A story can ask how many **living** players of a team are near a place, together in one group anywhere, or alive at all.
 The closer a play comes to the number, the higher it ranks. Nothing is removed. A player further from the place counts
-for less, without an edge, and half at 15% of the map.
+for less, without an edge, and half at 15% of the map. Alive means the fewest alive at once. For something taken it is
+read from 45 s before, so a fight won just before counts even if everyone is back.
 
 | Words | What is asked for |
 |---|---|
@@ -109,12 +110,12 @@ less useful one this often. 50% is chance:
 
 | Distances | Before | With the counts |
 |---|---|---|
-| All six sentences that changed, 228 pairs | 65% | 72% |
+| All six sentences that changed, 228 pairs | 65% | 71% |
 | Early dragon setup | 73% | 78% |
-| Pull them bot | 41% | 52% |
+| Pull them bot | 41% | 44% |
 | Four-man dive | 80% | 80% |
 | Dance around Baron | 65% | 73% |
-| Catch someone, 14 pairs | 50% | 29% |
+| Catch someone, 14 pairs | 50% | 43% |
 | They group mid | 78% | 90% |
 
 "Catch someone" went down because the clips marked useful there were won teamfights, the best on offer. The person said
@@ -122,9 +123,9 @@ none was a catch. These marks also led to the change, so only new marks can show
 
 | Top 10 in validation games | Before | With the counts |
 |---|---|---|
-| Pull them bot: enemies we killed, from a minute before the play | 3.0 | 1.2 |
+| Pull them bot: enemies we killed during the play | 2.8 | 0.9 |
 | Pull them bot: enemies alive when we take Baron | 4.3 | 4.8 |
-| Catch someone: plays with exactly one enemy dead at Baron | 3 | 7 |
+| Catch someone: enemies we killed during the play | 2.2 | 1.5 |
 | Four-man dive: how many of us were at the tower | 2.8 | 3.2 |
 
 ### Checked on 29 December 2026

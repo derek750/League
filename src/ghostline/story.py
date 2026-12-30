@@ -73,7 +73,7 @@ class Crowd(_Strict):
 
     who: Literal["us", "them"]
     role: Literal["top", "jungle", "mid", "bot", "support"] | None = Field(description="Count only this player. Null for the whole team")
-    where: Literal["alive", "together", "near"] = Field(description="alive is anywhere on the map, together is the largest group, wherever it is")
+    where: Literal["alive", "together", "near"] = Field(description="alive is the fewest alive at once, together is the largest group, wherever it is")
     near: Point | None = Field(description="The place, only for near. Otherwise null")
     number: int = Field(description="0 to 5")
 
