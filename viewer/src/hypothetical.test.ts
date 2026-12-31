@@ -56,7 +56,7 @@ function fixture() {
   return {
     game: { id: "made-up", patch: "16.4" }, stats_patch: "16.4", view: 0, start: 900, end: 902,
     players: [{ team: "us", role: "bot", champion: "Ashe", base }, { team: "them", role: "bot", champion: "Jinx", base }],
-    tracks: [0.8, 0.2].map((u) => ({ u: [u, 0.99], v: [0.3, 0.99], source: [1, 1], alive: [true, true] })),
+    tracks: [0.8, 0.2].map((u) => ({ u: [u, 0.99], v: [0.3, 0.99], source: [1, 1], alive: [true, true], respawns: [] })),
     us: { side: "blue" }, them: { side: "red" }, buildings: [{ id: "red-tower-bot-outer", u: 0.81, v: 0.3, down: [] }],
     hud: [{ t: 900, players: [{ level: 1 }, { level: 1 }] }, { t: 901, players: [{ level: 18 }, { level: 18 }] }],
     events: [{ t: 901, kind: "herald" }, { t: 901, kind: "plate", u: 0.81, v: 0.3 }],
@@ -91,7 +91,13 @@ test("a follow-up changes timing on the same actor without re-reading future sig
   expect(original.orders.get(0)?.delay).toBe(2);
   expect(revised.orders.get(0)?.lane).toBe("bot");
   clip.tracks[0].source[0] = 2;
-  expect(() => project(clip, 900, revised)).toThrow(/observed/);
+  const pending = project(clip, 900, revised);
+  expect(pending.unplaced).toEqual([0]);
+  expect(pending.reports).toEqual([]);
+  const manual = project(clip, 900, revised, new Map([[0, { u: 0.4, v: 0.2 }]]));
+  expect(manual.unplaced).toEqual([]);
+  expect(manual.scene.players[0].path[0]).toMatchObject({ u: 0.4, v: 0.2 });
+  expect(manual.warnings.join(" ")).toMatch(/manual start/);
 });
 
 test("reject ambiguous actors, maintain a local pin and check Herald availability at the fork", () => {
@@ -121,4 +127,24 @@ test("an order crossing 14:00 cannot pay a 2025 plate after expiration", () => {
   const hits = attacks(outerAt(839, true), attackers, 839, 3, 4020, 0);
   expect(hits.gold).toBe(0);
   expect(hits.hp).toBeLessThan(4000);
+});
+
+test("branches reuse recent sightings without reading future positions or crossing deaths", () => {
+  const clip = fixture();
+  const plan = revise(clip, newPlan(), { orders: [{ ...order, target: "lane", lane: "mid" }], seconds: null, question: null, lookup: null }, null);
+  const track = clip.tracks[0];
+  for (const source of [0, 2]) {
+    track.source[1] = source;
+    const result = project(clip, 901, plan);
+    expect(result.scene.players[0].path[0]).toMatchObject({ u: 0.8, v: 0.3 });
+    expect(result.warnings.join(" ")).toMatch(/last seen 1s/);
+  }
+  track.alive[1] = false;
+  expect(project(clip, 901, plan).unplaced).toEqual([0]);
+  track.alive[1] = true;
+  track.respawns.push(1);
+  expect(project(clip, 901, plan).unplaced).toEqual([0]);
+  track.respawns = [];
+  clip.end = 906;
+  expect(project(clip, 906, plan).unplaced).toEqual([0]);
 });

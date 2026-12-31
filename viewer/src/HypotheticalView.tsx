@@ -15,6 +15,7 @@ import { useKeys } from "./useKeys";
 import "./hypothetical.css";
 
 type Props = {
+  host: HTMLElement | null;
   clip: Clip; opening: Turn | null; conversation: ChatLog; at: number; layers: Layers; art: boolean; controls: ReactNode;
   close: () => void; keep: (scene: Scene) => void;
 };
@@ -26,7 +27,7 @@ const destinations: [Instruction["target"], Instruction["lane"], string][] = [
   ["base", null, "Base"], ["hold", null, "Hold"], ["pin", null, "Map pin"],
 ];
 
-export function Hypothetical({ clip, opening, conversation, at, layers, art, controls, close, keep }: Props) {
+export function Hypothetical({ host, clip, opening, conversation, at, layers, art, controls, close, keep }: Props) {
   const [history, setHistory] = useState<Turn[]>(() => opening ? [opening] : []);
   const [pin, setPin] = useState<Spot | null>(null);
   const [problem, setProblem] = useState("");
@@ -34,7 +35,10 @@ export function Hypothetical({ clip, opening, conversation, at, layers, art, con
   const [slot, setSlot] = useState(0);
   const [destination, setDestination] = useState(0);
   const plan = useMemo(() => history.at(-1)?.plan ?? newPlan(), [history]);
-  const branch = useMemo(() => project(clip, at, plan), [clip, at, plan]);
+  const [starts, setStarts] = useState(new Map<number, Spot>());
+  const branch = useMemo(() => project(clip, at, plan, starts), [clip, at, plan, starts]);
+  const unplaced = branch.unplaced[0];
+  const placement = unplaced == null ? "" : clip.players[unplaced].champion + " needs a start. Click the right map to place them at " + clock(at) + ". This assumes they are alive.";
   const player = usePlayer(0, plan.seconds);
   useKeys(player);
   const now = at + player.t;
@@ -57,7 +61,7 @@ export function Hypothetical({ clip, opening, conversation, at, layers, art, con
   const apply = (text: string, intent: Parameters<typeof revise>[2]) => {
     const next = revise(clip, plan, intent, pin);
     // Reject the entire edit if one order is impossible.
-    project(clip, at, next);
+    project(clip, at, next, starts);
     setHistory([...history, { text, plan: next }]);
     setProblem("");
   };
@@ -86,10 +90,12 @@ export function Hypothetical({ clip, opening, conversation, at, layers, art, con
         <span className="gap" />
         <button disabled={busy || !history.length} onClick={() => {
           rewind();
-          setHistory(history.slice(0, -1));
+          const earlier = history.slice(0, -1);
+          setHistory(earlier);
+          setStarts(new Map([...starts].filter(([i]) => earlier.at(-1)?.plan.orders.has(i))));
           setProblem("");
         }}>Undo order</button>
-        <button className="main" disabled={busy || !history.length} onClick={() => keep(branch.scene)}>Use as editable scene</button>
+        <button className="main" disabled={busy || !!placement || !history.length} onClick={() => keep(branch.scene)}>Use as editable scene</button>
       </header>
       <div className="fork-layout">
         <div className="fork-maps">
@@ -100,6 +106,18 @@ export function Hypothetical({ clip, opening, conversation, at, layers, art, con
           <section>
             <h2>Hypothetical <time>+{player.t.toFixed(1)}s</time></h2>
             <MapView picture={picture} art={art} panning={false} cursor="crosshair" onTap={(spot) => {
+              if (unplaced != null) {
+                rewind();
+                const next = new Map(starts).set(unplaced, spot);
+                try {
+                  project(clip, at, plan, next);
+                  setStarts(next);
+                  setProblem("");
+                } catch (e) {
+                  setProblem(e instanceof Error ? e.message : "Check the destination.");
+                }
+                return;
+              }
               setPin(spot);
               setDestination(destinations.length - 1);
             }} />
@@ -108,24 +126,27 @@ export function Hypothetical({ clip, opening, conversation, at, layers, art, con
         <aside>
 
           <p className="sub">Frozen at {clock(at)} · {plan.seconds}s plan. Unassigned players hold.</p>
-          {!!missing && <p className="sub">{missing} missing or dead at the fork. Only live observations are placed.</p>}
+          {placement && <p className="place-start" role="status">{placement}</p>}
+          {[...starts.keys()].filter((i) => plan.orders.has(i)).map((i) =>
+            <button key={i} onClick={() => {
+              rewind();
+              const next = new Map(starts);
+              next.delete(i);
+              setStarts(next);
+            }}>Reposition {clip.players[i].champion}</button>)}
+          {!!missing && <p className="sub">{missing} missing or dead at the fork.</p>}
           {earnings.length > 1 && <section className="forecast">
             <h2>Projected local gold</h2>
             <p>Blue +{objectiveGold("blue")}g · Red +{objectiveGold("red")}g</p>
             <p className="sub">Plates and listed last hits. Farm and later objective use excluded.</p>
           </section>}
-          {history.length > 1 && <details>
-            <summary>Earlier messages ({history.length - 1})</summary>
-            {history.slice(0, -1).map(({ text }, index) => <p className="coach-order" key={index}>{text}</p>)}
-          </details>}
-          {history.length > 0 && <p className="coach-order">{history.at(-1)!.text}</p>}
           {branch.lines.map((line) => <p key={line}>{line}</p>)}
           {branch.warnings.map((line) => <p className="sub" key={line}>{line}</p>)}
-          <ReplayChat clip={clip} now={Math.min(clip.end, Math.floor(now))}
+          <ReplayChat branchNote={placement || branch.lines.join("\n")} host={host} clip={clip} now={Math.min(clip.end, Math.floor(now))}
             scene={{ from: at, to: at + plan.seconds }} log={conversation} onPending={setBusy}
             pause={() => { if (player.playing) player.toggle(); }} seek={(t) => player.seek(t - at)}
             order={(text, intent) => { apply(text, intent); rewind(); }}
-            projection={[...branch.lines, ...branch.reports.map((r) => r.missing ? r.name + " · damage unknown" :
+            projection={placement ? [placement] : [...branch.lines, ...branch.warnings, ...branch.reports.map((r) => r.missing ? r.name + " · damage unknown" :
               r.name + " · " + Math.round(r.opening - r.hp) + " estimated damage, " + Math.ceil(r.hp) +
               " HP left, " + r.gold + "g projected over " + plan.seconds + "s.")]} />
           {problem && <p role="alert">{problem}</p>}

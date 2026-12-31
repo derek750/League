@@ -17,6 +17,7 @@ import { SceneTeam } from "./SceneTeam";
 import { useKeys } from "./useKeys";
 
 type Props = CampControls & {
+  chatHost: HTMLElement | null; showChat: () => void;
   source: Clip | null; showDrawings: () => void;
   scene: Scene; buildings: Building[]; layers: Layers; art: boolean; vision: Team | null; controls: ReactNode;
   canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void;
@@ -24,7 +25,7 @@ type Props = CampControls & {
   change: (scene: Scene, again?: boolean) => void;
 };
 
-export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
+export function SceneView({ chatHost, showChat, scene, source, showDrawings, cleared, onCamp, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
   const conversation = useChatLog();
   const [opening, setOpening] = useState<{ text: string; plan: Plan } | null>(null);
   const [frozen, setFrozen] = useState<number | null>(null);
@@ -75,7 +76,7 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
   };
 
   if (frozen !== null && source) {
-    return <Hypothetical clip={source} at={frozen} opening={opening} conversation={conversation} layers={layers} art={art} controls={controls}
+    return <Hypothetical host={chatHost} clip={source} at={frozen} opening={opening} conversation={conversation} layers={layers} art={art} controls={controls}
       close={() => { setFrozen(null); setOpening(null); }} keep={(draft) => {
         change({ ...draft, name: scene.name + " · Hypothetical" });
         player.seek(0);
@@ -85,6 +86,7 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
   }
   const create = () => {
     if (player.playing) player.toggle();
+    showChat();
     setFrozen(second);
   };
   return (
@@ -111,13 +113,13 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
         </aside>
         <MapView picture={picture} art={art} panning={!drawing || !layers.marks} cursor="crosshair" onGesture={onGesture} onTap={tapCamp} />
         <aside>
-          {replay && <ReplayChat clip={replay} now={second} scene={{ from: start, to: start + scene.seconds }}
+          {source && <ReplayChat host={chatHost} clip={source} now={Math.min(second, source.end)} scene={{ from: start, to: start + scene.seconds }}
             log={conversation} pause={() => { if (player.playing) player.toggle(); }}
             seek={(time) => player.seek(time - start)}
             order={(text, intent, at) => {
               if (player.playing) player.toggle();
-              const plan = revise(replay, newPlan(), intent, null);
-              project(replay, at, plan);
+              const plan = revise(source, newPlan(), intent, null);
+              project(source, at, plan);
               setOpening({ text, plan });
               setFrozen(at);
             }} />}

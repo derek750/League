@@ -465,3 +465,5 @@ live translation checks skipped.
 
 - The coach wanted factual questions, play analysis and hypothetical edits in one conversation. AI added local replay lookups and follow-ups, with explicit confirmation for scenario changes.
 - Tested recorded income, missing sightings, follow-ups, play comparisons and preview questions on fictional fixtures. Mocked the remote interpreter and checked that lookups cannot edit orders.
+
+- Moved replay chat to the left Analyze panel. A missing position now prompts for placement on the hypothetical map when a recent live sighting is unavailable. Tested gaps, life changes and manual starts using invented tracks.

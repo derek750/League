@@ -55,17 +55,38 @@ export function revise(clip: Clip, old: Plan, intent: Intent, pin: Spot | null):
   return plan;
 }
 
-export function freeze(clip: Clip, at: number) {
+// Branches only see observations up to the cursor. Replay interpolation can
+// depend on a future sighting, so use a bounded, labelled last sighting instead.
+const MAX_START_AGE = 5;
+
+function lastLive(track: Clip["tracks"][number], frame: number) {
+  for (let i = frame; i >= Math.max(0, frame - MAX_START_AGE); i--) {
+    if (track.alive[i] === false) break;
+    const u = track.u[i], v = track.v[i];
+    if (track.source[i] === OBSERVED && track.alive[i] && u != null && v != null) {
+      return { u, v, age: frame - i };
+    }
+    if (track.respawns.includes(i)) break;
+  }
+  return null;
+}
+
+export function freeze(clip: Clip, at: number, starts: ReadonlyMap<number, Spot> = new Map()) {
   const frame = at - clip.start;
   if (!Number.isInteger(frame) || frame < 0 || at > clip.end) throw new Error("Choose a recorded second.");
+  const assumptions = new Map<number, string>();
   const players = clip.players.flatMap((who, slot): ScenePlayer[] => {
-    const track = clip.tracks[slot];
-    const u = track.u[frame], v = track.v[frame];
-    if (track.source[frame] !== OBSERVED || !track.alive[frame] || u == null || v == null) return [];
+    const start = starts.get(slot);
+    const live = lastLive(clip.tracks[slot], frame);
+    const position = start ?? live;
+    if (!position) return [];
+    const { u, v } = position;
+    if (start) assumptions.set(slot, "manual start, assumed alive");
+    else if (live?.age) assumptions.set(slot, "last seen " + live.age + "s earlier");
     return [{ id: String(slot), team: who.team, role: who.role, champion: who.champion, hidden: false, path: [{ t: 0, u, v, gap: false }] }];
   });
   return {
-    ...emptyScene(), players, seconds: 45, name: "Hypothetical",
+    ...emptyScene(), assumptions, players, seconds: 45, name: "Hypothetical",
     buildings_down: clip.buildings.filter((b) => isDown(b.down, at)).map((b) => asBlue(b.id, clip.view)),
     origin: { game_id: clip.game.id, start: at, view: clip.view },
   };
@@ -115,8 +136,8 @@ function targetAt(clip: Clip, at: number, slot: number, step: Order): Target | n
   return { name, ...pit, stats, hp: stats.max, note: "Estimated level " + stats.level + " at spawn · full HP assumed" };
 }
 
-export function project(clip: Clip, at: number, plan: Plan) {
-  const snapshot = freeze(clip, at);
+export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap<number, Spot>) {
+  const { assumptions, ...snapshot } = freeze(clip, at, starts);
   const groups = new Map<string, { target: Target; attackers: Attacker[]; missing: boolean; team: string; override: number | null }>();
   const warnings = new Set<string>();
   const contested = new Set<string>();
@@ -125,7 +146,12 @@ export function project(clip: Clip, at: number, plan: Plan) {
   const players = snapshot.players.map((player) => {
     const slot = Number(player.id);
     const order = plan.orders.get(slot);
-    if (!order) return player;
+    const assumption = assumptions.get(slot);
+    if (!order) {
+      if (assumption) warnings.add(player.champion + " · " + assumption + ". Assumed to hold.");
+      return player;
+    }
+    if (assumption) warnings.add(player.champion + " · " + assumption + ". Route and timing are estimates.");
     const target = targetAt(clip, at, slot, order);
     if (!target) {
       lines.push(player.champion + " · hold");
@@ -163,9 +189,9 @@ export function project(clip: Clip, at: number, plan: Plan) {
     }
     return { ...player, path };
   });
-  for (const slot of plan.orders.keys()) {
-    if (!players.some((p) => p.id === String(slot))) throw new Error(clip.players[slot].champion + " has no live observed position. Choose another moment.");
-  }
+  const unplaced = [...plan.orders.keys()].filter((slot) => !players.some((p) => p.id === String(slot)));
+  // An absent attacker could change the payout or contest an objective.
+  if (unplaced.length) groups.clear();
   if (!rules) warnings.add("Objective stats unavailable for this patch. Movement only.");
   if (clip.stats_patch && clip.game.patch && clip.stats_patch.split(".").slice(0, 2).join(".") !== clip.game.patch.split(".").slice(0, 2).join(".")) {
     warnings.add("Champion estimates use a different data patch. See stats version below.");
@@ -186,5 +212,5 @@ export function project(clip: Clip, at: number, plan: Plan) {
     return { ...result, id: target.id, missing, name: target.name, health, team, note: override ? "Coach starting HP" : target.note };
   });
   const scene: Scene = { ...snapshot, players, seconds: plan.seconds };
-  return { scene, lines, reports, warnings: [...warnings] };
+  return { scene, lines, reports, unplaced, warnings: [...warnings] };
 }

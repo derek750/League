@@ -7,10 +7,13 @@ export function localOrders(clip: Clip, sentence: string): ScenarioIntent | null
   const text = sentence.toLowerCase().trim().replace(/[?.!]+$/, "");
   if (/\b(what|how|who|where|when|why)\b/.test(text) && !/^what (?:if|happens if)\b/.test(text)) return null;
   const who = text.replace(/^(?:what if |what happens if |suppose |simulate |send |move |have )/, "");
-  const duration = who.match(/(?:for |make (?:it|that) |duration )([1-9]\d?)\s*(?:s|seconds?)$/);
+  // "didn't fight and pushed mid" supplies one alternative movement order.
+  const direct = who.replace(/\s+(?:didn['’]?t|doesn['’]?t|did not|does not) (?:fight|join (?:the )?fight) and (?:instead )?push(?:ed|es)? (?=(?:top|mid|bot|bottom)(?: lane)?$)/, " push ")
+    .replace(/ (top|mid|bot|bottom) lane$/, " $1");
+  const duration = direct.match(/(?:for |make (?:it|that) |duration )([1-9]\d?)\s*(?:s|seconds?)$/);
   const seconds = duration ? Number(duration[1]) : null;
   if (seconds && seconds > 90) return null;
-  const rest = duration ? who.slice(0, duration.index).trim() : who;
+  const rest = duration ? direct.slice(0, duration.index).trim() : direct;
   if (!rest && seconds != null) return { lookup: null, orders: [], seconds, question: null };
   const orders: Instruction[] = [];
   for (const clause of rest.split(/\s+(?:while|meanwhile)\s+|[;,]\s*/)) {

@@ -148,3 +148,12 @@ test("a coach can inspect the hypothetical without changing orders", async () =>
   expect(reply.answer).toContain("100g projected");
   expect(reply.context.metrics).toEqual(["projection"]);
 });
+
+test("skipping a fight and pushing a lane is a single movement proposal", async () => {
+  const m = replay();
+  m.clip.players[0].champion = "Gnar";
+  const res = await dispatch("what if gnar didnt fight and pushed mid", m);
+  if (res.type !== "plan") throw new Error("Expected a movement order");
+  expect(res.intent.orders).toHaveLength(1);
+  expect(res.intent.orders[0]).toMatchObject({ actors: ["Gnar"], target: "lane", lane: "mid" });
+});

@@ -6,7 +6,7 @@ Pause and choose **Analyze**. Ask “How much gold does Red mid get here?” to 
 
 Gold gained uses the change in total earned gold. Wallet questions use unspent gold. A lane filter such as “while in mid” counts changes when the champion was observed alive in that lane. Missing positions are reported separately. Payments can include passive and shared income. The feed cannot identify gold from individual last hits.
 
-For a change, ask “What if Blue mid goes top?” and confirm **Create hypothetical**, or start a preview manually. The left map follows the recording. The right starts with live sightings at that second. Unassigned players hold. Both maps share a clock, and each chat edit rewinds the branch to the same frozen starting point.
+For a change, ask “What if Blue mid goes top?” and confirm **Create hypothetical**, or start a preview manually. The left map follows the recording. The right uses current positions or the last live sighting within five seconds. The preview labels earlier sightings and stops at deaths and respawns. If a requested player is missing, click the right map to choose an assumed live start. You can reposition them before saving. The preview waits for all requested starts before showing objective forecasts. Unassigned players hold. Both maps share a clock, and each chat edit rewinds the branch to the same frozen starting point.
 
 - “What if Blue jungle and mid take dragon while Red top pushes the top outer?”
 - “Have mid leave five seconds later.”
