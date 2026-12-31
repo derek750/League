@@ -10,6 +10,9 @@ export type Building = Schemas["Building"];
 export type MinionRules = Schemas["MinionRules"];
 export type GameSummary = Schemas["GameSummary"];
 export type Moment = Schemas["Moment"];
+export type ContextMatch = Schemas["ContextMatch"];
+export type ContextAnswer = Schemas["SearchFromHereAnswer"];
+export type ContextRequest = Schemas["SearchFromHereRequest"];
 export type Answer = Schemas["Answer"];
 export type Health = Schemas["Health"];
 export type SceneSummary = Schemas["SceneSummary"];
@@ -51,6 +54,7 @@ export const api = {
   game: (id: string, view: View = 0) => call<Clip>(`/games/${encodeURIComponent(id)}/clip?view=${view}`),
   search: (scene: Scene, method: Method, otherGames: boolean) => call<Moment[]>("/search", "POST", { scene, method, other_games: otherGames }),
   interpret: (text: string) => call<Schemas["ScenarioIntent"]>("/analyze/interpret", "POST", { text }),
+  fromHere: (request: ContextRequest) => call<ContextAnswer>("/search-from-here", "POST", request),
   ask: (text: string) => call<Answer>("/ask", "POST", { text }),
   scenes: () => call<SceneSummary[]>("/scenes"),
   scene: (id: string) => call<SavedScene>(`/scenes/${id}`),

@@ -1,4 +1,5 @@
 import { loadNavigation, navigationAt, navigationSeason, type NavigationPack } from "./map/navigation";
+import { SearchFromHere } from "./SearchFromHere";
 import { ReplayChat, useChatLog } from "./ReplayChat";
 import { newPlan, project, revise, type Plan } from "./hypothetical";
 import { Hypothetical } from "./HypotheticalView";
@@ -42,12 +43,13 @@ export function SceneView({ chatHost, showChat, scene, source, showDrawings, cle
   }, [season]);
   const activeNavigation = navigation?.season === season ? navigation : null;
   const [opening, setOpening] = useState<{ text: string; plan: Plan } | null>(null);
+  const [searchAt, setSearchAt] = useState<number | null>(null);
   const [frozen, setFrozen] = useState<number | null>(null);
   const player = usePlayer(0, scene.seconds);
   const [drawing, setDrawing] = useState(true);
   const stroke = useRef<{ before: Scene; points: Mark["points"] } | null>(null);
 
-  useKeys(frozen === null ? player : null, useCallback((e: KeyboardEvent) => {
+  useKeys(frozen === null && searchAt === null ? player : null, useCallback((e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       (e.shiftKey ? onRedo : onUndo)();
       return true;
@@ -89,6 +91,10 @@ export function SceneView({ chatHost, showChat, scene, source, showDrawings, cle
     change(addMark(before, { kind: "ink", points: [...points], text: "", start: player.t, end: null }), points.length > 2);
   };
 
+  if (searchAt !== null && source) {
+    return <SearchFromHere key={source.game.id} source={source} at={searchAt} defaultView={scene.origin?.view ?? source.view} vision={vision} layers={layers} art={art}
+      close={() => setSearchAt(null)} controls={controls} />;
+  }
   if (frozen !== null && source) {
     return <Hypothetical host={chatHost} clip={source} navigation={activeNavigation?.pack}
       navigationProblem={activeNavigation?.problem} at={frozen} opening={opening} conversation={conversation} layers={layers} art={art} controls={controls}
@@ -107,7 +113,8 @@ export function SceneView({ chatHost, showChat, scene, source, showDrawings, cle
   return (
     <main className="stage">
       <header className="tools">
-        {replay && <button className="main" onClick={create}>Create hypothetical</button>}
+        {replay && <button className="main" onClick={() => { if (player.playing) player.toggle(); setSearchAt(second); }}>Search from here</button>}
+        {replay && <button onClick={create}>Create hypothetical</button>}
         <button
           className="pen" aria-pressed={drawing && layers.marks}
           onClick={() => {

@@ -1,0 +1,21 @@
+.context-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; min-height: 0; flex: 1; }
+.context-form { overflow-y: auto; padding: 12px; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; }
+.context-form label, .context-form textarea, .context-form select { display: block; width: 100%; }
+.context-form form > * + *, .context-form section > * + * { margin-top: 12px; }
+.context-form article { padding: 12px 0; border-top: 1px solid var(--edge); }
+.context-form article p { margin-top: 8px; font-size: 12px; }
+.context-form [role=alert] { color: #ffc989; }
+.context-comparison { min-width: 0; min-height: 0; overflow-y: auto; }
+.context-comparison > header, .context-pane > header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.context-preview { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.context-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.context-pane { min-width: 0; }
+.context-pane > :nth-child(2) { aspect-ratio: 1; }
+.context-pane .timeline { flex-wrap: wrap; }
+.context-outcome { padding: 10px 0; }
+.context-outcome p { margin-top: 6px; }
+.context-outcome button { display: block; margin-top: 5px; }
+@media (max-width: 1200px) { .context-panes { grid-template-columns: 1fr; } .context-layout { grid-template-columns: 250px minmax(0, 1fr); } }
+
+.context-pane .timeline > button, .context-pane .timeline .tray { display: none; }
+.context-comparison > .timeline { position: sticky; bottom: 0; background: var(--panel); z-index: 2; }
