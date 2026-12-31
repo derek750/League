@@ -53,6 +53,7 @@ class Found:
     score: float | None  # 0 to 1, higher fits better. None if the story has nothing to rank by
     steps: list[str]  # "21:14 · Both teams close to dragon"
     seen: float  # share of player-time with a known position
+    starts: tuple[int, ...] = ()  # when each step starts, leaving out steps where nobody took something
 
 
 @dataclass
@@ -418,10 +419,11 @@ class _Search:
 
     def _told(self, parts: list[_Part], view: int, game: int, start: int, end: int, score: float | None) -> Found:
         """The play as a story, with the numbers it really had."""
-        first, lines, at = int(self.offsets[game]), [], start
+        first, lines, starts, at = int(self.offsets[game]), [], [], start
         top = config.load()["story"]["top_share"]
         for i, part in enumerate(parts):
             step, until = part.step, int(part.end[at])
+            starts.append(at - first)
             if step.drawings or not step.taken:
                 text = step.says
                 if part.drawn is not None:
@@ -446,7 +448,7 @@ class _Search:
         told = [f"{clock(row - first)} · {text}" for row, text in sorted(set(lines), key=lambda x: x[0])]
         told.append(f"In all we lost {lost[0]} and they lost {lost[1]}")
         seen = float((self.stories.timeline.state[self.source[start] : self.source[end] + 1] != MISSING).mean())
-        return Found(self.stories.games["game_id"][int(self.kept[game])], view, start - first, end - first, None if score is None else float(score), told, seen)
+        return Found(self.stories.games["game_id"][int(self.kept[game])], view, start - first, end - first, None if score is None else float(score), told, seen, tuple(starts))
 
 
 def load_places(n: int | str | None, games: pl.DataFrame) -> pl.DataFrame | None:

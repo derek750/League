@@ -13,7 +13,7 @@ from torch import nn
 from torch.nn import functional as nnf
 
 from ghostline import config, teacher
-from ghostline.search import Index, device
+from ghostline.search import Index, Match, device
 from ghostline.sketch import Sketch
 from ghostline.tokens import NO_ROLE, Tokenizer, Tokens, from_sketch
 from ghostline.windows import Timeline, folder
@@ -302,7 +302,12 @@ class Mixed:
         self.simple, self.learned, self.weight = simple, learned, weight
 
     def costs(self, s: Sketch) -> np.ndarray:
-        return self.simple.costs(s) + self.weight * self.learned.costs(s)
+        return self.match(s).cost
+
+    def match(self, s: Sketch) -> Match:
+        """Both costs together, and where the simple search found the play inside each window."""
+        found = self.simple.match(s)
+        return replace(found, cost=found.cost + self.weight * self.learned.costs(s))
 
 
 def load_model(n: int | None) -> Encoder:
