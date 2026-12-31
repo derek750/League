@@ -477,3 +477,12 @@ live translation checks skipped.
 - Fixed a route blocked by the turret marker sitting inside a wall. The approach now uses nearby walkable ground while measuring attack range to the turret. Added an invented regression fixture for the overlapping marker.
 
 - Made the preview show the movement speed used in each ETA. Travel uses the champion’s base speed and items at the fork even if combat stats are missing. Verified the timing and position at the end of a shorter preview with invented item data.
+
+## Search from here
+
+- The coach proposed using recorded plays to explore a different decision from a paused frame. Documented a first version that reuses story search, ranks the starting situation separately, and aligns both replays at the decision point. [Build plan](search-from-here.md)
+
+- The coach asked to run the plan and open a PR using the repository's commit standards. Built local starting-context ranking over the existing story search, a typed endpoint, recorded plate-count requirements, and an Analyze form with synchronized replay comparison.
+- Checked invented fixtures for ranking, wrong-side takes, mirroring, stale sightings, incomplete coverage, anchor alignment, plate and gold accounting, cuts, patch differences and the parser's sentence-only payload. On the 20-series library, verified the required takes in all ten returned examples for two typed objective queries; also exercised a mid-grouping query. No match excerpts left the computer.
+- Checked the complete flow in the browser on invented demo games with a fixed local parser. Both clocks advanced together and selecting another match preserved the source and sentence while resetting elapsed time. Paid interpretation and blind coaching review remain pending.
+- Final validation: 534 backend tests passed (49 opt-in checks skipped), 84 viewer tests passed, and the production build passed. The build retains its existing large-chunk warning.
