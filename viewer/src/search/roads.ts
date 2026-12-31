@@ -1,6 +1,5 @@
 /** Where a player has been, second by second, ready to draw. */
 import type { Clip, ScenePlayer } from "../api";
-import { mirrorSpot } from "../map/terrain";
 import { seenAt, trailAt, type Spot } from "../playback";
 import { px } from "./play";
 
@@ -8,13 +7,13 @@ export const enum Link { None, Seen, Guess }
 /** links[i] says how spots[i] leads to spots[i + 1]: not at all, as recorded, or filled in between two recorded places. */
 export type Road = { spots: (Spot | null)[]; links: Link[] };
 
-const kept = new WeakMap<Clip, [Road[], Road[]]>();
+const kept = new WeakMap<Clip, Road[]>();
 
-/** One road for each slot. Turned roads show the map as the real sides saw it. */
-export function roadsOf(clip: Clip, turned = false): Road[] {
-  let both = kept.get(clip);
-  if (!both) {
-    const roads = clip.tracks.map((track): Road => ({
+/** One road for each slot. */
+export function roadsOf(clip: Clip): Road[] {
+  let roads = kept.get(clip);
+  if (!roads) {
+    roads = clip.tracks.map((track): Road => ({
       spots: track.u.map((_, i) => {
         const seen = seenAt(track, i, clip.walk);
         return seen.kind === "here" ? seen.spot : null;
@@ -24,10 +23,9 @@ export function roadsOf(clip: Clip, turned = false): Road[] {
         return line ? (line.observed ? Link.Seen : Link.Guess) : Link.None;
       }),
     }));
-    both = [roads, roads.map((r) => ({ ...r, spots: r.spots.map((p) => p && mirrorSpot(p)) }))];
-    kept.set(clip, both);
+    kept.set(clip, roads);
   }
-  return both[turned ? 1 : 0];
+  return roads;
 }
 
 /** A drawn route. Its steps are points, not seconds. */

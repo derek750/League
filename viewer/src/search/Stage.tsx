@@ -11,7 +11,7 @@ import { I, Picker, roleIcon, Slider, Thing, tip } from "./bits";
 import { Board } from "./Board";
 import { gapsIn, momentId, shownPart } from "./clips";
 import { inWords, summary, timeline } from "./happened";
-import { clamp, foe, LONGEST_S, nextSeat, PERSON, SEATS, SHORTEST_S, slotsOf } from "./play";
+import { clamp, clubs, lay, LONGEST_S, nextSeat, PERSON, SEATS, SHORTEST_S, slotsOf } from "./play";
 import { fateOf } from "./figures";
 import type { Said } from "./SearchPage";
 import { useHotkeys } from "./useHotkeys";
@@ -40,15 +40,14 @@ export function Stage({ buildings, scene, said, step, watching, full, onFull, ch
   const [fresh, setFresh] = useState<string | null>(null); // the pin just drawn, which Delete takes away again
   const [hot, setHot] = useState<number | null>(null);
   const [mine, setMine] = useState(false);
-  const [turned, setTurned] = useState(false);
   const pointed = useRef<string | null>(null);
 
   const { moment = null, clip = null } = watching ?? {};
   const range = moment ? shownPart(moment) : { from: 0, to: 0 };
   const run = usePlayer(range.from, range.to);
   const first = watching ? clamp(watching.part.from - LEAD_S, range.from, range.to) : 0;
-  const real = turned && moment?.view === 1;
-  const lit = useMemo(() => slotsOf(scene), [scene]);
+  const asked = useMemo(() => lay(scene, moment?.view ?? 0).scene, [scene, moment?.view]);
+  const lit = useMemo(() => slotsOf(asked), [asked]);
   const marks = useMemo(() => (clip ? timeline(clip, range.from, range.to) : []), [clip, range.from, range.to]);
 
   // A result plays as soon as it is here, from just before the part that matches.
@@ -108,7 +107,7 @@ export function Stage({ buildings, scene, said, step, watching, full, onFull, ch
         {watching ? (
           <>
             <button className="icon" {...tip(full ? "Leave full screen" : "Back to your drawing", "Esc")} onClick={back}>{I.back}</button>
-            <Score moment={watching.moment} clip={clip} second={second} real={real} />
+            <Score moment={watching.moment} clip={clip} second={second} />
             <span className="pager">
               <button className="icon" {...tip("Previous result", "↑")} disabled={watching.index < 1} onClick={() => watching.onStep(-1)}>{I.back}</button>
               <span>{watching.index + 1}<i>/{watching.total}</i></span>
@@ -126,16 +125,16 @@ export function Stage({ buildings, scene, said, step, watching, full, onFull, ch
           </>
         )}
       </div>
-      <div className="squad" id="left">{full && clip && <Squad clip={clip} second={second} team={real ? "them" : "us"} real={real} hot={hot} onHot={setHot} />}</div>
+      <div className="squad" id="left">{full && clip && <Squad clip={clip} second={second} team="us" hot={hot} onHot={setHot} />}</div>
       <Board
         buildings={buildings} pointed={pointed} draw={{ scene, current, hint: !said, onPick: pick, onDraw: drawn, onRemove: remove }}
         watch={watching && {
-          clip, t: run.t, from: range.from, lit, life: clamp(scene.seconds, 12, 30), names: full, hot, turned: real, ghost: mine ? scene : null, full,
+          clip, t: run.t, from: range.from, lit, life: clamp(scene.seconds, 12, 30), names: full, hot, ghost: mine ? asked : null, full,
           onHot: setHot, onPress: toggle, onFull: () => onFull(!full),
         }}
       />
       <div className="squad" id="right">
-        {full && clip && <><Squad clip={clip} second={second} team={real ? "us" : "them"} real={real} hot={hot} onHot={setHot} /><Feed clip={clip} second={second} real={real} /></>}
+        {full && clip && <><Squad clip={clip} second={second} team="them" hot={hot} onHot={setHot} /><Feed clip={clip} second={second} /></>}
       </div>
       <div className="bar" id="bottom">
         {watching ? (
@@ -145,7 +144,7 @@ export function Stage({ buildings, scene, said, step, watching, full, onFull, ch
               <button className="icon quiet" {...tip("Previous event", ",")} onClick={() => hop(-1)}>{I.before}</button>
               <button className="icon quiet" {...tip("Next event", ".")} onClick={() => hop(1)}>{I.after}</button>
             </span>
-            <Scrub run={run} part={watching.part} clip={clip} marks={marks} real={real} starts={said ? watching.moment.step_starts ?? [] : []} onSeek={(t) => run.seek(t)} />
+            <Scrub run={run} part={watching.part} clip={clip} marks={marks} starts={said ? watching.moment.step_starts ?? [] : []} onSeek={(t) => run.seek(t)} />
             <button id="full" className="icon" {...tip(full ? "Leave full screen" : "Full screen", "F")} onClick={() => onFull(!full)}>{full ? I.small : I.full}</button>
             <span className="br" />
             <span className="marks">
@@ -155,9 +154,6 @@ export function Stage({ buildings, scene, said, step, watching, full, onFull, ch
             </span>
             <span className="how">
               <a className="button icon toggle" href={gameLink(watching.moment, range)} target="ghostline-games" {...tip("Watch the whole game")}>{I.out}</a>
-              {watching.moment.view === 1 && (
-                <button className="icon toggle" aria-pressed={turned} {...tip(turned ? "Turn it to match your drawing" : "Played from red side. Show it that way")} onClick={() => setTurned(!turned)}>{I.swap}</button>
-              )}
               <button className="icon toggle" aria-pressed={mine} {...tip("Your drawing", "D")} onClick={() => setMine(!mine)}>{I.pencil}</button>
               <span className="seg" role="group" aria-label="Speed">{SPEEDS.map((x) => <button key={x} aria-pressed={run.speed === x} onClick={() => run.setSpeed(x)}>{x}×</button>)}</span>
             </span>
@@ -212,43 +208,41 @@ function Wants({ said, step }: { said: Said; step: number }) {
   return <div className="wants">{list("Must", read.must)}{list("Better if", read.better)}</div>;
 }
 
-const Score = memo(function Score({ moment, clip, second, real }: { moment: Moment; clip: Clip | null; second: number; real: boolean }) {
+const Score = memo(function Score({ moment, clip, second }: { moment: Moment; clip: Clip | null; second: number }) {
   const { icons } = useArt();
   const hud = clip && hudAt(clip.hud, second);
   const club = (team: Team) => {
-    const hue = real ? foe(team) : team;
     const gold = clip && teamGold(clip, team, second);
     return (
-      <div className={`club ${hue}`}>
-        <strong>{moment[team]}</strong>
+      <div className={`club ${team}`}>
+        <strong>{clubs(moment)[team]}</strong>
         {hud && (
           <span className="stock">
             {gold !== null && <span>{icons ? <span className="coin" /> : "Gold"}<b>{thousands(gold)}</b></span>}
-            <span><Thing kind="tower" team={hue} /><b>{hud[team].towers ?? 0}</b></span>
-            <span><Thing kind="dragon" team={hue} /><b>{hud[team].dragons?.length ?? 0}</b></span>
+            <span><Thing kind="tower" team={team} /><b>{hud[team].towers ?? 0}</b></span>
+            <span><Thing kind="dragon" team={team} /><b>{hud[team].dragons?.length ?? 0}</b></span>
           </span>
         )}
       </div>
     );
   };
-  const kills = (team: Team) => <b className={`kills ${real ? foe(team) : team}`}>{hud ? hud[team].kills ?? 0 : ""}</b>;
-  const [left, right]: Team[] = real ? ["them", "us"] : ["us", "them"];
+  const kills = (team: Team) => <b className={`kills ${team}`}>{hud ? hud[team].kills ?? 0 : ""}</b>;
   const { game } = moment;
   return (
     <div className="score">
-      {club(left)}{kills(left)}
+      {club("us")}{kills("us")}
       <span className="when" data-tip={`${game.event}, game ${game.game_number}, ${game.date}`}><time>{clock(second)}</time><small>{game.league} · {game.date}</small></span>
-      {kills(right)}{club(right)}
+      {kills("them")}{club("them")}
     </div>
   );
 });
 
 type ScrubProps = {
-  run: ReturnType<typeof usePlayer>; part: { from: number; to: number }; clip: Clip | null; marks: ReturnType<typeof timeline>; real: boolean; starts: number[]; onSeek: (t: number) => void;
+  run: ReturnType<typeof usePlayer>; part: { from: number; to: number }; clip: Clip | null; marks: ReturnType<typeof timeline>; starts: number[]; onSeek: (t: number) => void;
 };
 
 /** The timeline: what matched, what happened, and where nobody was seen. */
-function Scrub({ run, part, clip, marks, real, starts, onSeek }: ScrubProps) {
+function Scrub({ run, part, clip, marks, starts, onSeek }: ScrubProps) {
   const [at, setAt] = useState<{ x: number; t: number } | null>(null);
   const length = Math.max(1, run.to - run.from);
   const place = (t: number) => `${(clamp((t - run.from) / length, 0, 1) * 100).toFixed(2)}%`;
@@ -258,8 +252,8 @@ function Scrub({ run, part, clip, marks, real, starts, onSeek }: ScrubProps) {
       <i className="part" style={{ left: place(part.from), right: `calc(100% - ${place(part.to)})` }} />
       {gaps.map((g) => <i key={g.start} className="gap" data-tip={`Nobody seen for ${g.end - g.start} s`} style={{ left: place(g.start), right: `calc(100% - ${place(g.end)})` }} />)}
       {marks.map((m) => (
-        <button key={`${m.t}-${m.kind}-${m.team}`} className={m.team ? (real ? foe(m.team) : m.team) : ""} style={{ left: `${m.at * 100}%` }} {...tip(`${inWords(m)}, ${clock(m.t)}`)} onClick={() => onSeek(m.t - EVENT_LEAD_S)}>
-          <Thing kind={m.kind} team={m.team && (real ? foe(m.team) : m.team)} />{m.count > 1 && <b>{m.count}</b>}
+        <button key={`${m.t}-${m.kind}-${m.team}`} className={m.team ?? ""} style={{ left: `${m.at * 100}%` }} {...tip(`${inWords(m)}, ${clock(m.t)}`)} onClick={() => onSeek(m.t - EVENT_LEAD_S)}>
+          <Thing kind={m.kind} team={m.team} />{m.count > 1 && <b>{m.count}</b>}
         </button>
       ))}
       {starts.length > 1 && starts.map((s, i) => <span key={i} className="step" style={{ left: place(s) }}>{i + 1}</span>)}
@@ -279,10 +273,10 @@ const Face = ({ champion }: { champion: string }) => {
   return icons ? <img src={portrait(champion)} alt={champion} /> : <i>{champion.slice(0, 2)}</i>;
 };
 
-type SquadProps = { clip: Clip; second: number; team: Team; real: boolean; hot: number | null; onHot: (slot: number | null) => void };
+type SquadProps = { clip: Clip; second: number; team: Team; hot: number | null; onHot: (slot: number | null) => void };
 
 /** Full screen: five player cards for one side. */
-const Squad = memo(function Squad({ clip, second, team, real, hot, onHot }: SquadProps) {
+const Squad = memo(function Squad({ clip, second, team, hot, onHot }: SquadProps) {
   const { icons } = useArt();
   const hud = hudAt(clip.hud, second);
   return clip.players.map((p, slot) => {
@@ -294,7 +288,7 @@ const Squad = memo(function Squad({ clip, second, team, real, hot, onHot }: Squa
     const wait = ultLeft(p.ult_cooldowns ?? [], level, ult_at, second);
     const known = level >= 6 && (p.ult_cooldowns?.length ?? 0) > 0;
     return (
-      <div key={slot} className={`player ${real ? foe(team) : team} ${dead ? "dead" : ""} ${hot === slot ? "hot" : ""}`} onPointerEnter={() => onHot(slot)} onPointerLeave={() => onHot(null)}>
+      <div key={slot} className={`player ${team} ${dead ? "dead" : ""} ${hot === slot ? "hot" : ""}`} onPointerEnter={() => onHot(slot)} onPointerLeave={() => onHot(null)}>
         <span className="face"><Face champion={p.champion} /><b>{level}</b></span>
         <strong>{p.name}</strong>
         <span className="kda">{kills}/{deaths}/{assists}</span>
@@ -312,18 +306,17 @@ const Squad = memo(function Squad({ clip, second, team, real, hot, onHot }: Squa
 const FEED = 4;
 
 /** The latest kills and what was taken. */
-const Feed = memo(function Feed({ clip, second, real }: { clip: Clip; second: number; real: boolean }) {
+const Feed = memo(function Feed({ clip, second }: { clip: Clip; second: number }) {
   const counted = new Set(summary(clip, clip.start, clip.end).map((h) => h.kind));
   const recent = clip.events.filter((e) => counted.has(e.kind) && e.t <= second).slice(-FEED).reverse();
-  const hue = (team: Team) => (real ? foe(team) : team);
-  const face = (slot: number | null | undefined) => slot != null && <span className={`face ${hue(clip.players[slot].team)}`}><Face champion={clip.players[slot].champion} /></span>;
+  const face = (slot: number | null | undefined) => slot != null && <span className={`face ${clip.players[slot].team}`}><Face champion={clip.players[slot].champion} /></span>;
   return (
     <div className="feed">
       {recent.map((e, i) => (
-        <div key={`${e.t}-${e.kind}-${e.target ?? i}`} className={e.team ? hue(e.team) : ""}>
+        <div key={`${e.t}-${e.kind}-${e.target ?? i}`} className={e.team ?? ""}>
           <time>{clock(e.t)}</time>
           {face(e.actor)}
-          {e.kind === "kill" ? <>{I.kill}{face(e.target)}{e.assists.length > 0 && <i>+{e.assists.length}</i>}</> : <Thing kind={e.kind} team={e.team && hue(e.team)} />}
+          {e.kind === "kill" ? <>{I.kill}{face(e.target)}{e.assists.length > 0 && <i>+{e.assists.length}</i>}</> : <Thing kind={e.kind} team={e.team} />}
         </div>
       ))}
     </div>

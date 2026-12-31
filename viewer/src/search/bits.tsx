@@ -14,7 +14,7 @@ export const I = {
   back: line("M12 4.5L6.5 10l5.5 5.5"), on: line("M8 4.5l5.5 5.5L8 15.5"), down: line("M5.5 8l4.5 4.5L14.5 8"),
   undo: line("M7.5 4L4 7.5 7.5 11M4.5 7.5H12a4.2 4.2 0 0 1 0 8.4H8"), bin: line("M4 6h12M8 6V3.8h4V6M5.6 6l.8 10.2h7.2L14.4 6"),
   tick: line("M4 10.5l4 4L16 6"), nope: line("M5 5l10 10M15 5L5 15"), find: line("M8.8 3.8a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12.6 12.6l4 4"),
-  pencil: line("M4 16l.9-3.7 8.3-8.3 2.8 2.8L7.7 15.1z"), swap: line("M4 7h11l-3-3M16 13H5l3 3"), out: line("M11 4h5v5M16 4l-7.5 7.5M8.5 5H4v11h11v-4.5"),
+  pencil: line("M4 16l.9-3.7 8.3-8.3 2.8 2.8L7.7 15.1z"), out: line("M11 4h5v5M16 4l-7.5 7.5M8.5 5H4v11h11v-4.5"),
   full: line("M3.5 8V3.5H8M12 3.5h4.5V8M16.5 12v4.5H12M8 16.5H3.5V12"), small: line("M8 3.5V8H3.5M16.5 8H12V3.5M12 16.5V12h4.5M3.5 12H8v4.5"),
   clock: line("M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6v4.2l2.8 1.8"), watch: line("M10 5.2a6 6 0 1 0 0 12 6 6 0 0 0 0-12M10 8.2v3M8 2.6h4"),
   play: solid("M6 3.8l10.5 6.2L6 16.2z"), pause: solid("M5.2 4h3.4v12H5.2zM11.4 4h3.4v12h-3.4z"), again: line("M15.6 10a5.6 5.6 0 1 1-1.9-4.2M14.2 2.6v3.6h-3.6"),

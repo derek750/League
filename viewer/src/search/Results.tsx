@@ -1,12 +1,12 @@
 /** The right half: plays to start from, then what was found. */
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import type { Moment, Scene } from "../api";
+import type { Moment, Scene, Team } from "../api";
 import { clock } from "../playback";
 import { I, Thing, tip } from "./bits";
 import { momentId, shownPart, useClip } from "./clips";
 import { Drawing, Figures } from "./figures";
 import { summary } from "./happened";
-import { around, crop, partOf, reflected, slotsOf, type Box } from "./play";
+import { around, clubs, crop, lay, partOf, slotsOf, type Box, type Laid } from "./play";
 import { PLAYS } from "./plays";
 import { Ground, Standing } from "./scenery";
 import type { Said } from "./SearchPage";
@@ -23,7 +23,10 @@ type Props = {
 export function Results({ scene, said, step, moments, possibleFrom, busy, open, good, more, onOpen, onFull, onMark, onMore, onPlay, onStep, onAny }: Props) {
   const top = useRef<HTMLElement>(null);
   const filtered = !said && (scene.clock !== null || scene.contains.length > 0);
-  const box = useMemo(() => crop(scene), [scene]);
+  const seen = useMemo(() => ([0, 1] as const).map((view) => { // the drawing as each side would play it
+    const laid = lay(scene, view);
+    return { laid, box: crop(laid.scene) };
+  }), [scene]);
   const handlers = useRef({ onOpen, onFull, onMark });
   handlers.current = { onOpen, onFull, onMark };
   const act = useMemo<Pick<Props, "onOpen" | "onFull" | "onMark">>(() => ({ // the same ones every time, so cards aren't drawn again for nothing
@@ -66,7 +69,7 @@ export function Results({ scene, said, step, moments, possibleFrom, busy, open, 
         <>
           <div className="grid">
             {moments.map((m, i) => (
-              <Result key={momentId(m)} moment={m} index={i} scene={scene} box={box} step={said ? step : -1} possible={i === possibleFrom}
+              <Result key={momentId(m)} moment={m} index={i} {...seen[m.view]} seconds={scene.seconds} step={said ? step : -1} possible={i === possibleFrom}
                 now={m === open} good={good.has(momentId(m))} {...act} />
             ))}
           </div>
@@ -78,43 +81,47 @@ export function Results({ scene, said, step, moments, possibleFrom, busy, open, 
   );
 }
 
-const Tile = ({ box, reflect = false, children }: { box: Box; reflect?: boolean; children: React.ReactNode }) => (
-  <svg viewBox={`${box[0]} ${box[1]} ${box[2]} ${box[2]}`} aria-hidden><Ground reflected={reflect} shade={0.34} />{children}</svg>
+const Tile = ({ box, children }: { box: Box; children: React.ReactNode }) => (
+  <svg viewBox={`${box[0]} ${box[1]} ${box[2]} ${box[2]}`} aria-hidden><Ground shade={0.34} />{children}</svg>
 );
 
+/** A team's name, in its colour if it is the one that made the play. */
+const Club = ({ name, team, side }: { name: string; team: Team; side: Team }) => <span className={team === side ? `did ${team}` : undefined}>{name}</span>;
+
 type ResultProps = {
-  moment: Moment; index: number; scene: Scene; box: Box; step: number; possible: boolean; now: boolean; good: boolean;
+  moment: Moment; index: number; laid: Laid; box: Box; seconds: number; step: number; possible: boolean; now: boolean; good: boolean;
   onOpen: (m: Moment) => void; onFull: () => void; onMark: (m: Moment, mark: "good" | "bad") => void;
 };
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** One moment: where it was, who was there and what came of it. Pointing at it plays it in place. */
-const Result = memo(function Result({ moment, index, scene, box, step, possible, now, good, onOpen, onFull, onMark }: ResultProps) {
+const Result = memo(function Result({ moment, index, laid, box, seconds, step, possible, now, good, onOpen, onFull, onMark }: ResultProps) {
   const clip = useClip(moment);
   const [over, setOver] = useState(false);
-  const part = partOf(moment, step, scene.seconds);
+  const part = partOf(moment, step, seconds);
   const t = usePreview(over, part.from, part.to);
   const { from, to } = shownPart(moment);
-  const near = clip ? around(clip, scene, part.to) : [];
-  const [ours, theirs] = [near.filter((slot) => slot < 5).length, near.filter((slot) => slot >= 5).length];
+  const near = clip ? around(clip, laid, part.to) : [];
+  const [blue, red] = [near.filter((slot) => slot < 5).length, near.filter((slot) => slot >= 5).length];
+  const names = clubs(moment);
   const { game } = moment;
   return (
     <>
       {possible && <h2 className="wide">Possible</h2>}
       <div className={`card ${now ? "now" : ""}`} data-id={momentId(moment)} onPointerEnter={(e) => setOver(e.pointerType !== "touch" && !calm.matches)} onPointerLeave={() => setOver(false)}>
-        <button className="open" aria-label={`Watch result ${index + 1}, ${moment.us} v ${moment.them}, ${clock(part.from)}`} onClick={() => onOpen(moment)} onDoubleClick={() => now && onFull()}>
+        <button className="open" aria-label={`Watch result ${index + 1}, ${names.us} v ${names.them}, ${clock(part.from)}`} onClick={() => onOpen(moment)} onDoubleClick={() => now && onFull()}>
           <span className="shot">
-            <Tile box={box} reflect={clip ? reflected(clip, false) : moment.view === 1}>
+            <Tile box={box}>
               {clip && <Standing clip={clip} buildings={[]} t={Math.floor(t)} box={box} />}
-              {clip && <Figures clip={clip} t={t} k={box[2] / 480} lit={slotsOf(scene.players.length ? scene : ANYONE)} from={part.from} life={Math.max(12, scene.seconds)} />}
+              {clip && <Figures clip={clip} t={t} k={box[2] / 480} lit={slotsOf(laid.scene.players.length ? laid.scene : ANYONE)} from={part.from} life={Math.max(12, seconds)} />}
             </Tile>
             <span className="got">{clip && summary(clip, from, to).slice(0, MOST_ICONS).map((h) => <span key={`${h.kind}-${h.team}`} className={h.team ?? ""}><Thing kind={h.kind} team={h.team} />{h.count > 1 && <b>{h.count}</b>}</span>)}</span>
             <time>{clock(part.from)}</time>
           </span>
-          <strong data-tip={`${game.event}, game ${game.game_number}, ${game.date}`}>{moment.us} v {moment.them}</strong>
-          <span className="pips" data-tip={ours + theirs ? `At least ${ours} v ${theirs} around the play` : undefined}>
-            {([["us", ours], ["them", theirs]] as const).map(([team, n]) => <span key={team} className={team}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>)}
+          <strong data-tip={`${game.event}, game ${game.game_number}, ${game.date}`}><Club name={names.us} team="us" side={laid.side} /> v <Club name={names.them} team="them" side={laid.side} /></strong>
+          <span className="pips" data-tip={blue + red ? `At least ${blue} v ${red} around the play` : undefined}>
+            {([["us", blue], ["them", red]] as const).map(([team, n]) => <span key={team} className={team}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>)}
           </span>
         </button>
         <span className="rank">{index + 1}</span>

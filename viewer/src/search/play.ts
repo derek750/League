@@ -1,8 +1,7 @@
 /** What the coach has drawn, and what to look for in a result. The drawing is an ordinary scene. */
 import type { Clip, Moment, ReadStep, Role, Scene, ScenePlayer, Team } from "../api";
-import { mirrorSpot } from "../map/terrain";
 import { seenAt, type Spot } from "../playback";
-import { copyClip, emptyScene, followLine, positionAt, ROLES } from "../scene";
+import { copyClip, emptyScene, followLine, otherSide, positionAt, ROLES } from "../scene";
 
 export type Seat = { id: string; team: Team; role: Role; key: string };
 export type Box = [x: number, y: number, width: number]; // a square of the map, which is 1000 wide
@@ -84,7 +83,7 @@ export function slotsOf(scene: Scene): Set<number> {
   return slots;
 }
 
-/** The square of map a play happens in. Every card in a list shows the same one, so they are easy to compare. */
+/** The square of map a play happens in, for its card. */
 export function crop(scene: Scene): Box {
   const spots = scene.players.flatMap((p) => p.path.map(px));
   if (!spots.length) return [0, 0, 1000];
@@ -94,18 +93,24 @@ export function crop(scene: Scene): Box {
   return [x, y, width];
 }
 
-/** Where the drawing ends up: the middle of our players, or of theirs if only they are drawn. */
-function centre(scene: Scene): Spot | null {
-  const ours = scene.players.filter((p) => p.team === "us");
-  const ends = (ours.length ? ours : scene.players).map((p) => p.path[p.path.length - 1]);
-  if (!ends.length) return null;
-  return { u: ends.reduce((sum, p) => sum + p.u, 0) / ends.length, v: ends.reduce((sum, p) => sum + p.v, 0) / ends.length };
+/** The drawing as it lies on a result's map, and the side that makes the play. */
+export type Laid = { scene: Scene; side: Team };
+
+/** The map of a result is never turned: blue is always bottom-left. When red made the play, the drawing is turned to match. */
+export function lay(scene: Scene, view: Moment["view"]): Laid {
+  const ours = scene.players.filter((p) => p.team === "us").length;
+  const side = scene.players.length - ours > ours ? "them" : "us";
+  return view === 1 ? { scene: otherSide(scene), side: foe(side) } : { scene, side };
 }
 
-/** The slots seen close to where the drawing ends. There may be more: about half of positions are unknown. */
-export function around(clip: Clip, scene: Scene, t: number): number[] {
-  const middle = centre(scene);
-  if (!middle) return [];
+/** The two teams of a result by their real sides: us is blue and them is red. */
+export const clubs = (m: Moment): Record<Team, string> => (m.view === 1 ? { us: m.them, them: m.us } : { us: m.us, them: m.them });
+
+/** The slots seen close to where the drawn play ends. There may be more: about half of positions are unknown. */
+export function around(clip: Clip, { scene, side }: Laid, t: number): number[] {
+  const ends = scene.players.filter((p) => p.team === side).map((p) => p.path[p.path.length - 1]);
+  if (!ends.length) return [];
+  const middle = { u: ends.reduce((sum, p) => sum + p.u, 0) / ends.length, v: ends.reduce((sum, p) => sum + p.v, 0) / ends.length };
   return clip.tracks.flatMap((track, slot) => {
     const seen = seenAt(track, t - clip.start, clip.walk);
     const at = seen.kind === "here" ? seen.spot : seen.kind === "lost" && seen.lastSeen && seen.lastSeen.ago <= FRESH_S ? seen.lastSeen : null;
@@ -127,7 +132,3 @@ export function likeMoment(clip: Clip, from: number, to: number, slots: Set<numb
   const players = copy.players.map((p) => ({ ...p, id: `${p.team}-${p.role}`, champion: "" })).filter((p) => keep.has(p.id));
   return { ...copy, players, buildings_down: [] };
 }
-
-/** Whether the map picture is reflected, so the walls line up with a red-side play turned to match the drawing. */
-export const reflected = (clip: Clip, turned: boolean): boolean => clip.view === 1 && !turned;
-export const turn = (spot: Spot, turned: boolean): Spot => (turned ? mirrorSpot(spot) : spot);

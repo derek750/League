@@ -19,12 +19,13 @@ export const shownPart = (m: Moment): { from: number; to: number } => ({
 const loaded = new Map<string, Clip>();
 const loading = new Map<string, Promise<Clip>>();
 
+/** Always as blue saw it, so the map is the real one and us is blue. */
 function load(m: Moment): Promise<Clip> {
   const id = momentId(m);
   const now = loading.get(id);
   if (now) return now;
   const { from, to } = shownPart(m);
-  const asked = api.clip(m.game.id, Math.max(0, from - BEFORE_S), to, m.view).then((clip) => {
+  const asked = api.clip(m.game.id, Math.max(0, from - BEFORE_S), to, 0).then((clip) => {
     loaded.set(id, clip);
     if (loaded.size > KEPT) loaded.delete(loaded.keys().next().value!);
     return clip;

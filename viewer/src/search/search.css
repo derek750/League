@@ -142,7 +142,7 @@ input[type=range]::-moz-range-thumb { width:13px; height:13px; border-radius:50%
 .shot time { position:absolute; right:8px; bottom:6px; z-index:1; font:600 13px system-ui,sans-serif; font-variant-numeric:tabular-nums; } .got { position:absolute; left:7px; bottom:5px; z-index:1; display:flex; gap:5px; } .got span { color:var(--c); }
 .card .open:hover .shot { border-color:var(--gold); }
 .card.now .shot { border-color:var(--ink); box-shadow:0 0 0 1px var(--ink),0 0 22px #c8aa6e88; }
-.card strong { display:block; font-size:14.5px; margin-top:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.card strong { display:block; font-size:14.5px; margin-top:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .did { color:var(--c); }
 .pips span:empty { display:none !important; } .pips { min-height:8px; display:flex; gap:9px; margin-top:5px; width:max-content; } .pips span { display:flex; gap:3px; } .pips i { width:8px; height:8px; border-radius:50%; background:var(--c); }
 .rank { position:absolute; top:0; left:0; min-width:27px; height:25px; padding:0 7px; background:#010a13e0; border:1px solid var(--gold3); display:grid; place-items:center; font-family:var(--head); font-size:15px; color:var(--gold); }
 .card .marks { position:absolute; top:7px; right:7px; }

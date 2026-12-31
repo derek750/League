@@ -3,12 +3,11 @@ import { memo } from "react";
 import type { Building, Clip, Team } from "../api";
 import { icon } from "../map/art";
 import { ART } from "../map/paint";
-import { mirrorSpot } from "../map/terrain";
 import { clock, hudAt, isDown, type Spot } from "../playback";
 import { ROLES } from "../scene";
 import { RENDER, useArt } from "./art";
 import { roleIcon } from "./bits";
-import { foe, px, type Box } from "./play";
+import { px, type Box } from "./play";
 
 export const HUE: Record<Team, string> = { us: "#2fc4f0", them: "#ff5458" };
 
@@ -64,10 +63,10 @@ export const Shapes = memo(function Shapes() {
   );
 });
 
-/** The map picture. A reflected one lines its walls up with a play turned to match the drawing. */
-export const Ground = ({ big = false, reflected = false, shade }: { big?: boolean; reflected?: boolean; shade: number }) => (
+/** The map picture. */
+export const Ground = ({ big = false, shade }: { big?: boolean; shade: number }) => (
   <>
-    <use href={big ? "#bigmap" : "#map"} width="1000" height="1000" transform={reflected ? "matrix(0 1 1 0 0 0)" : undefined} />
+    <use href={big ? "#bigmap" : "#map"} width="1000" height="1000" />
     <rect width="1000" height="1000" fill="#010a13" opacity={shade} />
   </>
 );
@@ -93,12 +92,10 @@ export function pitAt(clip: Clip, pit: keyof typeof PITS, t: number): Pit | null
   return baron.length ? { kind: "baron", left: next(baron) } : null;
 }
 
-type Standing = { clip: Clip | null; buildings: Building[]; t: number; turned?: boolean; timers?: boolean; box?: Box };
+type Standing = { clip: Clip | null; buildings: Building[]; t: number; timers?: boolean; box?: Box };
 
 /** Every building still standing, and the two pits. Nothing changes between seconds, so t is a whole one. */
-export const Standing = memo(function Standing({ clip, buildings, t, turned = false, timers = false, box = [0, 0, 1000] }: Standing) {
-  const reflect = clip?.view === 1 && !turned;
-  const at = (spot: Spot) => (reflect ? mirrorSpot(spot) : spot);
+export const Standing = memo(function Standing({ clip, buildings, t, timers = false, box = [0, 0, 1000] }: Standing) {
   const near = (spot: Spot) => {
     const [x, y] = px(spot);
     return x > box[0] - 30 && x < box[0] + box[2] + 30 && y > box[1] - 30 && y < box[1] + box[2] + 30;
@@ -106,12 +103,12 @@ export const Standing = memo(function Standing({ clip, buildings, t, turned = fa
   return (
     <g>
       {(clip?.buildings ?? buildings).map((b) => {
-        const spot = at(SPOTS.get(b.id) ?? b);
-        return near(spot) && !isDown(b.down, t) && <Put key={b.id} id={`${b.kind}-${turned ? foe(b.team) : b.team}`} at={spot} size={SIZE[b.kind]} />;
+        const spot = SPOTS.get(b.id) ?? b;
+        return near(spot) && !isDown(b.down, t) && <Put key={b.id} id={`${b.kind}-${b.team}`} at={spot} size={SIZE[b.kind]} />;
       })}
       {(["dragon", "baron"] as const).map((name) => {
         const pit = clip ? pitAt(clip, name, t) : { kind: name, left: 0 };
-        const spot = at(PITS[name]);
+        const spot = PITS[name];
         if (!pit || !near(spot)) return null;
         const [x, y] = px(spot);
         return (

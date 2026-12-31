@@ -4,7 +4,7 @@ import type { Clip, Role, Scene, Team } from "../api";
 import { portrait } from "../map/art";
 import { hudAt, seenAt, type Spot } from "../playback";
 import { useArt } from "./art";
-import { foe, px, turn } from "./play";
+import { px } from "./play";
 import { along, drawnRoad, pen, roadsOf, type Road } from "./roads";
 import { HUE } from "./scenery";
 
@@ -142,11 +142,11 @@ export function Drawing({ scene, k = 1, current = null, off = null }: { scene: S
 }
 
 /** The drawing as a dotted line under a result, to compare the two. */
-function Ghost({ scene, k, turned }: { scene: Scene; k: number; turned: boolean }) {
+function Ghost({ scene, k }: { scene: Scene; k: number }) {
   return (
     <g opacity=".75" fill="none" stroke="#ffe08a" strokeWidth={4 * k} strokeLinecap="round">
       {scene.players.map(({ id, path }) => {
-        const road = drawnRoad(path.map((p) => ({ ...p, ...turn(p, turned) })));
+        const road = drawnRoad(path);
         const [x, y] = px(road.spots[0]!);
         return path.length > 1
           ? <path key={id} d={pen(road, 0, path.length - 1)} strokeDasharray={`${0.5 * k} ${11 * k}`} />
@@ -173,19 +173,18 @@ export function fateOf(clip: Clip, slot: number, t: number): Fate {
 
 type FiguresProps = {
   clip: Clip; t: number; k: number; lit: Set<number>; from: number; life: number;
-  watching?: boolean; names?: boolean; hot?: number | null; turned?: boolean; ghost?: Scene | null;
+  watching?: boolean; names?: boolean; hot?: number | null; ghost?: Scene | null;
 };
 
 /** Everyone at one moment. The players the coach asked about are bright, and paths fade with age. */
-export function Figures({ clip, t, k, lit, from, life, watching = false, names = false, hot = null, turned = false, ghost = null }: FiguresProps) {
-  const roads = roadsOf(clip, turned);
+export function Figures({ clip, t, k, lit, from, life, watching = false, names = false, hot = null, ghost = null }: FiguresProps) {
+  const roads = roadsOf(clip);
   const second = t - clip.start;
-  const hue = (team: Team): Team => (turned ? foe(team) : team);
   const bright = (slot: number): boolean => lit.has(slot) || names || slot === hot;
   const slots = clip.players.map((_, slot) => slot).sort((a, b) => Number(lit.has(a)) - Number(lit.has(b)) || Number(a === hot) - Number(b === hot));
   const found = slots.flatMap((slot) => {
     const fate = fateOf(clip, slot, t);
-    return fate ? [{ slot, ...fate, spot: turn(fate.spot, turned) }] : [];
+    return fate ? [{ slot, ...fate }] : [];
   });
   const size = (slot: number): number => (watching ? (bright(slot) ? 23 : 19) : bright(slot) ? 21 : 17) * k;
   const tags = names ? found.filter((f) => f.kind !== "dead").reverse().map(({ slot, spot }): Tag => {
@@ -194,25 +193,25 @@ export function Figures({ clip, t, k, lit, from, life, watching = false, names =
   }) : [];
   return (
     <>
-      {ghost && <Ghost scene={ghost} k={k} turned={turned} />}
+      {ghost && <Ghost scene={ghost} k={k} />}
       {slots.map((slot) => (watching || lit.has(slot)) && (
         <g key={slot} opacity={hot !== null ? (slot === hot ? 1 : 0.25) : bright(slot) ? 1 : 0.6}>
-          <Trail road={roads[slot]} from={from - clip.start} to={second} life={life} team={hue(clip.players[slot].team)}
+          <Trail road={roads[slot]} from={from - clip.start} to={second} life={life} team={clip.players[slot].team}
             width={(watching ? (lit.has(slot) ? 7 : 5) : 8.5) * k} beads={watching && bright(slot)} />
         </g>
       ))}
       {watching && clip.events.map((e, i) => {
         if (e.kind !== "kill" || t < e.t || t >= e.t + KILL_S || e.u == null || e.v == null) return null;
-        const [x, y] = px(turn({ u: e.u, v: e.v }, turned));
+        const [x, y] = px({ u: e.u, v: e.v });
         const passed = (t - e.t) / KILL_S;
         return <circle key={i} cx={x} cy={y} r={(20 + 60 * passed) * k} fill="none" stroke="#f0e6d2" strokeWidth={5 * k * (1 - passed)} opacity={1 - passed} />;
       })}
       {found.map(({ slot, kind, spot }) => {
         const { team, role, champion } = clip.players[slot];
         const r = size(slot);
-        const look = { spot, team: hue(team), role, r, lit: bright(slot), champion: watching ? champion : undefined };
+        const look = { spot, team, role, r, lit: bright(slot), champion: watching ? champion : undefined };
         if (kind === "dead") {
-          return <g key={slot}>{watching && <Dot {...look} opacity={0.4} />}<Cross spot={spot} team={hue(team)} r={11 * k} /></g>;
+          return <g key={slot}>{watching && <Dot {...look} opacity={0.4} />}<Cross spot={spot} team={team} r={11 * k} /></g>;
         }
         const [x, y] = px(spot);
         return (
@@ -228,10 +227,10 @@ export function Figures({ clip, t, k, lit, from, life, watching = false, names =
 }
 
 /** The player, or the point on their path, closest to the pointer. */
-export function pointedAt(clip: Clip, spot: Spot, t: number, life: number, reach: number, turned: boolean): { slot: number; t: number } | null {
+export function pointedAt(clip: Clip, spot: Spot, t: number, life: number, reach: number): { slot: number; t: number } | null {
   const now = t - clip.start;
   let best: { slot: number; t: number; far: number } | null = null;
-  for (const [slot, road] of roadsOf(clip, turned).entries()) {
+  for (const [slot, road] of roadsOf(clip).entries()) {
     const steps = [now];
     for (let s = Math.floor(now - 0.01); s >= Math.max(0, now - life * 0.85); s--) steps.push(s);
     for (const s of steps) {

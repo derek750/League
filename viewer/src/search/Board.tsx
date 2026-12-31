@@ -19,7 +19,7 @@ export type Drawer = {
 };
 export type Watcher = {
   clip: Clip | null; t: number; from: number; lit: Set<number>; life: number;
-  names: boolean; hot: number | null; turned: boolean; ghost: Scene | null; full: boolean;
+  names: boolean; hot: number | null; ghost: Scene | null; full: boolean;
   onHot: (slot: number | null) => void; onPress: () => void; onFull: () => void;
 };
 type Props = { buildings: Building[]; draw: Drawer; watch: Watcher | null; pointed: React.RefObject<string | null> };
@@ -116,7 +116,7 @@ export const Board = memo(function Board({ buildings, draw, watch, pointed }: Pr
     const at = spotOf(e);
     if (watch) {
       if (!watch.clip || e.pointerType === "touch") return;
-      const found = pointedAt(watch.clip, at, watch.t, watch.life, 0.016 * k, watch.turned);
+      const found = pointedAt(watch.clip, at, watch.t, watch.life, 0.016 * k);
       if (watch.hot !== (found?.slot ?? null)) watch.onHot(found?.slot ?? null);
       const who = found && watch.clip.players[found.slot];
       setSays(who ? { text: found.t === watch.t ? `${who.name}, ${who.champion}` : `${who.name} at ${clock(found.t)}`, x: e.clientX, y: e.clientY - 14 } : null);
@@ -144,13 +144,12 @@ export const Board = memo(function Board({ buildings, draw, watch, pointed }: Pr
 
   const seat = SEATS.find((s) => s.id === current) ?? scene.players.find((p) => p.id === current);
   const drawing = stroke ? setRoute(scene, stroke.id, stroke.line) : scene;
-  const reflect = watch?.clip?.view === 1 && !watch.turned;
   const view = `${box[0]} ${box[1]} ${box[2]} ${box[2]}`;
   return (
     <div className={`board ${watching ? "" : "draw"} ${box[2] < 999 ? "close" : ""}`}>
       <div className="frame">
         <svg id="ground" viewBox={view} aria-hidden>
-          <Scenery reflect={reflect} clip={watch?.clip ?? null} buildings={buildings} t={watch ? Math.floor(watch.t) : 0} turned={watch?.turned ?? false} />
+          <Scenery clip={watch?.clip ?? null} buildings={buildings} t={watch ? Math.floor(watch.t) : 0} />
         </svg>
         <svg
           id="pic" ref={svg} viewBox={view} role="img" aria-label={watching ? "The moment, playing on the map" : "Draw the play here"} style={{ cursor: over ? "pointer" : undefined }}
@@ -162,7 +161,7 @@ export const Board = memo(function Board({ buildings, draw, watch, pointed }: Pr
           }}
         >
           {watch ? watch.clip && (
-            <Figures clip={watch.clip} t={watch.t} k={k} lit={watch.lit} from={watch.clip.start} life={watch.life} watching names={watch.names} hot={watch.hot} turned={watch.turned} ghost={watch.ghost} />
+            <Figures clip={watch.clip} t={watch.t} k={k} lit={watch.lit} from={watch.clip.start} life={watch.life} watching names={watch.names} hot={watch.hot} ghost={watch.ghost} />
           ) : (
             <>
               {draw.hint && !drawing.players.length && <Hint />}
@@ -178,8 +177,8 @@ export const Board = memo(function Board({ buildings, draw, watch, pointed }: Pr
   );
 });
 
-const Scenery = memo(({ reflect, ...rest }: { reflect: boolean; clip: Clip | null; buildings: Building[]; t: number; turned: boolean }) => (
-  <><Ground big reflected={reflect} shade={0.3} /><Standing {...rest} timers /></>
+const Scenery = memo((props: { clip: Clip | null; buildings: Building[]; t: number }) => (
+  <><Ground big shade={0.3} /><Standing {...props} timers /></>
 ));
 
 function within(e: { clientX: number; clientY: number }, el: Element): [number, number] {

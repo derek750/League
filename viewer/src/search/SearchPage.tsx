@@ -6,7 +6,7 @@ import { emptyScene } from "../scene";
 import { ArtProvider, useFoundArt } from "./art";
 import { I, Tips, Toast, type Note } from "./bits";
 import { momentId, useClip } from "./clips";
-import { around, forSearch, likeMoment, partOf, sceneOf, slotsOf } from "./play";
+import { around, forSearch, lay, likeMoment, partOf, sceneOf, slotsOf } from "./play";
 import { Results } from "./Results";
 import { Shapes } from "./scenery";
 import { Stage } from "./Stage";
@@ -140,7 +140,8 @@ export function SearchPage() {
   const like = () => {
     if (!open || !clip || !part) return;
     const anyone = !scene.players.length || scene.players.some((p) => p.role === null);
-    const slots = anyone ? new Set(around(clip, scene, part.to)) : slotsOf(scene);
+    const laid = lay(scene, open.view);
+    const slots = anyone ? new Set(around(clip, laid, part.to)) : slotsOf(laid.scene);
     const next = likeMoment(clip, part.from, part.to, slots.size ? slots : new Set(clip.players.keys()));
     if (!next.players.length) return setNote({ text: "Nobody was seen here, so there is nothing to compare" });
     change({ scene: next, said: null, step: 0 });

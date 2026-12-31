@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Clip, ClipEvent, Moment, ReadStep, Track } from "../api";
 import { emptyScene } from "../scene";
 import { summary, timeline } from "./happened";
-import { around, crop, forSearch, likeMoment, nextSeat, partOf, sceneOf, SEATS, setRoute, slotsOf } from "./play";
+import { around, clubs, crop, forSearch, lay, likeMoment, nextSeat, partOf, sceneOf, SEATS, setRoute, slotsOf } from "./play";
 import { PLAYS } from "./plays";
 import { along, drawnRoad, Link, pen, roadsOf } from "./roads";
 import { fateOf } from "./figures";
@@ -113,8 +113,24 @@ describe("players in a result", () => {
   test("only players seen lately are counted around the play", () => {
     const scene = setRoute(emptyScene(), "us-top", [spot(0.5, 0.5)]);
     const clip = clipOf([stand(0.5, 0.52), stand(0.9, 0.9), gone]);
-    expect(around(clip, scene, 101)).toEqual([0, 2]);
-    expect(around(clip, scene, 110)).toEqual([0]);
+    expect(around(clip, lay(scene, 0), 101)).toEqual([0, 2]);
+    expect(around(clip, lay(scene, 0), 110)).toEqual([0]);
+  });
+  test("the drawing is turned when red made the play, and the map never is", () => {
+    const dive = ["jungle", "bot"].reduce((s, r) => setRoute(s, `us-${r}`, [spot(0.9, 0.3)]), setRoute(emptyScene(), "them-bot", [spot(0.9, 0.35)]));
+    expect(lay(dive, 0)).toEqual({ scene: dive, side: "us" });
+    const { scene, side } = lay(dive, 1);
+    expect(side).toBe("them");
+    expect(scene.players.map((p) => p.team)).toEqual(["us", "them", "them"]);
+    expect(scene.players[1].path[0]).toMatchObject({ u: expect.closeTo(0.7), v: expect.closeTo(0.1) });
+    expect([...slotsOf(scene)].sort()).toEqual([3, 6, 8]);
+    const red = [...Array.from({ length: 5 }, () => stand(0.2, 0.8)), stand(0.2, 0.8), stand(0.7, 0.12)];
+    expect(around(clipOf(red), lay(dive, 1), 105)).toEqual([6]);
+  });
+  test("names go by the real sides, whoever the coach is", () => {
+    const moment = { us: "A", them: "B" };
+    expect(clubs({ ...moment, view: 0 } as Moment)).toEqual({ us: "A", them: "B" });
+    expect(clubs({ ...moment, view: 1 } as Moment)).toEqual({ us: "B", them: "A" });
   });
   test("a moment becomes a drawing of the players asked for, and remembers its game", () => {
     const scene = likeMoment(clipOf([stand(0.5, 0.5), stand(0.6, 0.6)]), 100, 108, new Set([1]));
