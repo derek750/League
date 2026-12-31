@@ -7,9 +7,11 @@ import numpy as np
 import torch
 
 from ghostline import ask, config, damage, gamestate, story as st, story_ask, story_search
+from ghostline.api.context_search import ContextRanker
+from ghostline.geometry import mirror_uv
 from ghostline.api.library import Library
 from ghostline.api.scenes import to_sketch
-from ghostline.api.schemas import Answer, Moment, SceneDraft
+from ghostline.api.schemas import Answer, ContextMatch, Moment, SceneDraft, SearchFromHereAnswer, SearchFromHereRequest
 from ghostline.encoder import Learned, Mixed, embed_windows, read_model
 from ghostline.plays import Play, Plays, describe, load_areas, load_tactics
 from ghostline.search import Baseline, Index, device
@@ -73,19 +75,86 @@ class Finder:
     def _follow(self, story: st.Story, k: int) -> Answer:
         """The plays that fit a story best. There is no second group: what can't be seen only lowers the fit."""
         with self._one_at_a_time:
-            if self._stories is None:
-                n, library = self.library.n, self.library
-                stories = story_search.Stories(
-                    library.timeline, self.plays.states, library.games, gamestate.living(folder(n, "clean"), library.games, len(library.timeline.state)),
-                    story_search.load_places(n, library.games), damage.load(n),
-                )
-                self._stories = stories, story_search.ranker(n, stories)
-            stories, ranker = self._stories
+            stories, ranker = self._story_index()
             found = stories.find(story, ranker, k)
         return Answer(
             understood=st.describe(story), ignored=story.ignored, unchecked_games=0, matches=[self._moment(i, p) for i, p in enumerate(found, 1)],
             possible=[], total_matches=len(found), total_possible=0,
         )  # fmt: skip
+
+    def _story_index(self):
+        """Called while holding the search lock."""
+        if self.plays is None:
+            raise ValueError("Searching needs game states. Run `ghostline windows` again.")
+        if self._stories is None:
+            n, library = self.library.n, self.library
+            stories = story_search.Stories(
+                library.timeline, self.plays.states, library.games,
+                gamestate.living(folder(n, "clean"), library.games, len(library.timeline.state)),
+                story_search.load_places(n, library.games), damage.load(n),
+            )
+            self._stories = stories, story_search.ranker(n, stories)
+        return self._stories
+
+    def from_here(self, request: SearchFromHereRequest, story: st.Story | None = None) -> SearchFromHereAnswer:
+        """Only the current sentence reaches the parser. All contextual ranking stays local."""
+        game = self.library.summary(request.game_id)
+        if request.decision_second > game.duration_s:
+            raise ValueError("The decision is past the end of the source replay.")
+        settings = config.load()["search_from_here"]
+        # Freeze/validate the source before the provider call, without exposing it to the provider.
+        with self._one_at_a_time:
+            stories, ranker = self._story_index()
+            source_ranker = ContextRanker(self.library, stories, st.Story(steps=[], from_minute=None, to_minute=None, ignored=[]))
+            # Freeze both source teams before reading the sentence. No replay data reaches the parser.
+            sources = {view: source_ranker.frame(request.game_id, request.decision_second, view) for view in (0, 1)}
+        if np.isfinite(sources[0].age).sum() < settings["minimum_roles"]:
+            raise ValueError("Too few recent observed positions here. Choose a nearby decision frame.")
+        story = story if story is not None else story_ask.read_context(request.text)
+        named_side = getattr(story, "side", None)
+        view = {"blue": 0, "red": 1}.get(named_side, request.view)
+        source_views = (0, 1) if view is None else (view,)
+        contexts = {}
+        for source_view in source_views:
+            pin = None if request.pin is None else (request.pin.u, request.pin.v)
+            if pin is not None and source_view:
+                pin = mirror_uv(*pin)
+            contexts[source_view] = ContextRanker(self.library, stories, story, pin)
+        with self._one_at_a_time:
+            found = stories.find(story, ranker, settings["candidates"], exclude_game=request.game_id, view=view)
+        matches = []
+        for p in found:
+            action = 1.0 if p.score is None else p.score
+            if action < settings["minimum_action_fit"]:
+                continue
+            best = None
+            # Preserve the raw story start separately from padded replay bounds.
+            for anchor in range(max(0, p.start - settings["anchor_back_s"]), p.start + 1):
+                for source_view, context in contexts.items():
+                    compared = context.compare(sources[source_view], context.frame(p.game, anchor, p.view))
+                    if compared is not None and (best is None or compared[0] > best[2][0]):
+                        best = anchor, source_view, compared
+            if best is None:
+                continue
+            anchor, source_view, (fit, coverage, facts, differences) = best
+            moment = self._moment(0, p)
+            duration = min(request.after_s, game.duration_s - request.decision_second, moment.game.duration_s - anchor)
+            moment.start = max(0, anchor - request.lead_s)
+            moment.end = anchor + duration
+            matches.append(ContextMatch(
+                source_view=source_view, replay=moment, decision_second=anchor, first_action_second=p.start,
+                anchor_offset_s=p.start - anchor, duration_s=duration,
+                starting_fit=fit, action_fit=action, coverage=coverage, facts=facts, differences=differences,
+            ))
+        matches.sort(key=lambda m: (-m.starting_fit, -m.action_fit, -m.coverage))
+        matches = matches[:request.k]
+        for i, match in enumerate(matches, 1):
+            match.replay.rank = i
+        return SearchFromHereAnswer(
+            game_id=request.game_id, decision_second=request.decision_second, view=view,
+            understood=st.describe(story), ignored=story.ignored, matches=matches,
+            message=None if matches else "No other replay satisfies this play with enough observed starting context. Try another frame or relax a requested action.",
+        )
 
     def _moment(self, rank: int, p: Play | story_search.Found) -> Moment:
         game, first = self.library.summary(p.game), self.library.offset(p.game)

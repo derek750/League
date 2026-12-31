@@ -477,3 +477,26 @@ live translation checks skipped.
 - Fixed a route blocked by the turret marker sitting inside a wall. The approach now uses nearby walkable ground while measuring attack range to the turret. Added an invented regression fixture for the overlapping marker.
 
 - Made the preview show the movement speed used in each ETA. Travel uses the champion’s base speed and items at the fork even if combat stats are missing. Verified the timing and position at the end of a shorter preview with invented item data.
+
+## Search from here
+
+- The coach proposed using recorded plays to explore a different decision from a paused frame. Documented a first version that reuses story search, ranks the starting situation separately, and aligns both replays at the decision point. [Build plan](search-from-here.md)
+
+- The coach asked to run the plan and open a PR using the repository's commit standards. Built local starting-context ranking over the existing story search, a typed endpoint, recorded plate-count requirements, and an Analyze form with synchronized replay comparison.
+- Checked invented fixtures for ranking, wrong-side takes, mirroring, stale sightings, incomplete coverage, anchor alignment, plate and gold accounting, cuts, patch differences and the parser's sentence-only payload. On the 20-series library, verified the required takes in all ten returned examples for two typed objective queries; also exercised a mid-grouping query. No match excerpts left the computer.
+- Checked the complete flow in the browser on invented demo games with a fixed local parser. Both clocks advanced together and selecting another match preserved the source and sentence while resetting elapsed time. Paid interpretation and blind coaching review remain pending.
+- Final validation: 534 backend tests passed (49 opt-in checks skipped), 84 viewer tests passed, and the production build passed. The build retains its existing large-chunk warning.
+
+
+### Search-only Analyze and OpenRouter budget correction
+
+- The coach reported a false out-of-credits message and asked to replace replay chat, hypothetical creation and the other Analyze controls with search, while retaining the two recorded replays. Analyze now opens the search sidebar directly; the synchronized comparison remains.
+- Reproduced the false message with an invented provider response before fixing it. Checked the live account and key without logging credentials: both had credit available. OpenRouter identified the rejected 12,000-token request as `weight_exceeds_budget`. The same sentence and schema succeeded at 6,000 tokens and returned five matches. Added bounded token reductions for this specific rejection, current in-flight-budget handling and Retry-After support; other payment failures have an accurate budget explanation.
+- Verified the search-only Analyze UI in a browser with invented demo games: no chat, hypothetical creation or macro controls; a result opens beside the source and both clocks advance together. The complete backend suite passed with 538 tests and 49 opt-in checks skipped; all 84 viewer tests and the production build passed. Localhost was restarted with the updated app.
+
+
+### Optional team choice in Search from here
+
+- The coach asked to search either team unless the sentence names Blue or Red. Removed the perspective selector and added a typed optional team to the existing story reader. Explicit colors select the source team and filter recorded candidates before the cap; unspecified colors compare both source orientations. Results retain the selected source color for comparison labels.
+- Invented tests cover default either-team matches, explicit colors, cross-color source matching and filtering before the cap. Live sentence-only checks correctly read Blue, Red and unspecified Baron requests. The backend suite passed with 548 tests and 49 opt-in checks skipped; all 84 viewer tests and the production build passed.
+- Browser checks with invented games confirmed the selector is absent, an unspecified query returns both Blue and Red matches, and an explicit Red query returns Red matches only, with no console errors.

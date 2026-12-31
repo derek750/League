@@ -14,6 +14,7 @@ import { Patch } from "./hud/Patch";
 import { LONGEST_S, setSeconds, copyClip, otherSide, emptyScene, fromSaved } from "./scene";
 import { SceneList } from "./SceneList";
 import { SceneView } from "./SceneView";
+import { SearchFromHere } from "./SearchFromHere";
 import { SearchPanel } from "./SearchPanel";
 
 const TABS = { games: "Games", scenes: "Scenes", results: "Results" };
@@ -32,8 +33,8 @@ export function App() {
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [tab, setTab] = useState<keyof typeof TABS>("games");
   const [mode, setMode] = useState<"watch" | "analyze">("watch");
-  const [chatHost, setChatHost] = useState<HTMLDivElement | null>(null);
-  const [panel, setPanel] = useState<"chat" | "plan" | "search" | "matches">("plan");
+  const [searchHost, setSearchHost] = useState<HTMLDivElement | null>(null);
+  const [panel, setPanel] = useState<"plan" | "search" | "matches">("plan");
   const [source, setSource] = useState<Clip | null>(null);
   const [clears, setClears] = useState<Record<string, Cleared>>({});
   const [watching, setWatching] = useState<Watching | null>(null);
@@ -107,7 +108,7 @@ export function App() {
     searchId.current++;
     setBusy(false);
     setResults(null);
-    setPanel(next.origin ? "chat" : "plan");
+    setPanel("plan");
     setMode("analyze");
   };
 
@@ -194,55 +195,56 @@ export function App() {
         {mode === "analyze" ? (
           <>
             <button className="back" onClick={() => setMode("watch")}>← {watching ? "Back to replay" : "Back to games"}</button>
-            <h2 className="analysis-title">Analyze</h2>
-            <div className="naming">
-              <input aria-label="Scene name" value={scene.name} onChange={(e) => change({ ...scene, name: e.target.value })} />
-              <button onClick={save} disabled={!unsaved && saved.id !== null}>{!unsaved && saved.id ? "Saved" : "Save"}</button>
-            </div>
-            {scene.origin && (
-              <div className="source">
-                <span>Edited · <time>{clock(scene.origin.start)}</time></span>
-                {source && <Patch clip={source} />}
-              </div>
-            )}
-            <div className="switch" role="group" aria-label="Analysis tools">
-              {gameId && <button aria-pressed={panel === "chat"} onClick={() => setPanel("chat")}>Chat</button>}
-              <button aria-pressed={panel === "plan"} onClick={() => setPanel("plan")}>Macro plan</button>
-              <button aria-pressed={panel === "search" || panel === "matches"} onClick={() => setPanel(sceneResults || busy ? "matches" : "search")}>Search games</button>
-            </div>
-            {gameId && <div className="chat-host" ref={setChatHost} hidden={panel !== "chat"}>
-              {source?.game.id !== gameId && <p className="sub">Loading replay…</p>}
-            </div>}
-            {panel === "chat" ? null : panel === "plan" ? (
-              <section className="plan">
-                <h2>Draw a rotation</h2>
-                <p>Draw in yellow to mark a rotation. Search uses champion paths only.</p>
-                <label className="row">
-                  Duration
-                  <input type="number" min={1} max={LONGEST_S} value={scene.seconds} onChange={(e) => e.target.value && change(setSeconds(scene, Number(e.target.value)))} /> s
-                </label>
-                <label className="notes">
-                  Notes
-                  <textarea rows={5} placeholder="What does the team gain or give up?" value={scene.notes} onChange={(e) => change({ ...scene, notes: e.target.value })} />
-                </label>
-              </section>
-            ) : panel === "matches" ? (
+            <h2 className="analysis-title">{gameId ? "Search from here" : "Analyze"}</h2>
+            {gameId ? (
               <>
-                <div className="match-heading">
-                  <h2>{busy ? "Searching…" : `${sceneResults?.moments.length ?? 0} matches`}</h2>
-                  <button className="quiet" onClick={() => setPanel("search")}>Filters</button>
+                <div className="source"><time>{clock(scene.origin!.start)}</time>{source && <Patch clip={source} />}</div>
+                <div className="search-host" ref={setSearchHost}>
+                  {source?.game.id !== gameId && <p className="sub">Loading replay…</p>}
                 </div>
-                {sceneResults && <p className="sub">Open a replay to compare paths.</p>}
-                {sceneResults && matches}
               </>
             ) : (
               <>
-                <SearchPanel
-                  scene={scene} change={change} methods={health?.methods ?? []} method={method ?? health?.methods[0] ?? ANYTHING} setMethod={setMethod}
-                  otherGames={otherGames} setOtherGames={setOtherGames}
-                  anyRole={anyRole} setAnyRole={setAnyRole} busy={busy} onSearch={search}
-                />
-                {sceneResults && <button onClick={() => setPanel("matches")}>Show last results</button>}
+                <div className="naming">
+                  <input aria-label="Scene name" value={scene.name} onChange={(e) => change({ ...scene, name: e.target.value })} />
+                  <button onClick={save} disabled={!unsaved && saved.id !== null}>{!unsaved && saved.id ? "Saved" : "Save"}</button>
+                </div>
+                <div className="switch" role="group" aria-label="Analysis tools">
+                  <button aria-pressed={panel === "plan"} onClick={() => setPanel("plan")}>Macro plan</button>
+                  <button aria-pressed={panel === "search" || panel === "matches"} onClick={() => setPanel(sceneResults || busy ? "matches" : "search")}>Search games</button>
+                </div>
+                {panel === "plan" ? (
+                  <section className="plan">
+                    <h2>Draw a rotation</h2>
+                    <p>Draw in yellow to mark a rotation. Search uses champion paths only.</p>
+                    <label className="row">
+                      Duration
+                      <input type="number" min={1} max={LONGEST_S} value={scene.seconds} onChange={(e) => e.target.value && change(setSeconds(scene, Number(e.target.value)))} /> s
+                    </label>
+                    <label className="notes">
+                      Notes
+                      <textarea rows={5} placeholder="What does the team gain or give up?" value={scene.notes} onChange={(e) => change({ ...scene, notes: e.target.value })} />
+                    </label>
+                  </section>
+                ) : panel === "matches" ? (
+                  <>
+                    <div className="match-heading">
+                      <h2>{busy ? "Searching…" : `${sceneResults?.moments.length ?? 0} matches`}</h2>
+                      <button className="quiet" onClick={() => setPanel("search")}>Filters</button>
+                    </div>
+                    {sceneResults && <p className="sub">Open a replay to compare paths.</p>}
+                    {sceneResults && matches}
+                  </>
+                ) : (
+                  <>
+                    <SearchPanel
+                      scene={scene} change={change} methods={health?.methods ?? []} method={method ?? health?.methods[0] ?? ANYTHING} setMethod={setMethod}
+                      otherGames={otherGames} setOtherGames={setOtherGames}
+                      anyRole={anyRole} setAnyRole={setAnyRole} busy={busy} onSearch={search}
+                    />
+                    {sceneResults && <button onClick={() => setPanel("matches")}>Show last results</button>}
+                  </>
+                )}
               </>
             )}
           </>
@@ -272,18 +274,22 @@ export function App() {
         )}
         <LayerMenu layers={layers} toggle={toggleLayer} art={art} />
       </nav>
-      {mode === "analyze" ? (
-        <SceneView chatHost={chatHost} showChat={() => setPanel("chat")}
+      {mode === "analyze" ? (gameId ? (
+        source?.game.id === gameId ? <SearchFromHere key={opened} source={source} at={scene.origin!.start}
+          vision={vision} layers={layers} art={art} controls={controls}
+          host={searchHost} close={() => setMode("watch")} /> : <main className="stage"><p>Loading replay…</p></main>
+      ) : (
+        <SceneView
           showDrawings={() => { if (!layers.marks) toggleLayer("marks"); }}
           key={opened} scene={scene} buildings={buildings} layers={layers} art={art} vision={vision} controls={controls} change={change}
-          source={source?.game.id === gameId ? source : null} cleared={gameId ? clears[gameId] : undefined} onCamp={markCamp}
+          source={null} onCamp={markCamp}
           canUndo={history.past.length > 0} canRedo={history.future.length > 0}
           onUndo={() => setHistory(undo)} onRedo={() => setHistory(redo)}
         />
-      ) : !watching && (
+      )) : !watching && (
         <main className="stage blank">
           <h2>Watch a replay</h2>
-          <p>Choose Analyze during playback to edit a moment or find similar games.</p>
+          <p>Choose Analyze during playback to search from that moment and compare recorded decisions.</p>
           <button className="main" onClick={() => edit(emptyScene(), null)}>New analysis</button>
         </main>
       )}

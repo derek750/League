@@ -197,6 +197,9 @@ model = "anthropic/claude-opus-5.6"  # any OpenRouter model that supports struct
 effort = "low"        # how long it may think
 max_tokens = 4000     # thinking and answer together
 timeout_s = 30
+budget_min_tokens = 2048  # smallest structured reply to try after a request-budget rejection
+budget_retries = 3        # halve max_tokens only when OpenRouter says this request is too large
+retry_after_max_s = 60    # respect Retry-After; return a retryable error for longer waits
 longest = 300         # characters in a sentence
 within_s = 120        # each step of a play must finish within this many seconds of the one before
 while_slack_s = 5     # "while" allows this much either side, because movements are only cut every 5 s
@@ -224,3 +227,14 @@ clip_lead_s = 15      # shown before and after the play, to see how it came abou
 max_tokens = 12000    # thinking and answer together. Drawings take more room than a query
 timeout_s = 90
 review_top = 3        # results of each ranking to mark by eye, for each sentence
+
+
+[search_from_here]
+candidates = 100
+anchor_back_s = 10
+position_age_s = 5
+minimum_roles = 4
+minimum_action_fit = 0.25
+position_scale = 0.2
+gold_scale = 5000
+time_scale_s = 300

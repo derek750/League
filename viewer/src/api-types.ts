@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search-from-here": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search From Here */
+        post: operations["search_from_here_api_search_from_here_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analyze/interpret": {
         parameters: {
             query?: never;
@@ -359,6 +376,34 @@ export interface components {
             u: number | null;
             /** V */
             v: number | null;
+        };
+        /** ContextMatch */
+        ContextMatch: {
+            /**
+             * Source View
+             * @description The source team this result compares; 0 blue, 1 red
+             * @enum {integer}
+             */
+            source_view: 0 | 1;
+            replay: components["schemas"]["Moment"];
+            /** Decision Second */
+            decision_second: number;
+            /** First Action Second */
+            first_action_second: number;
+            /** Anchor Offset S */
+            anchor_offset_s: number;
+            /** Duration S */
+            duration_s: number;
+            /** Starting Fit */
+            starting_fit: number;
+            /** Action Fit */
+            action_fit: number;
+            /** Coverage */
+            coverage: number;
+            /** Facts */
+            facts: components["schemas"]["StartingFact"][];
+            /** Differences */
+            differences: string[];
         };
         /**
          * Countdown
@@ -848,6 +893,61 @@ export interface components {
             /** Saved At */
             saved_at: string;
         };
+        /** SearchFromHereAnswer */
+        SearchFromHereAnswer: {
+            /** Game Id */
+            game_id: string;
+            /** Decision Second */
+            decision_second: number;
+            /** View */
+            view: (0 | 1) | null;
+            /** Understood */
+            understood: string;
+            /** Ignored */
+            ignored: string[];
+            /** Matches */
+            matches: components["schemas"]["ContextMatch"][];
+            /** Message */
+            message?: string | null;
+        };
+        /** SearchFromHereRequest */
+        SearchFromHereRequest: {
+            /** Game Id */
+            game_id: string;
+            /** Decision Second */
+            decision_second: number;
+            /**
+             * View
+             * @description Optional side override; omitted means either team unless the sentence names one
+             */
+            view?: (0 | 1) | null;
+            /** Text */
+            text: string;
+            /** @description Real map coordinates, blue bottom-left */
+            pin?: components["schemas"]["SearchPin"] | null;
+            /**
+             * Lead S
+             * @default 10
+             */
+            lead_s: number;
+            /**
+             * After S
+             * @default 60
+             */
+            after_s: number;
+            /**
+             * K
+             * @default 10
+             */
+            k: number;
+        };
+        /** SearchPin */
+        SearchPin: {
+            /** U */
+            u: number;
+            /** V */
+            v: number;
+        };
         /** SearchRequest */
         SearchRequest: {
             scene: components["schemas"]["SceneDraft"];
@@ -866,6 +966,17 @@ export interface components {
              * @default 10
              */
             k: number;
+        };
+        /** StartingFact */
+        StartingFact: {
+            /** Feature */
+            feature: string;
+            /** Fit */
+            fit: number | null;
+            /** Coverage */
+            coverage: number;
+            /** Detail */
+            detail: string;
         };
         /** TeamInfo */
         TeamInfo: {
@@ -1150,6 +1261,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Moment"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_from_here_api_search_from_here_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchFromHereRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchFromHereAnswer"];
                 };
             };
             /** @description Validation Error */

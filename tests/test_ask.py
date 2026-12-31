@@ -86,10 +86,10 @@ def test_a_sentence_of_the_wrong_length_is_never_sent(openrouter, sentence):
 
 @pytest.mark.parametrize("reply, words", [
     *[(httpx.Response(code, json={"error": {"message": SECRET}}), words) for code, words in (
-        (401, "didn't accept the key"), (402, "out of credits"), (403, "limit"), (404, "no such model"),
+        (401, "didn't accept the key"), (402, "budget"), (403, "limit"), (404, "no such model"),
         (429, "Too many"), (502, "isn't working"), (503, "No provider"), (418, "418"),
     )],
-    (httpx.Response(200, json={"error": {"code": 402, "message": SECRET}}), "out of credits"),
+    (httpx.Response(200, json={"error": {"code": 402, "message": SECRET}}), "budget"),
     (httpx.Response(200, text="<html>"), "made no sense"),
     (httpx.Response(200, json=[]), "made no sense"),
     (httpx.Response(200, json={"choices": []}), "made no sense"),
@@ -226,3 +226,51 @@ def test_ask_requires_exactly_one_input(args, monkeypatch, openrouter):
     with pytest.raises(SystemExit) as error:
         cli.main()
     assert error.value.code == 2 and not openrouter.sent
+
+
+def test_payment_status_alone_does_not_claim_the_account_is_empty(openrouter):
+    openrouter.reply = httpx.Response(402, json={"error": {"code": 402, "message": "This request requires more credits, or fewer max_tokens. You requested up to 12000 tokens, but can only afford 2048."}})
+    with pytest.raises(ask.AskError) as caught:
+        ask.read(SENTENCE)
+    assert "out of credits" not in str(caught.value)
+    assert "token" in str(caught.value).lower()
+
+
+def test_current_in_flight_metadata_is_retried_without_claiming_empty_credits(openrouter, monkeypatch):
+    waited = []
+    openrouter.reply = httpx.Response(402, json={"error": {"code": 402, "metadata": {"limit_source": "openrouter_in_flight_budget"}}}, headers={"Retry-After": "7"})
+    def sleep(seconds):
+        waited.append(seconds)
+        openrouter.reply = answer(QUERY)
+    monkeypatch.setattr(ask.time, "sleep", sleep)
+    assert ask.read(SENTENCE)
+    assert waited == [7]
+
+
+def test_a_request_too_large_for_the_budget_retries_with_fewer_tokens(openrouter, monkeypatch):
+    original = ask.body(SENTENCE, max_tokens=12000)
+    caps = []
+    def post(url, **request):
+        body = request['json']
+        assert body['messages'] == original['messages']
+        assert body['model'] == original['model']
+        caps.append(body['max_tokens'])
+        if len(caps) == 1:
+            return httpx.Response(402, json={'error': {'code': 402, 'metadata': {'reason': 'weight_exceeds_budget', 'limit_source': 'openrouter_credits'}}})
+        return answer(QUERY)
+    monkeypatch.setattr(httpx, 'post', post)
+    assert ask.send(original, ask.Query)
+    assert caps == [12000, 6000]
+    assert original['max_tokens'] == 12000
+
+
+def test_budget_reduction_stops_without_exposing_provider_text(openrouter, monkeypatch):
+    caps = []
+    def post(url, **request):
+        caps.append(request['json']['max_tokens'])
+        return httpx.Response(402, json={'error': {'code': 402, 'message': SECRET, 'metadata': {'reason': 'weight_exceeds_budget'}}})
+    monkeypatch.setattr(httpx, 'post', post)
+    with pytest.raises(ask.AskError, match='budget') as caught:
+        ask.send(ask.body(SENTENCE, max_tokens=12000), ask.Query)
+    assert caps == [12000, 6000, 3000, 2048]
+    assert SECRET not in str(caught.value)
