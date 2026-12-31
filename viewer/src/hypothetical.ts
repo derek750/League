@@ -1,3 +1,4 @@
+import { movementSpeedAt } from "./economy";
 import type { components } from "./api-types";
 import type { Clip, Scene, ScenePlayer } from "./api";
 import { findRoute, type Navigation } from "./map/navigation";
@@ -174,8 +175,9 @@ export function project(clip: Clip, at: number, plan: Plan, grid: Navigation | n
     const delay = order.delay ?? 0;
     const side = clip[player.team].side;
     const reach = target.id || target.spawn != null ? Math.min(700, clip.players[slot].base?.attackrange ?? 125) : 0;
-    const speed = stats?.moveSpeed ?? 350;
-    if (!stats) warnings.add(name + " lacks stats. Travel uses 350 speed and damage is unknown.");
+    const knownSpeed = stats?.moveSpeed ?? movementSpeedAt(clip, slot, at);
+    const speed = knownSpeed ?? 350;
+    if (!stats && target.stats) warnings.add(name + " lacks combat stats. Damage is unknown.");
     const route = grid && findRoute(grid, player.path[0], target, side, clip.view === 1, reach, target.id != null);
     if (!grid || !route) {
       unrouted.push(slot);
@@ -198,7 +200,7 @@ export function project(clip: Clip, at: number, plan: Plan, grid: Navigation | n
       path.push({ t: Math.min(time, plan.seconds), u: from.u + (to.u - from.u) * share, v: from.v + (to.v - from.v) * share, gap: false });
     }
     lines.push(name + " → " + target.name + " · " + Math.round(route.distance).toLocaleString() +
-      " units · ETA +" + arrive.toFixed(1) + "s" + (attackAt > arrive ? " · waits for " + clock(target.spawn!) : ""));
+      " units · " + (knownSpeed == null ? "assumed " : "") + Math.round(speed) + " MS · ETA +" + arrive.toFixed(1) + "s" + (attackAt > arrive ? " · waits for " + clock(target.spawn!) : ""));
     if (target.stats) {
       const group = groups.get(target.name) ?? { target, attackers: [], missing: false, team: side, override: null };
       if (group.team !== side) contested.add(target.name);

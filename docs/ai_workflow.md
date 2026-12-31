@@ -475,3 +475,5 @@ live translation checks skipped.
 - The coach asked for legal pathing and realistic travel time from the frozen scene. Cached Rift navigation grids locally and routed hypothetical orders through walkable cells. Used the resulting ETA for turret and objective damage, with an explicit wait when a monster has yet to spawn. Tested detours, blocked paths, side restrictions, and Herald and Baron orders.
 
 - Fixed a route blocked by the turret marker sitting inside a wall. The approach now uses nearby walkable ground while measuring attack range to the turret. Added an invented regression fixture for the overlapping marker.
+
+- Made the preview show the movement speed used in each ETA. Travel uses the champion’s base speed and items at the fork even if combat stats are missing. Verified the timing and position at the end of a shorter preview with invented item data.

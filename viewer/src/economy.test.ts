@@ -33,4 +33,10 @@ describe("economy", () => {
     expect(statsAt(base, 18, ["Sword", "Sword", "Boots"], items)).toMatchObject({ hp: 2300, ad: 131, moveSpeed: 350 });
     expect(statsAt({}, 1, [], items)).toBeNull();
   });
+
+  it("applies move speed soft caps after flat and percent bonuses", () => {
+    const items = { Boots: { gold: 900, stats: { move_speed: 50 } }, Wind: { gold: 900, stats: { move_speed_pct: 25 } } };
+    expect(statsAt({ ...base, movespeed: 350 }, 1, ["Boots", "Wind"], items)?.moveSpeed).toBe(480);
+  });
+
 });

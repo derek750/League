@@ -211,3 +211,18 @@ test("Herald and Baron use the pit approach and wait for the recorded spawn time
     expect(forecast.reports[0].events[0].t).toBe(10);
   }
 });
+
+test("walk timing uses the champion's boots at the fork even without combat stats", () => {
+  const clip = fixture();
+  clip.players[0].base = { movespeed: 330 };
+  clip.items = { Boots: { gold: 300, stats: { move_speed: 45 } }, Later: { gold: 400, stats: { move_speed: 80 } } };
+  clip.bags = [[{ t: 900, items: ["Boots"] }, { t: 901, items: ["Later"] }]];
+  const step: Instruction = { ...order, target: "pin", lane: null };
+  const makePlan = (seconds: number) => revise(clip, newPlan(), { orders: [step], seconds, question: null, lookup: null },
+    { u: 0.8, v: 0.5 });
+  const forecast = project(clip, 900, makePlan(20), walkable);
+  expect(forecast.lines[0]).toContain("375 MS");
+  expect(forecast.scene.players[0].path.at(-1)?.t).toBeCloseTo(2 + 0.2 * 15350 / 375);
+  const truncated = project(clip, 900, makePlan(4), walkable);
+  expect(truncated.scene.players[0].path.at(-1)?.v).toBeCloseTo(0.3 + 2 * 375 / 15350);
+});
