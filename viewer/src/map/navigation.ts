@@ -157,7 +157,7 @@ function snap(p: GridPoint, open: (x: number, y: number) => boolean, limit: numb
 }
 
 /** Minimum-cost A* on the walkable grid, with legal line-of-sight shortcuts. */
-export function findRoute(grid: Navigation, from: Spot, to: Spot, side: Side, mirrored: boolean, range = 0): Route | null {
+export function findRoute(grid: Navigation, from: Spot, to: Spot, side: Side, mirrored: boolean, range = 0, turret = false): Route | null {
   const { width, height, cell, units, u, v, blocked } = grid;
   const bit = side === "blue" ? 1 : 2;
   const open = (x: number, y: number) => x >= 0 && x < width && y >= 0 && y < height && !(blocked[y * width + x] & bit);
@@ -171,6 +171,10 @@ export function findRoute(grid: Navigation, from: Spot, to: Spot, side: Side, mi
   const start = snap(original, open, 125 / unit);
   const end = radius ? target : snap(target, open, 125 / unit);
   if (!start || !end) return null;
+  // Display markers can overlap the wall beside a turret. Measure attack
+  // range to the turret, but check the approach against walkable ground.
+  const attackEdge = turret && radius ? snap(target, open, 200 / unit) : null;
+  if (turret && radius && !attackEdge) return null;
   const finish = (points: GridPoint[]): Route => ({
     points: points.map(({ x, y }) => {
       const p = { u: u + x * cell, v: v + y * cell };
@@ -183,7 +187,8 @@ export function findRoute(grid: Navigation, from: Spot, to: Spot, side: Side, mi
   const canAttack = (p: GridPoint) => {
     const d = distance(p, end);
     if (d > radius + 1e-9) return false;
-    // The target itself can occupy a blocked cell. Require open ground up to its footprint.
+    if (attackEdge) return clear(p, attackEdge, open);
+    // A neutral monster's center can occupy a blocked cell. Check up to its footprint.
     const share = d <= 1 ? 0 : (d - 1) / d;
     return clear(p, { x: p.x + (end.x - p.x) * share, y: p.y + (end.y - p.y) * share }, open);
   };

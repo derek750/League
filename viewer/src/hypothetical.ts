@@ -176,7 +176,7 @@ export function project(clip: Clip, at: number, plan: Plan, grid: Navigation | n
     const reach = target.id || target.spawn != null ? Math.min(700, clip.players[slot].base?.attackrange ?? 125) : 0;
     const speed = stats?.moveSpeed ?? 350;
     if (!stats) warnings.add(name + " lacks stats. Travel uses 350 speed and damage is unknown.");
-    const route = grid && findRoute(grid, player.path[0], target, side, clip.view === 1, reach);
+    const route = grid && findRoute(grid, player.path[0], target, side, clip.view === 1, reach, target.id != null);
     if (!grid || !route) {
       unrouted.push(slot);
       lines.push(name + " → " + target.name + " · " + (grid ? "no walkable route from this start" : "waiting for navigation data"));

@@ -33,3 +33,17 @@ test("disallows diagonal corner cutting and respects team-only terrain", () => {
   expect(findRoute(grid, { u: 0.15, v: 0.15 }, { u: 0.25, v: 0.25 }, "blue", false)).toBeNull();
   expect(findRoute(grid, { u: 0.15, v: 0.15 }, { u: 0.25, v: 0.25 }, "red", false)?.distance).toBeCloseTo(Math.SQRT2 * 100);
 });
+
+test("a turret marker partly in a wall still has an in-range approach", () => {
+  const grid = { ...sample(), units: 500 };
+  for (let y = 0; y < 10; y++) {
+    for (let x = 5; x < 10; x++) grid.blocked[y * 10 + x] = 3;
+  }
+  const start = { u: 0.15, v: 0.45 }, turret = { u: 0.73, v: 0.45 };
+  expect(findRoute(grid, start, turret, "red", false, 150)).toBeNull();
+  const route = findRoute(grid, start, turret, "red", false, 150, true)!;
+  const stop = route.points.at(-1)!;
+  expect(route.distance).toBeGreaterThan(0);
+  expect(route.points.every((point) => point.u < 0.5)).toBe(true);
+  expect(Math.hypot(stop.u - turret.u, stop.v - turret.v) * grid.units).toBeLessThanOrEqual(150);
+});

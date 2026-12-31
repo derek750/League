@@ -473,3 +473,5 @@ live translation checks skipped.
 - The coach asked to take inspiration from tactic NLP and use LangGraph. Added a separate local chat workflow that routes typed intents to replay facts, hypothetical proposals or clarification. Kept the existing OpenRouter fallback and checked both local and mocked model requests.
 
 - The coach asked for legal pathing and realistic travel time from the frozen scene. Cached Rift navigation grids locally and routed hypothetical orders through walkable cells. Used the resulting ETA for turret and objective damage, with an explicit wait when a monster has yet to spawn. Tested detours, blocked paths, side restrictions, and Herald and Baron orders.
+
+- Fixed a route blocked by the turret marker sitting inside a wall. The approach now uses nearby walkable ground while measuring attack range to the turret. Added an invented regression fixture for the overlapping marker.
