@@ -61,7 +61,7 @@ See [game-state search](game_state_search.md) for asking about objectives and te
 
 ## Finished product: coaches flag mistakes
 
-Not built yet. It comes with the UI, after Phase 3.
+Built, on the search page. Marks are kept in `artifacts/viewer/feedback`, one file each.
 
 Coaches can mark any result as wrong or right, the same judgement as in the blind grading. For now the marks are only kept as data. Nothing retrains automatically.
 
@@ -71,11 +71,11 @@ Coaches can mark any result as wrong or right, the same judgement as in the blin
 - "Bad match" removes the result straight away and shows the next one, so flagging helps the coach there and then.
 - A mark can be undone.
 
-**What is saved:** the sketch, the moment shown, its place in the list, the search version, the mark and the team. An unmarked result counts as unknown, never as correct.
+**What is saved:** the sketch, the moment shown, its place in the list, the exact search and model version, and the mark. The team isn't saved, because the app has no accounts. An unmarked result counts as unknown, never as correct.
 
 **What a mark does for now**
 - It is saved as data, and nothing else reads it.
-- "Bad match" also hides that moment for that sketch. The model and the ranking of every other search stay the same.
+- "Bad match" also hides that moment from the results on screen. The model and the ranking of every other search stay the same.
 
 **Retraining is a separate step that a person chooses to run.** No schedule or number of marks starts it. If we do retrain:
 - "Bad match" marks are real near misses, checked by a person. In the encoder trials we could only guess at those.

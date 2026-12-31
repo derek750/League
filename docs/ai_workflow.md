@@ -457,3 +457,12 @@ live translation checks skipped.
 - The coach asked for a realistic map, role icons and a League look. AI rendered the Rift from the game's own map files in our map frame. Riot's pictures stay in `artifacts/assets`, so without them the page draws a plain map with letters.
 - The games and the search in the draft are made up. AI checked drawing, zooming, watching, marking and typing in a browser.
 - The coach reviewed the draft: more visual and less text, paths that fade with time, the red nexus in its place, removing pins, number keys for the roles, "Bad match" instead of "Not this", lists that fit the theme, and a full-screen view like the team's replay viewer. AI rebuilt the page with all of these. The gold, items and scores in the full-screen view are made up, and a script checked that they agree with each other in all 84 games.
+
+## 31 December: the search screen, for real
+
+- The coach asked to turn the draft into the real screen, joined to the sentence search and the drawing search. AI built it as the viewer's first page and moved the team's replay viewer to its own page, one click away.
+- Results are turned to line up with the drawing, with a button to show the real sides. The replay viewer still never turns its map.
+- The server now says when each play starts and ends, which steps it read in a sentence, and keeps "Good match" and "Bad match" as data. Nothing is retrained by them.
+- AI checked it in a browser on a sample and then on all 1,697 games. The first drawing search took about 2 s and later ones under 1 s.
+- There was no OpenRouter key on this machine, so AI tested sentences with the team's hand-written stories in place of the language model. The real model still needs a try.
+- `docs/ui_draft.html` stays as a record of the draft. Its games are made up.

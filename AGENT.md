@@ -58,7 +58,7 @@ The encoder steps are `train`, `embed`, `evaluate`, `grading-pack` and `grade`. 
 
 `ghostline trial` compares encoder versions from `config.toml` on validation games. Send its output to `artifacts/trials/run_<name>.txt`, and `uv run ghostline progress` shows how far it is.
 
-`uv run ghostline serve` opens the viewer. `viewer/AGENT.md` has its setup, and made-up games to try it without the data.
+`uv run ghostline serve` opens the search page, with the replay viewer behind **Games**. `viewer/AGENT.md` has its setup, and made-up games to try it without the data.
 
 Sentences use the story search, set by `[ask].search`. `docs/how_story_search_works.md` explains it. `--search labels` uses the older one.
 
