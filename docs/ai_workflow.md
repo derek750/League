@@ -450,3 +450,9 @@ live translation checks skipped.
 
 - Kept sentence search and its confirmed and possible results in Watch, with scene search in Analyze. Both result lists show patch labels. Replays keep a fixed map orientation.
 - Ran the tactic and story tests with the rest of the backend suite. Updated one test to move its GPU result to the CPU before comparing it with NumPy.
+
+## Replay objective and camp timers
+
+- The coach wanted pit markers to show live objectives. Added Dragon, Herald and Baron icons while they are up and countdowns on the recorded kill second. The shared top pit switches to Baron's first countdown after Herald is taken.
+
+- Replaced manual camp marks with estimated Blue Buff, Red Buff and Gromp timers. A nearby gold increase is checked against the camp bounty, passive income, position coverage and other recorded payouts. Recording gaps preserve existing countdowns and never start a new estimate. [Riot’s jungle quest rewards](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) · [Blue Sentinel](https://wiki.leagueoflegends.com/en-us/Blue_Sentinel) · [Red Brambleback](https://wiki.leagueoflegends.com/en-us/Red_Brambleback) · [Gromp](https://wiki.leagueoflegends.com/en-us/Gromp)

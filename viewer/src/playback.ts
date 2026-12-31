@@ -109,12 +109,46 @@ export type Timer = { kind: string; left: number };
 
 export const TIMER_NAME: Record<string, string> = { dragon: "Dragon", elder: "Elder", baron: "Baron", herald: "Herald", grub: "Grubs", atakhan: "Atakhan" };
 
-/** Objectives still to come, soonest first. One that is up or already taken has no timer. */
+const timerSlot = (kind: string) => kind === "elder" ? "dragon" : kind;
+
+function currentCountdowns(clip: Clip, t: number) {
+  const latest = new Map<string, Clip["countdowns"][number]>();
+  for (const countdown of clip.countdowns) {
+    if (countdown.start > t) continue;
+    const key = timerSlot(countdown.kind);
+    const previous = latest.get(key);
+    if (!previous || previous.start <= countdown.start) latest.set(key, countdown);
+  }
+  return [...latest.values()];
+}
+
+/** Objectives still to come, soonest first. */
 export function timersAt(clip: Clip, t: number): Timer[] {
-  return clip.countdowns
-    .filter((c) => c.start <= t && t < c.spawns)
+  return currentCountdowns(clip, t)
+    .filter((c) => t < c.spawns)
     .map((c) => ({ kind: c.kind, left: Math.ceil(c.spawns - t) }))
     .sort((a, b) => a.left - b.left);
+}
+
+export type PitMarker = { pit: "dragon" | "baron"; kind: string; left: number | null };
+
+/** One marker per pit. A live objective takes precedence over the next spawn. */
+export function pitsAt(clip: Clip, t: number): PitMarker[] {
+  const current = currentCountdowns(clip, t);
+  const marks: PitMarker[] = [];
+  for (const pit of ["dragon", "baron"] as const) {
+    const kinds = pit === "dragon" ? ["dragon", "elder"] : ["baron", "herald", "grub"];
+    const candidates = current.filter((c) => kinds.includes(c.kind));
+    const active = candidates.find((c) => c.kind !== "grub" && c.spawns <= t && t < (c.ends ?? Infinity));
+    if (active) {
+      marks.push({ pit, kind: active.kind, left: null });
+    } else {
+      const next = candidates.filter((c) => t < c.spawns && (c.ends == null || c.spawns < c.ends))
+        .sort((a, b) => a.spawns - b.spawns)[0];
+      if (next) marks.push({ pit, kind: next.kind, left: Math.ceil(next.spawns - t) });
+    }
+  }
+  return marks;
 }
 
 export const isDown = (down: { start: number; end: number | null }[], t: number): boolean =>

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Clip, HudState, Track } from "./api";
-import { clock, hudAt, jumpTo, noData, recordingGaps, seenAt, timersAt, trailAt, ultLeft } from "./playback";
+import { clock, hudAt, jumpTo, noData, pitsAt, recordingGaps, seenAt, timersAt, trailAt, ultLeft } from "./playback";
 
 // Seen at 0 and 1, filled in at 2, unknown at 3 and 4, seen again far away at 5, dead at 6, then unknown.
 const track: Track = {
@@ -72,6 +72,27 @@ test("timers count down to the next spawn and vanish once it is up", () => {
   const clip = { countdowns: [{ kind: "baron", start: 0, spawns: 1200 }, { kind: "dragon", start: 0, spawns: 300 }, { kind: "dragon", start: 340, spawns: 640 }] } as Clip;
   expect(timersAt(clip, 290)).toEqual([{ kind: "dragon", left: 10 }, { kind: "baron", left: 910 }]);
   expect(timersAt(clip, 320)).toEqual([{ kind: "baron", left: 880 }]);
+});
+
+test("the pit marker swaps between live objectives and countdowns on the event second", () => {
+  const clip = { countdowns: [
+    { kind: "dragon", start: 0, spawns: 300 },
+    { kind: "grub", start: 0, spawns: 480 },
+    { kind: "herald", start: 0, spawns: 900, ends: 1024 },
+    { kind: "baron", start: 0, spawns: 1200 },
+    { kind: "elder", start: 925, spawns: 1285 },
+    { kind: "baron", start: 1240, spawns: 1600 },
+  ] } as Clip;
+  const marker = (pit: string, at: number) => pitsAt(clip, at).find((m) => m.pit === pit);
+  expect(marker("dragon", 299)).toMatchObject({ kind: "dragon", left: 1 });
+  expect(marker("dragon", 300)).toMatchObject({ kind: "dragon", left: null });
+  expect(marker("dragon", 925)).toMatchObject({ kind: "elder", left: 360 });
+  expect(marker("baron", 899)).toMatchObject({ kind: "herald", left: 1 });
+  expect(marker("baron", 900)).toMatchObject({ kind: "herald", left: null });
+  expect(marker("baron", 1024)).toMatchObject({ kind: "baron", left: 176 });
+  expect(marker("baron", 1200)).toMatchObject({ kind: "baron", left: null });
+  expect(marker("baron", 1240)).toMatchObject({ kind: "baron", left: 360 });
+  expect(marker("baron", 1600)).toMatchObject({ kind: "baron", left: null });
 });
 
 describe("recording gaps on the timeline", () => {

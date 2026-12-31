@@ -5,7 +5,7 @@ import pytest
 
 from ghostline import art
 from ghostline.api import library as library_module, rules
-from ghostline.api.library import Library, UnknownGame, _hud
+from ghostline.api.library import Library, UnknownGame, _countdowns, _hud
 from ghostline.api.schemas import ClipEvent
 
 GAME = "demo-game-0"
@@ -162,3 +162,10 @@ def test_tables_cleaned_before_gold_still_load(library):
     library.gold = library.items = None
     clip = library.clip(GAME, 0, 30)
     assert (clip.purses, clip.bags) == ([], [])
+
+def test_herald_lifetime_is_available_even_after_the_kill_leaves_the_clip():
+    rule = rules.for_patch("16.1")
+    herald = ClipEvent(t=1005, kind="herald", team="us", actor=None, target=None, assists=[], detail=None, u=None, v=None)
+    countdowns = _countdowns([herald], rule)
+    assert next(c for c in countdowns if c.kind == "herald").ends == 1005
+    assert next(c for c in _countdowns([], rule) if c.kind == "herald").ends == 1185

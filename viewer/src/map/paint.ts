@@ -2,7 +2,7 @@
 import type { Mark, Role, Team } from "../api";
 import { clock, TIMER_NAME, type Spot } from "../playback";
 import type { CampState } from "../camps";
-import { picture, portrait } from "./art";
+import { drake, icon, picture, portrait } from "./art";
 import type { Body, Picture } from "./picture";
 import { mirrorSpot } from "./terrain";
 import { sees, sight, type Walls } from "./vision";
@@ -20,7 +20,6 @@ export const bodySize = (size: number): number => Math.min(16, Math.max(9, size 
 // Shares of the map: (map units + 250) / 15350.
 // The middle of each pool on the map picture.
 const PITS: Record<"dragon" | "baron", Spot> = { dragon: { u: 0.663, v: 0.299 }, baron: { u: 0.332, v: 0.703 } };
-const PIT_OF: Record<string, keyof typeof PITS> = { dragon: "dragon", elder: "dragon", baron: "baron", herald: "baron", grub: "baron" };
 // Riot's map picture covers slightly less than our square frame.
 const ART = { left: (-120 + 250) / 15350, right: (14870 + 250) / 15350, bottom: (-120 + 250) / 15350, top: (14980 + 250) / 15350 };
 
@@ -58,7 +57,7 @@ export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera,
   if (shown.vision) fog(pen, shown, walls);
   if (shown.grid) grid(pen);
   for (const b of shown.buildings) building(pen, b);
-  timers(pen, shown);
+  objectives(pen, shown, art, redraw);
   for (const camp of shown.camps) campMark(pen, camp);
   for (const w of shown.waves) wave(pen, w);
   for (const r of shown.routes) route(pen, r.points, COLOURS[r.team]);
@@ -211,11 +210,11 @@ function fog({ c, at, scale }: Pen, shown: Picture, walls: Walls): void {
 
 const CAMP_COLOUR: Partial<Record<CampState["kind"], string>> = { blue: "#6fb4ff", red: "#ff8a6b", scuttle: "#8fe0c0" };
 
-/** A countdown in a dark pill, in ink where the coach started it. With none to show, a small dot to click. */
+/** A countdown in a dark pill. Approximate times are marked with a tilde and yellow text. */
 function campMark(pen: Pen, camp: CampState): void {
   const { c, at, r } = pen;
   const [x, y] = at(camp.spot);
-  if (camp.left !== null) return pill(pen, clock(camp.left), x, y, camp.yours ? INK : undefined);
+  if (camp.left !== null) return pill(pen, (camp.estimated ? "~" : "") + clock(camp.left), x, y, camp.estimated ? INK : undefined);
   c.beginPath();
   c.arc(x, y, r * 0.24, 0, 2 * Math.PI);
   c.fillStyle = CAMP_COLOUR[camp.kind] ?? "#e3d7a8";
@@ -319,15 +318,37 @@ function pill({ c }: Pick<Pen, "c">, text: string, x: number, y: number, colour 
   c.fillText(text, x, y + 0.5);
 }
 
-function timers(pen: Pen, shown: Picture): void {
-  const rows = { dragon: 0, baron: 0 };
-  for (const t of shown.timers) {
-    const pit = PIT_OF[t.kind];
-    if (!pit || rows[pit] > 0) continue; // only the next one at each pit
-    const [x, y] = pen.at(shown.mirrored ? mirrorSpot(PITS[pit]) : PITS[pit]);
-    rows[pit]++;
-    label(pen, TIMER_NAME[t.kind], x, y - 9);
-    pill(pen, clock(t.left), x, y + 8);
+function objectives(pen: Pen, shown: Picture, art: boolean, redraw: () => void): void {
+  const { c } = pen;
+  for (const marker of shown.objectives) {
+    const spot = PITS[marker.pit];
+    const [x, y] = pen.at(shown.mirrored ? mirrorSpot(spot) : spot);
+    const name = TIMER_NAME[marker.kind];
+    if (marker.left != null) {
+      label(pen, name, x, y - 9);
+      pill(pen, clock(marker.left), x, y + 8);
+      continue;
+    }
+    const r = Math.max(10, pen.r * 0.95);
+    const image = art ? picture(marker.kind === "elder" ? drake("elder") : icon(marker.kind + "-100"), redraw) : null;
+    c.save();
+    c.beginPath();
+    c.arc(x, y, r + 2, 0, Math.PI * 2);
+    c.fillStyle = "rgba(14,14,15,.86)";
+    c.fill();
+    const colour = marker.pit === "dragon" ? "#b9e6ea" : "#e4abff";
+    c.strokeStyle = colour;
+    c.lineWidth = 1.3;
+    c.stroke();
+    if (image) {
+      c.drawImage(image, x - r, y - r, r * 2, r * 2);
+    } else {
+      c.fillStyle = colour;
+      c.font = "bold 13px system-ui";
+      c.fillText(name[0], x, y);
+    }
+    c.restore();
+    label(pen, name, x, y + r + 11);
   }
 }
 
