@@ -24,6 +24,7 @@ export function localOrders(clip: Clip, sentence: string): ScenarioIntent | null
     // Accept both "inner mid turret" and "mid inner turret".
     body = body.replace(/\b(inner|outer) (top|mid|bot|bottom) (tower|turret)$/, "$2 $1 $3")
       .replace(/\b(?:tier[ -]?2|t2) (tower|turret)$/, "inner $1");
+    body = body.replace(/\brift herald$/, "herald").replace(/\bbaron nashor$/, "baron");
     const parts = body.match(/^(.*?)\s+(?:(?:go(?:es)?|run(?:s)?|walk(?:s)?|rotate(?:s)?|move(?:s)?|push(?:es)?|attack(?:s|ing)?|hit(?:s|ting)?|take(?:s)?|do(?:es)?|to|leave(?:s)?)(?: to| for)?\s+)?(?:the )?(?:(top|mid|bot|bottom) )?((?:outer|inner)(?: tower| turret)?|plates?|top|mid|bot|bottom|dragon|drake|herald|baron|base|hold|holds|pin|map pin|leave|leaves)$/);
     if (!parts) return null;
     const [, group, line, objective] = parts;

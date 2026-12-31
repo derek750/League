@@ -1,9 +1,10 @@
 import type { components } from "./api-types";
 import type { Clip, Scene, ScenePlayer } from "./api";
-import { mirrorSpot } from "./map/terrain";
-import { hudAt, isDown, OBSERVED, type Spot } from "./playback";
+import { findRoute, type Navigation } from "./map/navigation";
+import { mirrorSpot, PITS } from "./map/terrain";
+import { clock, hudAt, isDown, OBSERVED, type Spot } from "./playback";
 import { asBlue, emptyScene } from "./scene";
-import { attacks, fighterAt, innerRulesFor, innerTurret, monsterAt, outerAt, rulesFor, type Attacker, type Health } from "./objectiveStats";
+import { attacks, fighterAt, innerRulesFor, innerTurret, monsterRulesFor, monsterAt, outerAt, rulesFor, type Attacker, type Health } from "./objectiveStats";
 
 export type Instruction = components["schemas"]["Instruction"];
 type Intent = components["schemas"]["ScenarioIntent"];
@@ -92,8 +93,8 @@ export function freeze(clip: Clip, at: number, starts: ReadonlyMap<number, Spot>
   };
 }
 
-type Target = Spot & { name: string; stats?: Health; hp?: number; note?: string; id?: string; minor?: number };
-const lanes = { top: { u: 0.13, v: 0.87 }, mid: { u: 0.5, v: 0.5 }, bot: { u: 0.87, v: 0.13 } };
+type Target = Spot & { name: string; stats?: Health; hp?: number; note?: string; id?: string; minor?: number; spawn?: number };
+const lanes = { top: { u: 0.13, v: 0.87 }, mid: { u: 0.5, v: 0.5 }, bot: { u: 0.85, v: 0.15 } };
 const facing = (clip: Clip, spot: Spot) => clip.view === 1 ? mirrorSpot(spot) : spot;
 
 function targetAt(clip: Clip, at: number, slot: number, step: Order): Target | null {
@@ -127,28 +128,32 @@ function targetAt(clip: Clip, at: number, slot: number, step: Order): Target | n
   }
   if (kind !== "herald" && kind !== "dragon" && kind !== "baron") throw new Error("Choose a destination.");
   const name = { herald: "Herald", dragon: "Dragon", baron: "Baron" }[kind];
-  const pit = facing(clip, kind === "dragon" ? { u: 0.663, v: 0.299 } : { u: 0.332, v: 0.703 });
+  const pit = facing(clip, kind === "dragon" ? PITS.dragon : PITS.baron);
   const taken = clip.events.filter((e) => e.t <= at && e.kind === kind);
   if (kind === "dragon" && clip.countdowns.some((c) => c.kind === "elder" && c.start <= at)) throw new Error("The map has moved to Elder. Choose a pin for movement.");
   if (kind === "herald" && taken.length) throw new Error("Herald was already taken at this moment.");
   const timer = clip.countdowns.filter((c) => c.kind === kind && c.start <= at).at(-1);
-  if (!timer || (taken.length && timer.spawns <= taken.at(-1)!.t) || timer.spawns > at || (kind === "herald" && at >= 1185)) {
+  if (!timer || (taken.length && timer.spawns <= taken.at(-1)!.t) || (kind === "herald" && at >= 1185)) {
     throw new Error(name + " is outside its spawn window. Use a map pin to move there.");
   }
-  if (!rules || !rules.minor) return { name, ...pit };
-  if (timer.spawns < clip.start) throw new Error("Open the full replay to estimate the level at spawn.");
-  const levels = hudAt(clip.hud, timer.spawns).players.map((p) => p.level);
+  const objective = { name, ...pit, spawn: timer.spawns };
+  const monsterRules = monsterRulesFor(clip.game.patch);
+  if (!monsterRules) return objective;
+  // The level at a future spawn is an estimate from the frozen state.
+  const levels = hudAt(clip.hud, Math.min(at, Math.max(timer.spawns, clip.start))).players.map((p) => p.level);
   const average = levels.reduce((sum, level) => sum + level, 0) / levels.length;
   const stats = monsterAt(kind, average);
-  return { name, ...pit, stats, minor: rules.minor, hp: stats.max, note: "Estimated level " + stats.level + " at spawn · full HP assumed" };
+  const levelAt = timer.spawns > at || timer.spawns < clip.start ? " at the fork" : " at spawn";
+  return { ...objective, stats, minor: monsterRules.minor, hp: stats.max, note: "Estimated level " + stats.level + levelAt + " · full HP assumed" };
 }
 
-export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap<number, Spot>) {
+export function project(clip: Clip, at: number, plan: Plan, grid: Navigation | null, starts?: ReadonlyMap<number, Spot>) {
   const { assumptions, ...snapshot } = freeze(clip, at, starts);
   const groups = new Map<string, { target: Target; attackers: Attacker[]; missing: boolean; team: string; override: number | null }>();
   const warnings = new Set<string>();
   const contested = new Set<string>();
   const lines: string[] = [];
+  const unrouted: number[] = [];
   const players = snapshot.players.map((player) => {
     const slot = Number(player.id);
     const order = plan.orders.get(slot);
@@ -167,29 +172,41 @@ export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap
     const name = player.champion || player.role || player.id;
     const stats = fighterAt(clip, slot, at);
     const delay = order.delay ?? 0;
-    const from = player.path[0];
-    const distance = Math.hypot(target.u - from.u, target.v - from.v) * 15350;
-    const reach = target.stats ? Math.min(700, clip.players[slot].base?.attackrange ?? 125) : 0;
+    const side = clip[player.team].side;
+    const reach = target.id || target.spawn != null ? Math.min(700, clip.players[slot].base?.attackrange ?? 125) : 0;
     const speed = stats?.moveSpeed ?? 350;
     if (!stats) warnings.add(name + " lacks stats. Travel uses 350 speed and damage is unknown.");
-    const arrive = delay + Math.max(0, distance - reach) / speed;
-    const path = [from];
-    if (delay > 0 && delay < plan.seconds) path.push({ ...from, t: delay });
-    const t = Math.min(plan.seconds, arrive);
-    if (t > delay) {
-      const part = (t - delay) * speed / distance;
-      path.push({ t, u: from.u + part * (target.u - from.u), v: from.v + part * (target.v - from.v), gap: false });
+    const route = grid && findRoute(grid, player.path[0], target, side, clip.view === 1, reach);
+    if (!grid || !route) {
+      unrouted.push(slot);
+      lines.push(name + " → " + target.name + " · " + (grid ? "no walkable route from this start" : "waiting for navigation data"));
+      return player;
     }
-    lines.push(name + " → " + target.name + " · leaves +" + delay + "s · ETA +" + arrive.toFixed(1) + "s");
+    if (route.adjustedStart) warnings.add(name + " starts at nearby walkable ground.");
+    if (route.adjustedEnd) warnings.add(target.name + " is on blocked terrain. The route ends on nearby walkable ground.");
+    const path = [{ ...route.points[0], t: 0, gap: false }];
+    const arrive = delay + route.distance / speed;
+    const attackAt = Math.max(arrive, (target.spawn ?? at) - at);
+    if (delay > 0) path.push({ ...path[0], t: Math.min(delay, plan.seconds) });
+    let time = delay;
+    for (let i = 1; i < route.points.length && time < plan.seconds; i++) {
+      const from = route.points[i - 1], to = route.points[i];
+      const travel = Math.hypot(to.u - from.u, to.v - from.v) * grid.units / speed;
+      if (!travel) continue;
+      const share = Math.min(1, (plan.seconds - time) / travel);
+      time += share * travel;
+      path.push({ t: Math.min(time, plan.seconds), u: from.u + (to.u - from.u) * share, v: from.v + (to.v - from.v) * share, gap: false });
+    }
+    lines.push(name + " → " + target.name + " · " + Math.round(route.distance).toLocaleString() +
+      " units · ETA +" + arrive.toFixed(1) + "s" + (attackAt > arrive ? " · waits for " + clock(target.spawn!) : ""));
     if (target.stats) {
-      const side = clip[player.team].side;
       const group = groups.get(target.name) ?? { target, attackers: [], missing: false, team: side, override: null };
       if (group.team !== side) contested.add(target.name);
       if (order.hp != null) {
         if (group.override != null && group.override !== order.hp) throw new Error("Give the same starting HP to everyone attacking " + target.name + ".");
         group.override = order.hp;
       }
-      if (stats) group.attackers.push({ name, arrive, stats });
+      if (stats) group.attackers.push({ name, arrive: attackAt, stats });
       else group.missing = true;
       groups.set(target.name, group);
     }
@@ -197,7 +214,7 @@ export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap
   });
   const unplaced = [...plan.orders.keys()].filter((slot) => !players.some((p) => p.id === String(slot)));
   // An absent attacker could change the payout or contest an objective.
-  if (unplaced.length) groups.clear();
+  if (unplaced.length || unrouted.length) groups.clear();
   if (clip.stats_patch && clip.game.patch && clip.stats_patch.split(".").slice(0, 2).join(".") !== clip.game.patch.split(".").slice(0, 2).join(".")) {
     warnings.add("Champion estimates use a different data patch. See stats version below.");
   }
@@ -217,5 +234,5 @@ export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap
     return { ...result, id: target.id, missing, name: target.name, health, team, note: override ? "Coach starting HP" : target.note };
   });
   const scene: Scene = { ...snapshot, players, seconds: plan.seconds };
-  return { scene, lines, reports, unplaced, warnings: [...warnings] };
+  return { scene, lines, reports, unplaced, unrouted, warnings: [...warnings] };
 }

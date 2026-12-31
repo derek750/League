@@ -471,3 +471,5 @@ live translation checks skipped.
 - Added inner turrets as explicit targets after a mid-inner request resolved to the outer turret. Verified the request and forecast on an invented clip with the outer turret already down.
 
 - The coach asked to take inspiration from tactic NLP and use LangGraph. Added a separate local chat workflow that routes typed intents to replay facts, hypothetical proposals or clarification. Kept the existing OpenRouter fallback and checked both local and mocked model requests.
+
+- The coach asked for legal pathing and realistic travel time from the frozen scene. Cached Rift navigation grids locally and routed hypothetical orders through walkable cells. Used the resulting ETA for turret and objective damage, with an explicit wait when a monster has yet to spawn. Tested detours, blocked paths, side restrictions, and Herald and Baron orders.

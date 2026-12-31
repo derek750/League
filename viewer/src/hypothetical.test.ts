@@ -4,6 +4,8 @@ import { dispatch } from "./replayPlanner";
 import { freeze, newPlan, project, revise, type Instruction } from "./hypothetical";
 import { attacks, autoDamage, fighterAt, monsterAt, outerAt, rulesFor } from "./objectiveStats";
 
+const walkable = { u: 0, v: 0, cell: 0.01, units: 15350, width: 100, height: 100, blocked: new Uint8Array(10_000) };
+
 const fighter = { ad: 100, ap: 0, melee: false, attackSpeed: 1, moveSpeed: 350 };
 
 describe("objective estimates", () => {
@@ -75,7 +77,7 @@ test("the fork excludes future positions, items, plates and levels", () => {
   expect(freeze(clip, 900).players[0].path).toEqual([{ t: 0, u: 0.8, v: 0.3, gap: false }]);
   expect(fighterAt(clip, 0, 900)?.ad).toBe(100);
   const plan = revise(clip, newPlan(), { orders: [order], seconds: 12, question: null, lookup: null }, null);
-  const forecast = project(clip, 900, plan);
+  const forecast = project(clip, 900, plan, walkable);
   expect(forecast.reports[0].opening).toBe(9000);
   expect(forecast.reports[0].events[0].t).toBe(2);
   expect(forecast.reports[0].gold).toBe(80);
@@ -92,10 +94,10 @@ test("a follow-up changes timing on the same actor without re-reading future sig
   expect(original.orders.get(0)?.delay).toBe(2);
   expect(revised.orders.get(0)?.lane).toBe("bot");
   clip.tracks[0].source[0] = 2;
-  const pending = project(clip, 900, revised);
+  const pending = project(clip, 900, revised, walkable);
   expect(pending.unplaced).toEqual([0]);
   expect(pending.reports).toEqual([]);
-  const manual = project(clip, 900, revised, new Map([[0, { u: 0.4, v: 0.2 }]]));
+  const manual = project(clip, 900, revised, walkable, new Map([[0, { u: 0.4, v: 0.2 }]]));
   expect(manual.unplaced).toEqual([]);
   expect(manual.scene.players[0].path[0]).toMatchObject({ u: 0.4, v: 0.2 });
   expect(manual.warnings.join(" ")).toMatch(/manual start/);
@@ -106,18 +108,18 @@ test("reject ambiguous actors, maintain a local pin and check Herald availabilit
   const intent = (step: Instruction) => ({ orders: [step], seconds: null, question: null, lookup: null });
   expect(() => revise(clip, newPlan(), intent({ ...order, side: "unspecified" }), null)).toThrow();
   const plan = revise(clip, newPlan(), intent({ ...order, target: "herald", lane: null }), null);
-  expect(project(clip, 900, plan).reports[0].health.max).toBe(11718);
-  expect(() => project(clip, 901, plan)).toThrow(/already/);
+  expect(project(clip, 900, plan, walkable).reports[0].health.max).toBe(11718);
+  expect(() => project(clip, 901, plan, walkable)).toThrow(/already/);
   const pin = { u: 0.7, v: 0.2 };
   const move = revise(clip, newPlan(), intent({ ...order, target: "pin", lane: null }), pin);
-  expect(project(clip, 900, move).scene.players[0].path.at(-1)?.u).toBeCloseTo(0.7);
+  expect(project(clip, 900, move, walkable).scene.players[0].path.at(-1)?.u).toBeCloseTo(0.7);
 });
 
 test("a contest keeps both routes but makes no kill or payout prediction", () => {
   const clip = fixture();
   const take = { ...order, target: "herald" as const, lane: null };
   const intent = { orders: [take, { ...take, side: "red" as const }], seconds: 45, question: null, lookup: null };
-  const result = project(clip, 900, revise(clip, newPlan(), intent, null));
+  const result = project(clip, 900, revise(clip, newPlan(), intent, null), walkable);
   expect(result.reports).toHaveLength(0);
   expect(result.lines).toHaveLength(2);
   expect(result.warnings.join(" ")).toMatch(/contested/);
@@ -136,18 +138,18 @@ test("branches reuse recent sightings without reading future positions or crossi
   const track = clip.tracks[0];
   for (const source of [0, 2]) {
     track.source[1] = source;
-    const result = project(clip, 901, plan);
+    const result = project(clip, 901, plan, walkable);
     expect(result.scene.players[0].path[0]).toMatchObject({ u: 0.8, v: 0.3 });
     expect(result.warnings.join(" ")).toMatch(/last seen 1s/);
   }
   track.alive[1] = false;
-  expect(project(clip, 901, plan).unplaced).toEqual([0]);
+  expect(project(clip, 901, plan, walkable).unplaced).toEqual([0]);
   track.alive[1] = true;
   track.respawns.push(1);
-  expect(project(clip, 901, plan).unplaced).toEqual([0]);
+  expect(project(clip, 901, plan, walkable).unplaced).toEqual([0]);
   track.respawns = [];
   clip.end = 906;
-  expect(project(clip, 906, plan).unplaced).toEqual([0]);
+  expect(project(clip, 906, plan, walkable).unplaced).toEqual([0]);
 });
 
 test("a mid inner order targets the surviving turret with its own defenses and plate rewards", async () => {
@@ -166,10 +168,46 @@ test("a mid inner order targets the surviving turret with its own defenses and p
   if (response.type !== "plan") throw new Error("Expected a turret order");
   expect(response.intent.orders[0]).toMatchObject({ actors: ["Yunara"], target: "inner", lane: "mid" });
   const plan = revise(clip, newPlan(), response.intent, null);
-  const report = project(clip, 900, plan).reports[0];
+  const report = project(clip, 900, plan, walkable).reports[0];
   expect(report).toMatchObject({ id: "red-tower-mid-inner", opening: 5000 });
   expect(report.events[0].damage).toBeCloseTo(62.5);
   expect(report.events.find((h) => h.plate)?.gold).toBe(120);
   clip.buildings[1].down.push({ start: 900, end: null });
-  expect(() => project(clip, 900, plan)).toThrow("red mid inner turret is unavailable");
+  expect(() => project(clip, 900, plan, walkable)).toThrow("red mid inner turret is unavailable");
+});
+
+test("turret attacks wait for the routed arrival and disappear when the wall has no crossing", () => {
+  const clip = fixture();
+  const wall = new Uint8Array(walkable.blocked.length);
+  clip.tracks[0].u[0] = 0.70;
+  // A wall between the attacker and tower, with a gap farther up the lane.
+  for (let y = 0; y < 38; y++) wall[y * 100 + 75] = 3;
+  const grid = { ...walkable, blocked: wall };
+  const plan = revise(clip, newPlan(), { orders: [order], seconds: 20, question: null, lookup: null }, null);
+  const { scene, reports } = project(clip, 900, plan, grid);
+  const path = scene.players[0].path;
+  expect(path.some((point) => point.v > 0.38)).toBe(true);
+  expect(reports[0].events[0].t).toBeCloseTo(path.at(-1)!.t);
+  expect(reports[0].events[0].t).toBeGreaterThan(project(clip, 900, plan, walkable).reports[0].events[0].t);
+  for (let y = 38; y < 100; y++) wall[y * 100 + 75] = 3;
+  expect(project(clip, 900, plan, grid)).toMatchObject({ unrouted: [0], reports: [] });
+  expect(project(clip, 900, plan, null)).toMatchObject({ unrouted: [0], reports: [] });
+});
+
+test("Herald and Baron use the pit approach and wait for the recorded spawn timer", async () => {
+  for (const [target, wording] of [["herald", "Rift Herald"], ["baron", "Baron Nashor"]] as const) {
+    const clip = fixture();
+    clip.game.patch = "16.9";
+    clip.tracks[0].u[0] = 0.35;
+    clip.tracks[0].v[0] = 0.70;
+    clip.events = [];
+    clip.countdowns = [{ kind: target, start: 0, spawns: 910 }];
+    const context = { clip, now: 900, scene: { from: 900, to: 902 } };
+    const response = await dispatch("Blue bot takes " + wording, context);
+    if (response.type !== "plan") throw new Error("Expected an objective order");
+    const plan = revise(clip, newPlan(), response.intent, null);
+    const forecast = project(clip, 900, plan, walkable);
+    expect(forecast.lines.join(" ")).toContain("waits for 15:10");
+    expect(forecast.reports[0].events[0].t).toBe(10);
+  }
 });

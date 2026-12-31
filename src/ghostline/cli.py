@@ -41,7 +41,8 @@ def main() -> None:
     check = steps.add_parser("tactic-review", help="make a local page to check back-offs by eye, or score your answers")
     check.add_argument("--series", type=int)
     check.add_argument("--answers", type=Path, help="the file the page downloaded")
-    steps.add_parser("art", help="fetch Riot's map and champion pictures for the viewer (optional)")
+    art = steps.add_parser("art", help="fetch Riot's map, navigation and champion assets for the viewer")
+    art.add_argument("--navigation-only", action="store_true", help="fetch only the hypothetical movement grids")
     serve = steps.add_parser("serve", help="open the games in the viewer, on this computer only")
     serve.add_argument("--port", type=int, default=8000)
     which = serve.add_mutually_exclusive_group()
@@ -107,7 +108,7 @@ def main() -> None:
     elif args.step == "art":
         from ghostline import art
 
-        art.run()
+        art.fetch_navigation() if args.navigation_only else art.run()
     elif args.step == "serve":
         from ghostline.api.app import serve as start
 

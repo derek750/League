@@ -8,6 +8,9 @@ const spot = (u: number, v: number): Spot => ({ u, v });
 
 export const mirrorSpot = ({ u, v }: Spot): Spot => ({ u: 1 - v, v: 1 - u });
 
+// The centers of the objective pools in the shared map frame.
+export const PITS = { dragon: { u: 0.663, v: 0.299 }, baron: { u: 0.332, v: 0.703 } };
+
 export type CampKind = "blue" | "red" | "gromp" | "wolves" | "raptors" | "krugs" | "scuttle";
 export type Camp = { id: string; kind: CampKind; spot: Spot };
 

@@ -1,3 +1,4 @@
+import { navigationAt, type BaronTerrain, type NavigationPack } from "./map/navigation";
 import { ReplayChat, type ChatLog } from "./ReplayChat";
 import { useMemo, useState, type ReactNode } from "react";
 import { type Clip, type Scene } from "./api";
@@ -16,6 +17,7 @@ import "./hypothetical.css";
 
 type Props = {
   host: HTMLElement | null;
+  navigation?: NavigationPack; navigationProblem?: string;
   clip: Clip; opening: Turn | null; conversation: ChatLog; at: number; layers: Layers; art: boolean; controls: ReactNode;
   close: () => void; keep: (scene: Scene) => void;
 };
@@ -28,7 +30,7 @@ const destinations: [Instruction["target"], Instruction["lane"], string][] = [
   ["base", null, "Base"], ["hold", null, "Hold"], ["pin", null, "Map pin"],
 ];
 
-export function Hypothetical({ host, clip, opening, conversation, at, layers, art, controls, close, keep }: Props) {
+export function Hypothetical({ host, navigation, navigationProblem, clip, opening, conversation, at, layers, art, controls, close, keep }: Props) {
   const [history, setHistory] = useState<Turn[]>(() => opening ? [opening] : []);
   const [pin, setPin] = useState<Spot | null>(null);
   const [problem, setProblem] = useState("");
@@ -37,7 +39,11 @@ export function Hypothetical({ host, clip, opening, conversation, at, layers, ar
   const [destination, setDestination] = useState(0);
   const plan = useMemo(() => history.at(-1)?.plan ?? newPlan(), [history]);
   const [starts, setStarts] = useState(new Map<number, Spot>());
-  const branch = useMemo(() => project(clip, at, plan, starts), [clip, at, plan, starts]);
+  const [baron, setBaron] = useState<BaronTerrain>("unknown");
+  const terrain = useMemo(() => navigation ? navigationAt(navigation, clip, at, plan.seconds, baron) : null,
+    [navigation, clip, at, plan.seconds, baron]);
+  const grid = terrain?.grid ?? null;
+  const branch = useMemo(() => project(clip, at, plan, grid, starts), [clip, at, plan, grid, starts]);
   const unplaced = branch.unplaced[0];
   const placement = unplaced == null ? "" : clip.players[unplaced].champion + " needs a start. Click the right map to place them at " + clock(at) + ". This assumes they are alive.";
   const player = usePlayer(0, plan.seconds);
@@ -62,7 +68,7 @@ export function Hypothetical({ host, clip, opening, conversation, at, layers, ar
   const apply = (text: string, intent: Parameters<typeof revise>[2]) => {
     const next = revise(clip, plan, intent, pin);
     // Reject the entire edit if one order is impossible.
-    project(clip, at, next, starts);
+    project(clip, at, next, grid, starts);
     setHistory([...history, { text, plan: next }]);
     setProblem("");
   };
@@ -96,7 +102,7 @@ export function Hypothetical({ host, clip, opening, conversation, at, layers, ar
           setStarts(new Map([...starts].filter(([i]) => earlier.at(-1)?.plan.orders.has(i))));
           setProblem("");
         }}>Undo order</button>
-        <button className="main" disabled={busy || !!placement || !history.length} onClick={() => keep(branch.scene)}>Use as editable scene</button>
+        <button className="main" disabled={busy || !!placement || !!branch.unrouted.length || !history.length} onClick={() => keep(branch.scene)}>Use as editable scene</button>
       </header>
       <div className="fork-layout">
         <div className="fork-maps">
@@ -111,7 +117,7 @@ export function Hypothetical({ host, clip, opening, conversation, at, layers, ar
                 rewind();
                 const next = new Map(starts).set(unplaced, spot);
                 try {
-                  project(clip, at, plan, next);
+                  project(clip, at, plan, grid, next);
                   setStarts(next);
                   setProblem("");
                 } catch (e) {
@@ -127,6 +133,17 @@ export function Hypothetical({ host, clip, opening, conversation, at, layers, ar
         <aside>
 
           <p className="sub">Frozen at {clock(at)} · {plan.seconds}s plan. Unassigned players hold.</p>
+          {!grid && <p role="status" className="sub">{navigationProblem || "Loading walkable terrain…"}</p>}
+          {terrain?.hasBaronTerrain && <label className="sub">
+            Baron pit terrain
+            <select value={baron} onChange={(e) => { rewind(); setBaron(e.target.value as BaronTerrain); }}>
+              <option value="unknown">Unknown · avoid possible walls</option>
+              <option value="hunting">Hunting · original pit</option>
+              <option value="territorial">Territorial · front wall</option>
+              <option value="all-seeing">All-Seeing · side tunnels</option>
+            </select>
+          </label>}
+          {terrain?.uncertain && <p className="sub">Elemental terrain is uncertain at this moment. The route avoids every possible wall.</p>}
           {placement && <p className="place-start" role="status">{placement}</p>}
           {[...starts.keys()].filter((i) => plan.orders.has(i)).map((i) =>
             <button key={i} onClick={() => {
@@ -185,7 +202,7 @@ export function Hypothetical({ host, clip, opening, conversation, at, layers, ar
               </>}
             </section>;
           })}
-          <p className="sub">Stats {clip.stats_patch ? patchName(clip.stats_patch) : "unavailable"} · straight paths, uninterrupted autos, minions present at towers. Excludes abilities, runes, penetration, eye hits, wave damage and fighting. Set starting HP in chat to refine an estimate.</p>
+          <p className="sub">Stats {clip.stats_patch ? patchName(clip.stats_patch) : "unavailable"} · walkable terrain at the fork, constant speed, uninterrupted autos and minions present at towers. Timing excludes dashes, gates and champion collision. Damage excludes abilities, runes, penetration, eye hits, wave damage and fighting. Set starting HP in chat to refine an estimate.</p>
           {recorded && (layers.objectives || layers.feed) && <h2>Original replay · {clock(now)}</h2>}
           {recorded && layers.objectives && <Timers clip={clip} second={Math.floor(now)} />}
           {recorded && layers.feed && <Feed clip={clip} second={Math.floor(now)} art={art} from={at} onSeek={(t) => player.seek(t - at)} />}

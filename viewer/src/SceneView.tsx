@@ -1,7 +1,8 @@
+import { loadNavigation, navigationAt, navigationSeason, type NavigationPack } from "./map/navigation";
 import { ReplayChat, useChatLog } from "./ReplayChat";
 import { newPlan, project, revise, type Plan } from "./hypothetical";
 import { Hypothetical } from "./HypotheticalView";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Building, Clip, Mark, Scene, Team } from "./api";
 import { campAt, type CampControls } from "./camps";
 import { Feed } from "./hud/Feed";
@@ -27,6 +28,19 @@ type Props = CampControls & {
 
 export function SceneView({ chatHost, showChat, scene, source, showDrawings, cleared, onCamp, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
   const conversation = useChatLog();
+  const season = source ? navigationSeason(source.game.patch) : null;
+  const [navigation, setNavigation] = useState<{ season: string; pack?: NavigationPack; problem?: string } | null>(null);
+  useEffect(() => {
+    if (season == null) return;
+    let active = true;
+    loadNavigation(season).then((pack) => {
+      if (active) setNavigation({ season, pack });
+    }, (e: unknown) => {
+      if (active) setNavigation({ season, problem: e instanceof Error ? e.message : "Navigation grid could not be loaded." });
+    });
+    return () => { active = false; };
+  }, [season]);
+  const activeNavigation = navigation?.season === season ? navigation : null;
   const [opening, setOpening] = useState<{ text: string; plan: Plan } | null>(null);
   const [frozen, setFrozen] = useState<number | null>(null);
   const player = usePlayer(0, scene.seconds);
@@ -76,7 +90,8 @@ export function SceneView({ chatHost, showChat, scene, source, showDrawings, cle
   };
 
   if (frozen !== null && source) {
-    return <Hypothetical host={chatHost} clip={source} at={frozen} opening={opening} conversation={conversation} layers={layers} art={art} controls={controls}
+    return <Hypothetical host={chatHost} clip={source} navigation={activeNavigation?.pack}
+      navigationProblem={activeNavigation?.problem} at={frozen} opening={opening} conversation={conversation} layers={layers} art={art} controls={controls}
       close={() => { setFrozen(null); setOpening(null); }} keep={(draft) => {
         change({ ...draft, name: scene.name + " · Hypothetical" });
         player.seek(0);
@@ -119,7 +134,7 @@ export function SceneView({ chatHost, showChat, scene, source, showDrawings, cle
             order={(text, intent, at) => {
               if (player.playing) player.toggle();
               const plan = revise(source, newPlan(), intent, null);
-              project(source, at, plan);
+              project(source, at, plan, activeNavigation?.pack ? navigationAt(activeNavigation.pack, source, at).grid : null);
               setOpening({ text, plan });
               setFrozen(at);
             }} />}

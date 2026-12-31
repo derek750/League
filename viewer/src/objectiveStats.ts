@@ -38,6 +38,9 @@ export function innerRulesFor(patch: string | null) {
   return version ? { minor: Number(version[1]) } : null;
 }
 
+// The 26.1 epic monster profiles also apply on the later verified patches.
+export const monsterRulesFor = innerRulesFor;
+
 export function innerTurret(): Health {
   return { tower: true, inner: true, max: 5000, armor: 60, mr: 60, thresholds: [4500, 3750, 2750, 1500, 0], gold: 120, xp: 0 };
 }
