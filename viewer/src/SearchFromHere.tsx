@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api, type Clip, type ContextAnswer, type ContextMatch, type Team, type View } from "./api";
 import { comparisonWindow, outcome } from "./contextComparison";
 import { Feed, describe } from "./hud/Feed";
@@ -13,9 +14,9 @@ import { clock, recordingGaps, type Spot } from "./playback";
 import { useKeys } from "./useKeys";
 import "./contextSearch.css";
 
-type Props = { vision: Team | null; defaultView: View; source: Clip; at: number; layers: Layers; art: boolean; close: () => void; controls: ReactNode };
+type Props = { host: HTMLElement | null; vision: Team | null; defaultView: View; source: Clip; at: number; layers: Layers; art: boolean; close: () => void; controls: ReactNode };
 
-export function SearchFromHere({ vision, defaultView, source, at, layers, art, close, controls }: Props) {
+export function SearchFromHere({ host, vision, defaultView, source, at, layers, art, close, controls }: Props) {
   const [text, setText] = useState("");
   const [view, setView] = useState<View>(defaultView);
   const [pin, setPin] = useState<Spot | null>(null);
@@ -55,9 +56,7 @@ export function SearchFromHere({ vision, defaultView, source, at, layers, art, c
     const point: [number, number] = source.view ? [1 - pin.v, 1 - pin.u] : [pin.u, pin.v];
     preview.marks.push({ id: "search-pin", kind: "text", points: [point], text: "Search area", start: 0, end: null });
   }
-  return <main className="stage context-search">
-    <header className="tools"><button onClick={close}>← Analyze</button><h2>Search from here · {clock(at)}</h2><Patch clip={source} /></header>
-    <div className="context-layout">
+  const form = (
       <aside className="context-form">
         <form onSubmit={(event) => { event.preventDefault(); void search(); }}>
           <label>Perspective<select value={view} onChange={(event) => setView(Number(event.target.value) as View)}><option value={0}>Blue</option><option value={1}>Red</option></select></label>
@@ -82,6 +81,11 @@ export function SearchFromHere({ vision, defaultView, source, at, layers, art, c
           </article>)}
         </section>}
       </aside>
+  );
+  return <main className={`stage context-search${host ? " with-sidebar" : ""}`}>
+    <header className="tools">{!host && <button onClick={close}>← Replay</button>}<h2>Search from here · {clock(at)}</h2><Patch clip={source} /></header>
+    <div className="context-layout">
+      {host ? createPortal(form, host) : form}
       {selected && answer ? <Comparison key={`${selected.clip.game.id}-${selected.match.decision_second}`} source={source} at={at}
         selected={selected} view={answer.view} vision={vision} layers={layers} art={art} controls={controls}
         back={() => setSelected(null)} /> : <div className="context-preview"><MapView picture={preview} art={art}
@@ -91,7 +95,7 @@ export function SearchFromHere({ vision, defaultView, source, at, layers, art, c
   </main>;
 }
 
-type CompareProps = Omit<Props, "close" | "defaultView"> & { selected: { match: ContextMatch; clip: Clip }; view: View; back: () => void };
+type CompareProps = Omit<Props, "close" | "defaultView" | "host"> & { selected: { match: ContextMatch; clip: Clip }; view: View; back: () => void };
 function Comparison({ source, at, selected: { match, clip }, view, vision, layers, art, back, controls }: CompareProps) {
   const window = comparisonWindow(source, at, clip, match.decision_second, match.duration_s);
   const player = usePlayer(window.from, window.to);

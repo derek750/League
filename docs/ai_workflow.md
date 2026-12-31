@@ -486,3 +486,10 @@ live translation checks skipped.
 - Checked invented fixtures for ranking, wrong-side takes, mirroring, stale sightings, incomplete coverage, anchor alignment, plate and gold accounting, cuts, patch differences and the parser's sentence-only payload. On the 20-series library, verified the required takes in all ten returned examples for two typed objective queries; also exercised a mid-grouping query. No match excerpts left the computer.
 - Checked the complete flow in the browser on invented demo games with a fixed local parser. Both clocks advanced together and selecting another match preserved the source and sentence while resetting elapsed time. Paid interpretation and blind coaching review remain pending.
 - Final validation: 534 backend tests passed (49 opt-in checks skipped), 84 viewer tests passed, and the production build passed. The build retains its existing large-chunk warning.
+
+
+### Search-only Analyze and OpenRouter budget correction
+
+- The coach reported a false out-of-credits message and asked to replace replay chat, hypothetical creation and the other Analyze controls with search, while retaining the two recorded replays. Analyze now opens the search sidebar directly; the synchronized comparison remains.
+- Reproduced the false message with an invented provider response before fixing it. Checked the live account and key without logging credentials: both had credit available. OpenRouter identified the rejected 12,000-token request as `weight_exceeds_budget`. The same sentence and schema succeeded at 6,000 tokens and returned five matches. Added bounded token reductions for this specific rejection, current in-flight-budget handling and Retry-After support; other payment failures have an accurate budget explanation.
+- Verified the search-only Analyze UI in a browser with invented demo games: no chat, hypothetical creation or macro controls; a result opens beside the source and both clocks advance together. The complete backend suite passed with 538 tests and 49 opt-in checks skipped; all 84 viewer tests and the production build passed. Localhost was restarted with the updated app.

@@ -19,3 +19,7 @@
 
 .context-pane .timeline > button, .context-pane .timeline .tray { display: none; }
 .context-comparison > .timeline { position: sticky; bottom: 0; background: var(--panel); z-index: 2; }
+
+.search-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.search-host .context-form { flex: 1; border: 0; padding: 0; background: transparent; }
+.context-search.with-sidebar .context-layout { grid-template-columns: minmax(0, 1fr); }

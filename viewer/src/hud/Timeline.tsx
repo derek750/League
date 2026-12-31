@@ -83,7 +83,7 @@ export function Timeline({ player, clip, offset, whole, onWhole, onAnalyze, cont
       </div>
       {onWhole && <button className="quiet" onClick={() => onWhole(!whole)}>{whole ? "Just the moment" : "Whole game"}</button>}
       {onAnalyze && (
-        <button className="main analyze" onClick={onAnalyze} title={onWhole && !whole ? "Analyze this match window" : "Edit paths or search other games from this time"}>
+        <button className="main analyze" onClick={onAnalyze} title={"Search recorded decisions from this time"}>
           <svg aria-hidden width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <circle cx="8" cy="8" r="6" /><path d="m13 13 5 5M5 9l2-2 2 2 2-3" />
           </svg>
