@@ -4,6 +4,9 @@ As in ask.py, only the sentence and the fixed instructions below are sent. Match
 """
 
 from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
 
 from ghostline import ask, config, story as st
 from ghostline.story import PLACES
@@ -109,6 +112,44 @@ def read(sentence: str) -> st.Story:
 def _read(sentence: str) -> st.Story:
     s = config.load()["story"]
     story = ask.send(ask.body(sentence, INSTRUCTIONS, st.Story, max_tokens=s["max_tokens"]), st.Story, s["timeout_s"])
+    if story.steps:
+        try:
+            st.tidy(story)
+        except ValueError:
+            raise ask.AskError("The language model's answer made no sense. Try again, or use other words.") from None
+    return story
+
+
+class ContextStory(st.Story):
+    side: Literal["blue", "red"] | None = Field(description="The team performing the requested main or alternative decision, only if explicitly named by color. Null means either team.")
+
+
+CONTEXT_INSTRUCTIONS = INSTRUCTIONS + """
+For Search from here, also return side. A team color is optional. If no team color is specified,
+side is null and the search can use either team. A color on a buff, ward or item is not a team.
+If the coach names Blue or Red, side is the team performing the requested main or alternative
+play. That team is us throughout all steps, and the other color is them. Do not put team colors
+in ignored. When both colors appear, identify which team's decision the coach wants to change,
+not simply the first color mentioned. Examples:
+- 'Rush Baron' or 'what if we rushed Baron?' -> side null, us rush Baron.
+- 'What if Blue rushed Baron instead of Red?' -> side blue, us rush Baron.
+- 'Red took dragon; what if Blue rushed Baron?' -> side blue, us rush Baron, them take dragon.
+- 'What if Red pushed bot while Blue took Herald?' -> side red, us push bot, them take Herald.
+- 'Take blue buff then rush Baron' -> side null; blue buff is not the Blue team.
+Return the same story fields as usual, with this additional side field. Only describe recorded
+plays to search, never predict a hypothetical result.
+"""
+
+
+def read_context(sentence: str) -> ContextStory:
+    """Read optional team colors from the sentence alone, alongside the existing story."""
+    return _read_context(ask.tidy(sentence))
+
+
+@lru_cache(maxsize=256)
+def _read_context(sentence: str) -> ContextStory:
+    s = config.load()["story"]
+    story = ask.send(ask.body(sentence, CONTEXT_INSTRUCTIONS, ContextStory, max_tokens=s["max_tokens"]), ContextStory, s["timeout_s"])
     if story.steps:
         try:
             st.tidy(story)

@@ -23,8 +23,10 @@ STORY = {
 def model(openrouter):  # noqa: F811
     openrouter.reply = answer(STORY)
     story_ask._read.cache_clear()
+    story_ask._read_context.cache_clear()
     yield openrouter
     story_ask._read.cache_clear()
+    story_ask._read_context.cache_clear()
 
 
 def test_only_the_sentence_and_the_instructions_are_sent(model):
@@ -106,3 +108,24 @@ def test_a_missing_encoder_is_said_and_never_swapped_for_something_else(follow):
     rank_by[0] = "embeddings"
     reply = client.post("/api/ask", json={"text": SENTENCE, "k": 5})
     assert reply.status_code == 422 and "rank_by to distances" in reply.json()["detail"]
+
+
+@pytest.mark.parametrize("sentence, side", [
+    ("what if Blue rushed Baron instead of Red?", "blue"),
+    ("Red took dragon; what if Blue rushed Baron?", "blue"),
+    ("What if Red pushed bot while Blue took Herald?", "red"),
+    ("what if we rushed Baron?", None),
+    ("take blue buff then rush Baron", None),
+])
+def test_context_team_is_typed_and_only_the_sentence_is_sent(model, sentence, side):
+    model.reply = answer(STORY | {"side": side})
+    result = story_ask.read_context(sentence)
+    assert result.side == side
+    ((url, request),) = model.sent
+    assert request["json"]["messages"] == [
+        {"role": "system", "content": story_ask.CONTEXT_INSTRUCTIONS},
+        {"role": "user", "content": sentence},
+    ]
+    schema = request["json"]["response_format"]["json_schema"]["schema"]
+    assert "side" in schema["required"]
+    assert set(schema["properties"]) == set(schema["required"])

@@ -106,16 +106,22 @@ class Finder:
         with self._one_at_a_time:
             stories, ranker = self._story_index()
             source_ranker = ContextRanker(self.library, stories, st.Story(steps=[], from_minute=None, to_minute=None, ignored=[]))
-            source = source_ranker.frame(request.game_id, request.decision_second, request.view)
-        if np.isfinite(source.age).sum() < settings["minimum_roles"]:
+            # Freeze both source teams before reading the sentence. No replay data reaches the parser.
+            sources = {view: source_ranker.frame(request.game_id, request.decision_second, view) for view in (0, 1)}
+        if np.isfinite(sources[0].age).sum() < settings["minimum_roles"]:
             raise ValueError("Too few recent observed positions here. Choose a nearby decision frame.")
-        story = story if story is not None else story_ask.read(request.text)
-        pin = None if request.pin is None else (request.pin.u, request.pin.v)
-        if pin is not None and request.view:
-            pin = mirror_uv(*pin)
-        context = ContextRanker(self.library, stories, story, pin)
+        story = story if story is not None else story_ask.read_context(request.text)
+        named_side = getattr(story, "side", None)
+        view = {"blue": 0, "red": 1}.get(named_side, request.view)
+        source_views = (0, 1) if view is None else (view,)
+        contexts = {}
+        for source_view in source_views:
+            pin = None if request.pin is None else (request.pin.u, request.pin.v)
+            if pin is not None and source_view:
+                pin = mirror_uv(*pin)
+            contexts[source_view] = ContextRanker(self.library, stories, story, pin)
         with self._one_at_a_time:
-            found = stories.find(story, ranker, settings["candidates"], exclude_game=request.game_id)
+            found = stories.find(story, ranker, settings["candidates"], exclude_game=request.game_id, view=view)
         matches = []
         for p in found:
             action = 1.0 if p.score is None else p.score
@@ -124,18 +130,19 @@ class Finder:
             best = None
             # Preserve the raw story start separately from padded replay bounds.
             for anchor in range(max(0, p.start - settings["anchor_back_s"]), p.start + 1):
-                compared = context.compare(source, context.frame(p.game, anchor, p.view))
-                if compared is not None and (best is None or compared[0] > best[1][0]):
-                    best = anchor, compared
+                for source_view, context in contexts.items():
+                    compared = context.compare(sources[source_view], context.frame(p.game, anchor, p.view))
+                    if compared is not None and (best is None or compared[0] > best[2][0]):
+                        best = anchor, source_view, compared
             if best is None:
                 continue
-            anchor, (fit, coverage, facts, differences) = best
+            anchor, source_view, (fit, coverage, facts, differences) = best
             moment = self._moment(0, p)
             duration = min(request.after_s, game.duration_s - request.decision_second, moment.game.duration_s - anchor)
             moment.start = max(0, anchor - request.lead_s)
             moment.end = anchor + duration
             matches.append(ContextMatch(
-                replay=moment, decision_second=anchor, first_action_second=p.start,
+                source_view=source_view, replay=moment, decision_second=anchor, first_action_second=p.start,
                 anchor_offset_s=p.start - anchor, duration_s=duration,
                 starting_fit=fit, action_fit=action, coverage=coverage, facts=facts, differences=differences,
             ))
@@ -144,7 +151,7 @@ class Finder:
         for i, match in enumerate(matches, 1):
             match.replay.rank = i
         return SearchFromHereAnswer(
-            game_id=request.game_id, decision_second=request.decision_second, view=request.view,
+            game_id=request.game_id, decision_second=request.decision_second, view=view,
             understood=st.describe(story), ignored=story.ignored, matches=matches,
             message=None if matches else "No other replay satisfies this play with enough observed starting context. Try another frame or relax a requested action.",
         )

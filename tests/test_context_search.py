@@ -142,11 +142,11 @@ def test_endpoint_only_sends_sentence_to_provider_and_retains_raw_anchors(demo_g
     finder = Finder(library)
     def send(body, form, timeout):
         assert body["messages"] == [
-            {"role": "system", "content": story_ask.INSTRUCTIONS},
+            {"role": "system", "content": story_ask.CONTEXT_INSTRUCTIONS},
             {"role": "user", "content": "What if we took dragon?"},
         ]
         return tell(step(taken=[took("dragon")]))
-    story_ask._read.cache_clear()
+    story_ask._read_context.cache_clear()
     monkeypatch.setattr(ask, "send", send)
     client = TestClient(create_app(library, finder, SceneStore(tmp_path)), base_url="http://127.0.0.1")
     response = client.post("/api/search-from-here", json={"game_id": "demo-game-0", "decision_second": 300,
@@ -187,3 +187,42 @@ def test_death_or_respawn_invalidates_an_old_sighting():
     stories.timeline.state[199:201, 0] = MISSING
     stories.alive[199, 0] = False
     assert np.isinf(ranker.frame("a", 200, 0).age[0])
+
+
+
+def test_unspecified_team_searches_both_colors():
+    stories = world(later=[event(300, "baron", "B"), event(600, "baron", "R")])
+    finder = fictional_finder(stories)
+    assert request().view is None
+    answer = finder.from_here(request(), tell(step(taken=[took("baron")])))
+    assert answer.view is None
+    assert {m.replay.view for m in answer.matches} == {0, 1}
+
+
+@pytest.mark.parametrize("side, view", [("blue", 0), ("red", 1)])
+def test_named_team_limits_source_and_recorded_results(side, view):
+    stories = world(later=[event(300, "baron", "B"), event(600, "baron", "R")])
+    finder = fictional_finder(stories)
+    typed = story_ask.ContextStory(**tell(step(taken=[took("baron")])).model_dump(), side=side)
+    # Explicit language wins over a legacy client supplying the other perspective.
+    answer = finder.from_here(request(view=1-view), typed)
+    assert answer.view == view and answer.matches
+    assert all(m.replay.view == m.source_view == view for m in answer.matches)
+
+
+def test_either_team_can_select_the_red_source_for_a_blue_recorded_play():
+    walks = [("a", 1, range(5), 190, 210, PIT), ("b", 0, range(5), 290, 310, mirror_uv(*PIT))]
+    stories = world(later=[event(300, "baron", "B")], walks=walks)
+    finder = fictional_finder(stories)
+    (match,) = finder.from_here(request(), tell(step(taken=[took("baron")]))).matches
+    assert match.source_view == 1 and match.replay.view == 0
+
+
+def test_team_filter_is_applied_before_the_candidate_cap():
+    stories = world(later=[event(300, "baron", "R"), event(600, "baron", "B")])
+    typed = tell(step(taken=[took("baron")]))
+    ranker = story_rank.Distances(stories.timeline, stories.states)
+    (unfiltered,) = stories.find(typed, ranker, 1, exclude_game="a")
+    assert unfiltered.view == 0
+    (red,) = stories.find(typed, ranker, 1, exclude_game="a", view=1)
+    assert red.view == 1 and red.start == 300

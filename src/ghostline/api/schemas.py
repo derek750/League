@@ -285,7 +285,7 @@ class SearchPin(BaseModel):
 class SearchFromHereRequest(BaseModel):
     game_id: str
     decision_second: int = Field(ge=0)
-    view: Literal[0, 1] = 0
+    view: Literal[0, 1] | None = Field(None, description="Optional side override; omitted means either team unless the sentence names one")
     text: str = Field(min_length=1, max_length=300)
     pin: SearchPin | None = Field(None, description="Real map coordinates, blue bottom-left")
     lead_s: int = Field(10, ge=0, le=30)
@@ -301,6 +301,7 @@ class StartingFact(BaseModel):
 
 
 class ContextMatch(BaseModel):
+    source_view: Literal[0, 1] = Field(description="The source team this result compares; 0 blue, 1 red")
     replay: Moment
     decision_second: int
     first_action_second: int
@@ -316,7 +317,7 @@ class ContextMatch(BaseModel):
 class SearchFromHereAnswer(BaseModel):
     game_id: str
     decision_second: int
-    view: Literal[0, 1]
+    view: Literal[0, 1] | None
     understood: str
     ignored: list[str]
     matches: list[ContextMatch]

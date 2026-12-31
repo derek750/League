@@ -111,8 +111,10 @@ class Stories:
         """[steps, 10, 2] where everyone was every STEP seconds, on a line between two sightings."""
         return damage.places(self.timeline, self.states.alive[:, 0] != gamestate.UNKNOWN)[0]
 
-    def find(self, story: Story, ranker, k: int | None = None, split: str | tuple[str, ...] | None = None, *, exclude_game: str | None = None) -> list[Found]:
+    def find(self, story: Story, ranker, k: int | None = None, split: str | tuple[str, ...] | None = None, *, exclude_game: str | None = None, view: int | None = None) -> list[Found]:
         """The plays with the right facts, best fit first. k stops early. split keeps to those games, by one name or several."""
+        if view not in (None, 0, 1):
+            raise ValueError("Choose blue, red, or either team.")
         steps, nobody = [], []
         for step in tidy(story):
             if only_nobody(step):
@@ -127,7 +129,7 @@ class Stories:
         games = self._games(steps, split)
         if exclude_game is not None:
             games = games[self.games["game_id"].to_numpy()[games] != exclude_game]
-        return _Search(self, games).find(steps, nobody, story, ranker, k) if len(games) else []
+        return _Search(self, games).find(steps, nobody, story, ranker, k, view) if len(games) else []
 
     def _games(self, steps: list[Step], split: str | tuple[str, ...] | None) -> np.ndarray:
         """The games asked for in which everything needed was taken by someone. The rest can't match."""
@@ -167,10 +169,10 @@ class _Search:
         place = at[game[inside]]
         return rows[inside] - self.stories.offsets[game[inside]] + self.offsets[place], inside
 
-    def find(self, steps: list[Step], nobody: list[list[Take]], story: Story, ranker, k: int | None) -> list[Found]:
+    def find(self, steps: list[Step], nobody: list[list[Take]], story: Story, ranker, k: int | None, only_view: int | None = None) -> list[Found]:
         allowed = self.inside & self._minutes(story)
         views = [self._parts(steps, nobody, allowed, ranker, view) for view in (0, 1)]
-        return self._distinct(views, k)
+        return self._distinct(views, k, only_view)
 
     def _minutes(self, story: Story) -> np.ndarray:
         second, keep = self.states.second, np.ones(len(self.rows), bool)
@@ -387,11 +389,13 @@ class _Search:
                 reached = np.cumsum(edges[:-1]) > 0
         return out
 
-    def _distinct(self, views: list[list[_Part]], k: int | None) -> list[Found]:
+    def _distinct(self, views: list[list[_Part]], k: int | None, only_view: int | None = None) -> list[Found]:
         """One result for each moment: the best start, of plays in one game that overlap or start close together."""
         near, asked = config.load()["search"]["merge_s"], self._asked(views[0])
         starts, sides, ends, totals = [], [], [], []
         for view, parts in enumerate(views):
+            if only_view is not None and view != only_view:
+                continue
             rows = np.flatnonzero(np.isfinite(parts[0].total))
             end, at = parts[0].end[rows], rows
             for before, part in zip(parts, parts[1:]):

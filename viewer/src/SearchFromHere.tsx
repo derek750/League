@@ -14,11 +14,10 @@ import { clock, recordingGaps, type Spot } from "./playback";
 import { useKeys } from "./useKeys";
 import "./contextSearch.css";
 
-type Props = { host: HTMLElement | null; vision: Team | null; defaultView: View; source: Clip; at: number; layers: Layers; art: boolean; close: () => void; controls: ReactNode };
+type Props = { host: HTMLElement | null; vision: Team | null; source: Clip; at: number; layers: Layers; art: boolean; close: () => void; controls: ReactNode };
 
-export function SearchFromHere({ host, vision, defaultView, source, at, layers, art, close, controls }: Props) {
+export function SearchFromHere({ host, vision, source, at, layers, art, close, controls }: Props) {
   const [text, setText] = useState("");
-  const [view, setView] = useState<View>(defaultView);
   const [pin, setPin] = useState<Spot | null>(null);
   const [answer, setAnswer] = useState<ContextAnswer | null>(null);
   const [selected, setSelected] = useState<{ match: ContextMatch; clip: Clip } | null>(null);
@@ -30,7 +29,7 @@ export function SearchFromHere({ host, vision, defaultView, source, at, layers, 
     const current = ++generation.current;
     setBusy(true); setProblem(""); setAnswer(null); setSelected(null);
     try {
-      const result = await api.fromHere({ game_id: source.game.id, decision_second: at, view, text, pin, lead_s: 10, after_s: 60, k: 10 });
+      const result = await api.fromHere({ game_id: source.game.id, decision_second: at, text, pin, lead_s: 10, after_s: 60, k: 10 });
       if (current === generation.current) setAnswer(result);
     } catch (error) {
       if (current === generation.current) setProblem(error instanceof Error ? error.message : "Search failed.");
@@ -59,7 +58,7 @@ export function SearchFromHere({ host, vision, defaultView, source, at, layers, 
   const form = (
       <aside className="context-form">
         <form onSubmit={(event) => { event.preventDefault(); void search(); }}>
-          <label>Perspective<select value={view} onChange={(event) => setView(Number(event.target.value) as View)}><option value={0}>Blue</option><option value={1}>Red</option></select></label>
+          <p className="sub">Either team. Name Blue or Red in your query to choose one.</p>
           <label>Describe a different decision<textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={300} rows={4} placeholder="What if we stayed bot for plates and they took Herald?" /></label>
           <p className="sub">Your sentence goes to OpenRouter. Replay context stays on this computer.</p>
           <p className="sub">Click the map to focus an area{pin ? ` · ${pin.u.toFixed(2)}, ${pin.v.toFixed(2)}` : " (optional)"}.</p>
@@ -67,12 +66,13 @@ export function SearchFromHere({ host, vision, defaultView, source, at, layers, 
           <button className="main" disabled={busy || !text.trim()}>{busy ? "Loading…" : "Find recorded plays"}</button>
         </form>
         {problem && <p role="alert">{problem}</p>}
-        {answer && <section aria-live="polite"><h3>Understood as</h3><p>{answer.understood}</p>
+        {answer && <section aria-live="polite"><h3>Understood as</h3><p>{answer.understood}</p><p className="sub">{answer.view == null ? "Either team" : answer.view === 0 ? "Blue team" : "Red team"}</p>
           {!!answer.ignored.length && <p>Not searched: {answer.ignored.join("; ")}</p>}
           {answer.message && <p>{answer.message}</p>}
           {answer.matches.map((match) => <article key={`${match.replay.game.id}-${match.decision_second}-${match.replay.view}`}>
             <button disabled={busy} onClick={() => void open(match)}>{match.replay.us} v {match.replay.them} · {clock(match.decision_second)}</button>
             <p>{patchLabel(match.replay.game.patch)} · {Math.round(match.starting_fit * 100)}% starting fit · {Math.round(match.action_fit * 100)}% action fit · {Math.round(match.coverage * 100)}% starting coverage</p>
+            <p>Source {match.source_view === 0 ? "Blue" : "Red"} → match {match.replay.view === 0 ? "Blue" : "Red"}</p>
             <p>{match.replay.steps[0]}</p><p>{match.differences[0]}</p>
             <details><summary>Matching facts and differences</summary>{match.facts.map((fact) => <p key={fact.feature}>{fact.feature}: {fact.detail} · {Math.round(fact.coverage * 100)}% coverage</p>)}
               {match.differences.map((difference) => <p key={difference}>{difference}</p>)}
@@ -87,7 +87,7 @@ export function SearchFromHere({ host, vision, defaultView, source, at, layers, 
     <div className="context-layout">
       {host ? createPortal(form, host) : form}
       {selected && answer ? <Comparison key={`${selected.clip.game.id}-${selected.match.decision_second}`} source={source} at={at}
-        selected={selected} view={answer.view} vision={vision} layers={layers} art={art} controls={controls}
+        selected={selected} view={selected.match.source_view} vision={vision} layers={layers} art={art} controls={controls}
         back={() => setSelected(null)} /> : <div className="context-preview"><MapView picture={preview} art={art}
           panning={false} cursor="crosshair" onTap={(spot) => setPin(source.view ? { u: 1 - spot.v, v: 1 - spot.u } : spot)} />
           <p>{pin ? "Area pinned" : "Your replay"} · {clock(at)}</p></div>}
@@ -95,7 +95,7 @@ export function SearchFromHere({ host, vision, defaultView, source, at, layers, 
   </main>;
 }
 
-type CompareProps = Omit<Props, "close" | "defaultView" | "host"> & { selected: { match: ContextMatch; clip: Clip }; view: View; back: () => void };
+type CompareProps = Omit<Props, "close" | "host"> & { selected: { match: ContextMatch; clip: Clip }; view: View; back: () => void };
 function Comparison({ source, at, selected: { match, clip }, view, vision, layers, art, back, controls }: CompareProps) {
   const window = comparisonWindow(source, at, clip, match.decision_second, match.duration_s);
   const player = usePlayer(window.from, window.to);

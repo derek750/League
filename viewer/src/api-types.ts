@@ -379,6 +379,12 @@ export interface components {
         };
         /** ContextMatch */
         ContextMatch: {
+            /**
+             * Source View
+             * @description The source team this result compares; 0 blue, 1 red
+             * @enum {integer}
+             */
+            source_view: 0 | 1;
             replay: components["schemas"]["Moment"];
             /** Decision Second */
             decision_second: number;
@@ -893,11 +899,8 @@ export interface components {
             game_id: string;
             /** Decision Second */
             decision_second: number;
-            /**
-             * View
-             * @enum {integer}
-             */
-            view: 0 | 1;
+            /** View */
+            view: (0 | 1) | null;
             /** Understood */
             understood: string;
             /** Ignored */
@@ -915,10 +918,9 @@ export interface components {
             decision_second: number;
             /**
              * View
-             * @default 0
-             * @enum {integer}
+             * @description Optional side override; omitted means either team unless the sentence names one
              */
-            view: 0 | 1;
+            view?: (0 | 1) | null;
             /** Text */
             text: string;
             /** @description Real map coordinates, blue bottom-left */

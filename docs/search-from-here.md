@@ -4,7 +4,7 @@ A coach pauses a replay, describes a different decision, and sees how comparable
 
 ## First version
 
-1. Pause at the decision point and open **Analyze**. Search from here opens directly. Default to the side the coach was watching and allow them to choose Blue or Red. Show the game clock and patch. An optional map pin identifies the area the coach cares about.
+1. Pause at the decision point and open **Analyze**. Search from here opens directly. Consider either team by default. The coach can name Blue or Red in the sentence to choose a specific side. Show the game clock and patch. An optional map pin identifies the area the coach cares about.
 2. Type a play, such as “What if we stayed bot for plates and they took Herald?” Strip the what-if framing locally before searching, or pass the original sentence if the existing parser handles it. Show how the parser understood the actions and surface any phrases it could not search.
 3. Return other recorded games with the requested play, ranked by how closely their starting situation matches the paused replay. Each card shows the decision timestamp, patch, the action that matched, and the largest relevant starting difference.
 4. Open a result beside the source replay. Label the panes **Your replay** and **Matching replay**. Both use one elapsed clock, with zero at their respective decision points. Keep each pane’s game clock, patch, objective timers, and event feed visible. Selecting another result preserves the source anchor and resets the comparison to zero.
@@ -16,7 +16,7 @@ Start with objective trades and turret pressure. Use the existing story vocabula
 | Field | Meaning |
 | --- | --- |
 | Source game and decision second | Identifies the frame to compare. Capture both when the coach submits the form. |
-| Perspective | The side that “we” refers to. Match both candidate sides by role. |
+| Optional team | Name Blue or Red in the sentence to select that side. Otherwise compare both source teams with either candidate side by role. |
 | Sentence | The alternative action, including any results the coach explicitly asks to find. |
 | Optional map pin | A location in map coordinates. Use it to weight nearby roles and local structures. |
 | Comparison window | Start with 10 seconds of lead-in and up to 60 seconds after the decision. These are tunable defaults. |
@@ -28,7 +28,7 @@ Keep the decision second distinct from the clip start. The existing API adds lea
 ## Retrieval and ranking
 
 1. **Freeze the source snapshot.** Read player positions, team gold, living roles, turret state and objective availability at the paused second from the local replay and game-state index. Carry coverage for every feature. A recent observed position can be useful if its age is shown and its weight decreases with age. Use information available at or before the decision second. Resolve sides and mirror coordinates exactly once using existing map helpers. [Replay library](../src/ghostline/api/library.py) · [Game state](../src/ghostline/gamestate.py) · [Map geometry](../src/ghostline/geometry.py)
-2. **Parse the requested play.** Reuse `story_ask.read`, the `Story` schema, and the existing local story search. Use recorded outcomes as hard requirements when the sentence explicitly requests them. “Stay bot for plates” asks for plate pressure; “take two plates” asks for two recorded breaks. Keep a request for an outcome report, such as “how much gold did they get?”, out of the search requirements. [Story parser](../src/ghostline/story_ask.py) · [Story schema](../src/ghostline/story.py) · [Search design](how_story_search_works.md)
+2. **Parse the requested play.** Reuse the story schema and local story search. `story_ask.read_context` adds a typed optional team color from the sentence. Use recorded outcomes as hard requirements when the sentence explicitly requests them. “Stay bot for plates” asks for plate pressure; “take two plates” asks for two recorded breaks. Keep a request for an outcome report, such as “how much gold did they get?”, out of the search requirements. [Story parser](../src/ghostline/story_ask.py) · [Story schema](../src/ghostline/story.py) · [Search design](how_story_search_works.md)
 3. **Retrieve a wider pool of recorded plays.** Apply the existing story filters and get more candidates than the card list needs. Try an initial cap of 100. Exclude the source game before the cap so its own footage cannot crowd out alternatives. Keep the raw candidate start and matched steps before the API adds padding. Search the few seconds leading up to the first matched action for a useful decision anchor. Limit how far back that anchor can move and include the chosen offset in the result. [Story search](../src/ghostline/story_search.py)
 4. **Re-rank by starting context.** Prioritize the roles involved in the play, their starting positions, the contested objective’s state or time to spawn, and nearby turret status. Use nearby allies and enemies, team gold lead and game time as secondary signals. Keep the starting score and story score separate in the response. For the first version, use the story’s hard requirements and a minimum action fit, then sort by starting fit with action fit and observation coverage as tie-breakers. Prefer comparable patch rules where the requested play depends on them. Flag those rule differences on the card when showing a cross-patch result. [Situation filters](../src/ghostline/situation.py) · [Patch rules](../src/ghostline/api/rules.toml)
 
@@ -67,7 +67,7 @@ After the first version, add side-by-side results for two requested decisions fr
 
 ## Built on 31 December 2026
 
-Analyze now opens **Search from here** directly at its paused game clock, with the search form and results in the sidebar. Replay chat, hypothetical creation and macro controls are absent from this replay flow. The source stays frozen while the coach chooses a perspective, optional area and sentence. Results keep the parsed story, unsearched wording and original anchor while another match is opened. Selecting another match resets elapsed time to zero. Both maps retain their real orientation and have their own patch panel, timers, feed and recording-cut timeline; playback uses one shared elapsed clock.
+Analyze now opens **Search from here** directly at its paused game clock, with the search form and results in the sidebar. Replay chat, hypothetical creation and macro controls are absent from this replay flow. The source stays frozen while the coach chooses an optional area and sentence. Team choice is optional: name Blue or Red in the sentence, or search either team. Results keep the parsed story, unsearched wording and original anchor while another match is opened. Selecting another match resets elapsed time to zero. Both maps retain their real orientation and have their own patch panel, timers, feed and recording-cut timeline; playback uses one shared elapsed clock.
 
 `POST /api/search-from-here` accepts `SearchFromHereRequest` and returns `SearchFromHereAnswer`. The generated viewer types include both. The source snapshot is validated before calling the parser. Story search excludes the source game before applying the candidate cap. The ranker checks every second from the raw story start back through the configured anchor limit, then ranks starting fit, action fit and observed feature coverage separately. Replay padding never becomes the decision second.
 
@@ -77,10 +77,17 @@ Story search now supports recorded `plate` takes and counts, including events wi
 
 ### Verification
 
-The final run passed 538 backend tests (49 opt-in checks skipped), 84 viewer tests and the production build.
+The final run passed 548 backend tests (49 opt-in checks skipped), 84 viewer tests and the production build.
 
 - Invented fixtures distinguish a close starting match, a different setup with the same play, and a close setup with a required objective taken by the wrong side. They also cover side mirroring, insufficient coverage, stale/future sightings, life changes, source exclusion before the cap, raw anchors, shared endpoints, exact plate counts, unknown gold, recording cuts, patch differences, unsupported wording and provider payloads.
 - On the existing 20-series library, typed objective queries found 6 Herald/plate candidates and 67 dragon/tower candidates. All five returned results for each query had their required takes confirmed against the local event index. Both pools fit within the initial cap of 100. A typed mid-grouping query also returned five ranked examples from a pool capped at 100. These checks verify retrieval and accounting; they do not establish coaching usefulness.
 - A browser smoke test using invented demo games and a fixed local parser opened the form, searched, loaded two maps, advanced both game clocks by the same elapsed second and selected another result. The source clock and sentence persisted and elapsed time reset to zero.
 
 A blind coaching comparison with ordinary text search remains pending. A later live check reproduced an OpenRouter request-budget rejection at 12,000 tokens despite positive account and key balances. Retrying the same model, sentence and schema at 6,000 tokens succeeded and returned five matches. The request path now reduces its token allowance only for an explicit oversized-request rejection, bounds those retries, recognizes current and older in-flight-budget metadata, and honors bounded Retry-After delays. A generic payment response no longer claims the account is empty. The existing movement ranker remains responsible for action similarity; no new index or learned ranker was added. A requested action can finish beyond the default 60-second comparison window: its story timestamps remain on the result, while the outcome panel reports only the visible shared interval. Plate rewards are not estimated separately, and no precise HP or vision assumptions are inferred.
+
+
+### Optional team choice
+
+The perspective selector is removed. The sentence reader returns the existing story plus an optional `side`: Blue, Red or neither. Naming a team selects the source side and filters recorded candidates to that color before the candidate cap. With no team color, the ranker compares both frozen source teams against either recorded side and keeps the better starting fit for each result. Every result carries `source_view`, so comparison labels use the source team selected for that match. The result card shows the source and matching colors.
+
+Invented tests cover either-team retrieval, explicit Blue/Red, sentence choice overriding a legacy client perspective, filtering before the cap, and matching a Red source to a Blue recorded play. Mocked provider checks preserve the sentence-only payload and required nullable side field. Live checks read Blue, Red and unspecified Baron requests correctly, each with a recorded Baron take required.

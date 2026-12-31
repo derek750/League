@@ -276,7 +276,7 @@ export function App() {
       </nav>
       {mode === "analyze" ? (gameId ? (
         source?.game.id === gameId ? <SearchFromHere key={opened} source={source} at={scene.origin!.start}
-          defaultView={scene.origin!.view} vision={vision} layers={layers} art={art} controls={controls}
+          vision={vision} layers={layers} art={art} controls={controls}
           host={searchHost} close={() => setMode("watch")} /> : <main className="stage"><p>Loading replay…</p></main>
       ) : (
         <SceneView

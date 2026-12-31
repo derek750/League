@@ -493,3 +493,10 @@ live translation checks skipped.
 - The coach reported a false out-of-credits message and asked to replace replay chat, hypothetical creation and the other Analyze controls with search, while retaining the two recorded replays. Analyze now opens the search sidebar directly; the synchronized comparison remains.
 - Reproduced the false message with an invented provider response before fixing it. Checked the live account and key without logging credentials: both had credit available. OpenRouter identified the rejected 12,000-token request as `weight_exceeds_budget`. The same sentence and schema succeeded at 6,000 tokens and returned five matches. Added bounded token reductions for this specific rejection, current in-flight-budget handling and Retry-After support; other payment failures have an accurate budget explanation.
 - Verified the search-only Analyze UI in a browser with invented demo games: no chat, hypothetical creation or macro controls; a result opens beside the source and both clocks advance together. The complete backend suite passed with 538 tests and 49 opt-in checks skipped; all 84 viewer tests and the production build passed. Localhost was restarted with the updated app.
+
+
+### Optional team choice in Search from here
+
+- The coach asked to search either team unless the sentence names Blue or Red. Removed the perspective selector and added a typed optional team to the existing story reader. Explicit colors select the source team and filter recorded candidates before the cap; unspecified colors compare both source orientations. Results retain the selected source color for comparison labels.
+- Invented tests cover default either-team matches, explicit colors, cross-color source matching and filtering before the cap. Live sentence-only checks correctly read Blue, Red and unspecified Baron requests. The backend suite passed with 548 tests and 49 opt-in checks skipped; all 84 viewer tests and the production build passed.
+- Browser checks with invented games confirmed the selector is absent, an unspecified query returns both Blue and Red matches, and an explicit Red query returns Red matches only, with no console errors.
