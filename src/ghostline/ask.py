@@ -3,6 +3,8 @@
 Only the sentence and the fixed instructions below are sent. Match data never is.
 """
 
+import math
+import re
 import time
 from functools import lru_cache
 
@@ -90,7 +92,7 @@ Never drop something silently, and never bend it into a field that means somethi
 # What went wrong at OpenRouter, for someone who can fix it.
 PROBLEMS = {
     401: f"OpenRouter didn't accept the key. Check {KEY} in the .env file.",
-    402: "The OpenRouter account or key is out of credits.",
+    402: "OpenRouter rejected the search’s token or spending budget. Credits may still be available; check the API key’s limit or try again later.",
     403: "OpenRouter blocked the request. The key may have reached its limit.",
     404: "OpenRouter has no such model, or none that fits the settings. Check [ask] in config.toml.",
     408: "The language model took too long. Try again.",
@@ -155,12 +157,23 @@ def send[Form: BaseModel](request: dict, form: type[Form], timeout_s: float | No
     if not key.isascii() or not key.isprintable():
         raise AskError(PROBLEMS[401])  # it can't be sent, and the error would quote it
     timeout_s = timeout_s or config.load()["ask"]["timeout_s"]
+    settings = config.load()["ask"]
+    budget_retries, waiting = 0, 0
     try:
-        for wait in (*WAITS, None):
+        while True:
             response = httpx.post(URL, json=request, headers={"Authorization": f"Bearer {key}"}, timeout=timeout_s)
-            if not _busy(response) or wait is None:
+            smaller = _smaller_budget(response, request, settings["budget_min_tokens"])
+            if smaller is not None and budget_retries < settings["budget_retries"]:
+                request = request | {"max_tokens": smaller}
+                budget_retries += 1
+                continue
+            if not _busy(response) or waiting == len(WAITS):
                 break
-            time.sleep(wait)
+            delay = _retry_delay(response, WAITS[waiting], settings["retry_after_max_s"])
+            if delay is None:
+                break  # Do not retry earlier than the provider permits.
+            time.sleep(delay)
+            waiting += 1
     except httpx.TimeoutException:
         raise AskError(PROBLEMS[408], 504) from None
     except httpx.HTTPError:
@@ -168,16 +181,68 @@ def send[Form: BaseModel](request: dict, form: type[Form], timeout_s: float | No
     if _busy(response):
         raise AskError(PROBLEMS[429], 503)
     if response.status_code != 200:
-        raise AskError(PROBLEMS.get(response.status_code, f"OpenRouter refused the request ({response.status_code})."))
+        raise AskError(_problem(response.status_code, _error(response)))
     return _answer(response, form)
 
 
-def _busy(response: httpx.Response) -> bool:
-    """OpenRouter holds back the most each running request could cost. Too many at once gives a 402 with credit left."""
+def _error(response: httpx.Response) -> dict:
+    """Inspect metadata without ever exposing provider text or credentials."""
     try:
-        return response.status_code == 402 and response.json()["error"]["metadata"]["reason"] == "in_flight_budget_exhausted"
-    except (ValueError, KeyError, TypeError):
-        return False
+        payload = response.json()
+        error = payload.get("error") if isinstance(payload, dict) else None
+        return error if isinstance(error, dict) else {}
+    except ValueError:
+        return {}
+
+
+def _busy(response: httpx.Response) -> bool:
+    """Current and older OpenRouter metadata for a temporary in-flight reservation."""
+    error = _error(response)
+    metadata = error.get("metadata") or {}
+    return (
+        (response.status_code == 402 or error.get("code") == 402)
+        and isinstance(metadata, dict)
+        and (metadata.get("reason") == "in_flight_budget_exhausted" or metadata.get("limit_source") == "openrouter_in_flight_budget")
+    )
+
+
+def _retry_delay(response: httpx.Response, fallback: int, maximum: int) -> float | None:
+    try:
+        delay = float(response.headers.get("Retry-After", fallback))
+    except ValueError:
+        delay = fallback
+    if not math.isfinite(delay) or delay < 0:
+        delay = fallback
+    return delay if delay <= maximum else None
+
+
+def _smaller_budget(response: httpx.Response, request: dict, minimum: int) -> int | None:
+    error = _error(response)
+    if response.status_code != 402 and error.get("code") != 402 or _busy(response):
+        return None
+    metadata = error.get("metadata") or {}
+    message = str(error.get("message", ""))
+    too_large = isinstance(metadata, dict) and metadata.get("reason") == "weight_exceeds_budget"
+    if not too_large and "max_tokens" not in message:
+        return None
+    current = request.get("max_tokens", 0)
+    if not isinstance(current, int) or current <= minimum:
+        return None
+    smaller = max(minimum, current // 2)
+    if allowed := re.search(r"can (?:only )?afford\s+([\d,]+)", message):
+        affordable = int(allowed[1].replace(",", ""))
+        if affordable < minimum:
+            return None
+        smaller = min(smaller, affordable)
+    return smaller
+
+
+def _problem(code: int, error: dict) -> str:
+    metadata = error.get("metadata") or {}
+    if code == 402 and isinstance(metadata, dict):
+        if metadata.get("limit_source") == "openrouter_key_limit":
+            return "This OpenRouter key reached its spending limit. The account may still have credits; check the key’s limit."
+    return PROBLEMS.get(code, f"OpenRouter refused the request ({code}).")
 
 
 def _answer[Form: BaseModel](response: httpx.Response, form: type[Form]) -> Form:
@@ -185,7 +250,7 @@ def _answer[Form: BaseModel](response: httpx.Response, form: type[Form]) -> Form
     try:
         answer = response.json()
         if code := (answer.get("error") or {}).get("code"):  # some failures arrive with status 200
-            raise AskError(PROBLEMS.get(code, "The language model failed. Try again."))
+            raise AskError(_problem(code, answer["error"]))
         choice = answer["choices"][0]
         if choice.get("finish_reason") == "content_filter" or choice["message"].get("refusal"):
             raise AskError("The language model declined to read that. Try other words.")
