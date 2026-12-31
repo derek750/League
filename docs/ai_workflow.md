@@ -450,3 +450,12 @@ live translation checks skipped.
 
 - Kept sentence search and its confirmed and possible results in Watch, with scene search in Analyze. Both result lists show patch labels. Replays keep a fixed map orientation.
 - Ran the tactic and story tests with the rest of the backend suite. Updated one test to move its GPU result to the CPU before comparing it with NumPy.
+
+## Simulation agent plan
+
+- The coach asked to turn a sentence into a playable trade. AI checked Riot’s Herald and plate rules and documented how to compare two routes, calculate team rewards locally and test the result with an invented example.
+- The coach proposed side chat during playback. AI revised the plan so chat and Analyze open the same synchronized replay and editable simulation, with a second hypothetical available on request.
+
+## Herald trade preview
+
+- The coach asked to start the PR. AI built the split view, scenario controls, objective calculations and sentence interpreter. Tested the made-up replay in Watch and Analyze with a mocked model response. The demo loses its turret early, so the preview includes an explicit preset for hypothetical starts.

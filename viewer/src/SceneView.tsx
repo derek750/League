@@ -1,3 +1,4 @@
+import { TradeView } from "./TradeView";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Building, Clip, Mark, Scene, Team } from "./api";
 import { campAt, type CampControls } from "./camps";
@@ -22,11 +23,12 @@ type Props = CampControls & {
 };
 
 export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
+  const [tradeStart, setTradeStart] = useState<number | null>(null);
   const player = usePlayer(0, scene.seconds);
   const [drawing, setDrawing] = useState(true);
   const stroke = useRef<{ before: Scene; points: Mark["points"] } | null>(null);
 
-  useKeys(player, useCallback((e: KeyboardEvent) => {
+  useKeys(tradeStart === null ? player : null, useCallback((e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       (e.shiftKey ? onRedo : onUndo)();
       return true;
@@ -68,9 +70,16 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
     change(addMark(before, { kind: "ink", points: [...points], text: "", start: player.t, end: null }), points.length > 2);
   };
 
+  if (tradeStart !== null && source) {
+    return <TradeView clip={source} start={tradeStart} layers={layers} art={art} close={() => setTradeStart(null)} />;
+  }
   return (
     <main className="stage">
       <header className="tools">
+        {replay && <button className="trade-open" onClick={() => {
+          if (player.playing) player.toggle();
+          setTradeStart(Math.floor(gameTime));
+        }}>Simulate trade</button>}
         <button
           className="pen" aria-pressed={drawing && layers.marks}
           onClick={() => {

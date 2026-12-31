@@ -96,3 +96,28 @@ def test_pictures_are_optional(client, demo_games):
     assert client.get("/api/health").json()["art"] is True
     assert client.get("/art/map.png").content == b"made up"
     picture.unlink()
+
+
+def test_trade_interpreter_sends_only_the_order(client, monkeypatch):
+    def fake_send(request, form):
+        system, user = request["messages"]
+        assert system["role"] == "system"
+        assert user == {"role": "user", "content": "stay bot for plates"}
+        assert request["response_format"]["json_schema"]["strict"]
+        return form(action="stay", seconds=45)
+
+    monkeypatch.setattr("ghostline.ask.send", fake_send)
+    answer = client.post("/api/analyze/interpret", json={"text": "stay bot for plates", "clip": "private"})
+    assert answer.json() == {"action": "stay", "seconds": 45}
+
+
+def test_trade_interpreter_bounds_the_clock(client, monkeypatch):
+    monkeypatch.setattr("ghostline.ask.send", lambda request, form: form(action="rotate", seconds=91))
+    response = client.post("/api/analyze/interpret", json={"text": "rotate for 91 seconds"})
+    assert response.status_code == 422
+
+
+def test_trade_duration_edit_keeps_the_local_orders(client, monkeypatch):
+    monkeypatch.setattr("ghostline.ask.send", lambda request, form: form(action="duration", seconds=30))
+    response = client.post("/api/analyze/interpret", json={"text": "make that 30 seconds"})
+    assert response.json() == {"action": "duration", "seconds": 30}

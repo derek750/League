@@ -1,10 +1,12 @@
 # Simulator: plan
 
-Status: Analyze plays recorded player paths and supports yellow freehand notes. Editing player routes, comparing plans and calculating rewards are planned.
+The [simulation agent plan](simulation_agent.md) covers side chat, synchronized replay and scenario editing and the Herald versus bot plates comparison.
+
+Status · Watch and replay-backed Analyze scenes offer a Herald trade preview with editable assumptions, side-by-side playback and a sentence interpreter. See the [preview instructions](simulation_agent.md#try-the-first-preview). General route editing and full reward comparisons are planned.
 
 ## Goal
 
-A coach pauses a real moment (or draws one), gives the players two different plans and compares them side by side. Example: the bot lane rotates to Herald, or stays for bot plates.
+A coach asks the side chat during Watch or clicks Analyze. The recorded game plays on the left and an editable simulation plays on the right. The coach can also compare two simulated plans from the same starting moment. Example: the bot lane rotates to Herald, or stays for bot plates.
 
 For each plan: time to get there, plates, objectives, gold, XP and level, and what was given up.
 
@@ -22,11 +24,11 @@ Every number carries its source, as in `viewer/AGENT.md`:
 
 ## One comparison
 
-1. Start from a paused clip. Positions, levels and items carry over. Unknown positions must be placed by the coach.
-2. Make plan A and plan B. Each player gets steps: move (along a drawn path), take plates, take an objective, clear a wave, recall, wait.
-3. The calculator gives each step a start and end time.
-4. A shared clock plays both maps side by side.
-5. A table shows A, B and the difference: gold, XP, levels, plates, objectives, waves missed, arrival times. It includes what the enemy can collect from the lane that was left.
+1. Capture the replay time when the coach sends a simulation request or clicks Analyze. Carry over known positions, levels and items. Ask the coach to place missing participants.
+2. Keep the replay on the left. Edit the right scene by chat or by selecting players and choosing destinations. Give each player steps such as move, take plates, take an objective, clear a wave, recall or wait.
+3. Calculate each step’s start and end time. Play both maps on a shared clock.
+4. Show gold, XP, levels, plates, objectives, waves missed and arrival times for the same interval. Label recorded evidence and simulated estimates.
+5. To compare two hypothetical decisions, select a saved alternative on the left. Keep the recording available in the same selector.
 
 ## How each number is worked out
 

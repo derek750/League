@@ -14,6 +14,7 @@ from ghostline.api.finder import Finder, Method
 from ghostline.api.library import Library, UnknownGame, empty_map
 from ghostline.api.scenes import SceneStore, UnknownScene
 from ghostline.api.schemas import Answer, Building, Clip, GameSummary, Moment, Scene, SceneDraft, SceneSummary
+from ghostline import ask as planner
 from ghostline.ask import AskError
 from ghostline.windows import folder
 
@@ -38,6 +39,20 @@ class SearchRequest(BaseModel):
 class AskRequest(BaseModel):
     text: str = Field(description="A play in the coach's words. It is sent to a language model through OpenRouter")
     k: int = Field(10, ge=1, le=50, description="How many of each group to send back")
+
+
+class TradeIntent(BaseModel, extra="forbid"):
+    action: Literal["stay", "rotate", "duration", "unsupported"]
+    seconds: int | None
+
+
+TRADE_PROMPT = """Translate the coach's instruction for a single scenario.
+Blue bot and support stay for bot plates or rotate to Herald. Red jungle and top take Herald.
+Use stay for trading Herald away for plates, rotate for sending the duo to contest.
+Use duration when the only instruction changes the length of the existing plan.
+seconds is the requested total preview duration in seconds, null when unspecified.
+Return unsupported for searches, other players or sides, timing edits other than total duration,
+unrelated questions, unclear orders or anything else. Never calculate outcomes."""
 
 
 def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
@@ -79,6 +94,22 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
             return finder.find(request.scene, method, request.k, other_games=request.other_games)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
+
+    @app.post("/api/analyze/interpret")
+    def interpret(request: AskRequest) -> TradeIntent:
+        # Keep the fork, replay and previous results in the viewer.
+        try:
+            sentence = planner.tidy(request.text)
+            order = planner.send(planner.body(sentence, TRADE_PROMPT, TradeIntent), TradeIntent)
+        except AskError as error:
+            raise HTTPException(error.status, str(error)) from error
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        if order.action == "duration" and order.seconds is None:
+            raise HTTPException(422, "Choose a duration from 1 to 90 seconds.")
+        if order.seconds is not None and not 1 <= order.seconds <= 90:
+            raise HTTPException(422, "Choose a duration from 1 to 90 seconds.")
+        return order
 
     @app.post("/api/ask")
     def ask(request: AskRequest) -> Answer:
