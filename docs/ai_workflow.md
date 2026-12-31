@@ -450,3 +450,9 @@ live translation checks skipped.
 
 - Kept sentence search and its confirmed and possible results in Watch, with scene search in Analyze. Both result lists show patch labels. Replays keep a fixed map orientation.
 - Ran the tactic and story tests with the rest of the backend suite. Updated one test to move its GPU result to the CPU before comparing it with NumPy.
+
+## 30 December: draft of the search screen
+
+- The coach asked for a look at similar tools and a quick frontend draft. AI read about Chalkboarding, SportSense, ggViz and STATS Edge, and built a clickable page, `docs/ui_draft.html`: draw or describe a play on the left, results as small maps on the right, and watch one with the drawing on top.
+- The coach asked for a realistic map, role icons and a League look. AI rendered the Rift from the game's own map files in our map frame. Riot's pictures stay in `artifacts/assets`, so without them the page draws a plain map with letters.
+- The games and the search in the draft are made up. AI checked drawing, zooming, watching, marking and typing in a browser.
