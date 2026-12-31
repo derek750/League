@@ -47,15 +47,16 @@ describe("replay layers in Analyze", () => {
     const later = picture(25);
     expect(later.camps.find((c) => c.id === "scuttle-top")?.left).toBe(140);
     expect(later.camps.find((c) => c.id === "blue-blue")).toMatchObject({ left: 270, yours: true });
-    expect(later.timers).toEqual([{ kind: "dragon", left: 50 }]);
+    expect(later.objectives).toEqual([{ pit: "dragon", kind: "dragon", left: 50 }]);
     expect(picture(0).camps.find((c) => c.id === "scuttle-top")?.left).toBe(5);
-    expect(picture(96).timers).toEqual([]);
+    expect(picture(75).objectives).toEqual([{ pit: "dragon", kind: "dragon", left: null }]);
+    expect(picture(96).objectives).toEqual([]);
   });
 
   test("respects layer choices and keeps blank scenes free of recorded timers", () => {
     const hidden = scenePicture(scene, [], 0, { ...layers, campTimers: false, objectives: false }, null, source);
     expect(hidden.camps.every((c) => c.left === null)).toBe(true);
-    expect(hidden.timers).toEqual([]);
+    expect(hidden.objectives).toEqual([]);
     expect(scenePicture(scene, [], 0, { ...layers, camps: false }, null, source).camps).toEqual([]);
     expect(scenePicture(emptyScene(), [], 0, layers).camps.every((c) => c.left === null)).toBe(true);
   });

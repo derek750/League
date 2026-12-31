@@ -354,6 +354,11 @@ export interface components {
             start: number;
             /** Spawns */
             spawns: number;
+            /**
+             * Ends
+             * @description When a one-time objective dies or despawns
+             */
+            ends?: number | null;
         };
         /** GameSummary */
         GameSummary: {

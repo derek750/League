@@ -450,3 +450,7 @@ live translation checks skipped.
 
 - Kept sentence search and its confirmed and possible results in Watch, with scene search in Analyze. Both result lists show patch labels. Replays keep a fixed map orientation.
 - Ran the tactic and story tests with the rest of the backend suite. Updated one test to move its GPU result to the CPU before comparing it with NumPy.
+
+## Replay objective and camp timers
+
+- The coach wanted pit markers to show live objectives. Added Dragon, Herald and Baron icons while they are up and countdowns on the recorded kill second. The shared top pit switches to Baron's first countdown after Herald is taken.

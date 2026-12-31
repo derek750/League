@@ -19,7 +19,7 @@ DRAKES = ("infernal", "ocean", "mountain", "cloud", "hextech", "chemtech", "elde
 # Scoreboard icons, also from CommunityDragon. The "-100" ones are blue (us) and "-200" red (them).
 ICON_SOURCE = "https://raw.communitydragon.org/latest"
 _HISTORY = "plugins/rcp-fe-lol-match-history/global/default"
-ICONS = {f"{kind}-{team}": f"{_HISTORY}/{kind}-{team}.png" for kind in ("tower", "inhibitor", "herald", "baron") for team in (100, 200)}
+ICONS = {f"{kind}-{team}": f"{_HISTORY}/{kind}-{team}.png" for kind in ("tower", "inhibitor", "dragon", "herald", "baron") for team in (100, 200)}
 _MINIMAP = "game/assets/ux/minimap/icons"
 ICONS |= {"gold": f"{_HISTORY}/icon_gold.png", "grubs": f"{_MINIMAP}/grub.png", "atakhan": f"{_MINIMAP}/atakhan_r.png"}
 

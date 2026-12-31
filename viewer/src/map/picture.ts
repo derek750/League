@@ -1,7 +1,7 @@
 /** Everything on the map at one moment, whether it comes from a clip or a scene. */
 import type { Building, Clip, Mark, Role, Scene, Team, Ward } from "../api";
 import { wavesAt, type Wave } from "../minions";
-import { hudAt, isDown, noData, seenAt, timersAt, trailAt, type Seen, type Spot, type Timer, type TrailLine } from "../playback";
+import { hudAt, isDown, noData, seenAt, pitsAt, trailAt, type Seen, type Spot, type PitMarker, type TrailLine } from "../playback";
 import { campsAt, type CampState, type Cleared } from "../camps";
 import { inGap, marksAt, positionAt, stretches } from "../scene";
 import type { Layers } from "./layers";
@@ -15,7 +15,7 @@ export type Picture = {
   bodies: Body[];
   routes: Route[];
   buildings: { id: string; kind: Building["kind"]; team: Team; spot: Spot; down: boolean }[];
-  timers: Timer[];
+  objectives: PitMarker[];
   waves: Wave[];
   wards: Ward[];
   marks: Mark[];
@@ -73,7 +73,7 @@ export function clipPicture(
     noData: noData(clip.tracks.map((track) => seenAt(track, seconds, clip.walk))),
     routes: layers.sketch && compare ? routesOf(compare.scene, t - compare.start) : [],
     buildings: layers.buildings ? towers : [],
-    timers: layers.objectives ? timersAt(clip, t) : [],
+    objectives: layers.objectives ? pitsAt(clip, t) : [],
     waves: layers.minions && clip.minions ? wavesAt(clip.minions, t) : [],
     wards: [],
     marks: [],
@@ -99,7 +99,7 @@ export function scenePicture(
     vision: vision && { team: vision, sources: eyes(vision, bodies, towers, scene.wards) },
     routes: layers.trails ? routesOf(scene, t) : [],
     buildings: layers.buildings ? towers : [],
-    timers: layers.objectives && clip ? timersAt(clip, gameTime) : [],
+    objectives: layers.objectives && clip ? pitsAt(clip, gameTime) : [],
     waves: [],
     wards: layers.wards ? scene.wards : [],
     marks: layers.marks ? marksAt(scene, t) : [],
