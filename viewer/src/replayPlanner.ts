@@ -1,3 +1,4 @@
+import { Annotation, END, START, StateGraph } from "@langchain/langgraph/web";
 import { localOrders } from "./localOrders";
 import { api, type Clip, type ReplayQuery, type ScenarioIntent } from "./api";
 import { answerReplay, type Moment, type Reply } from "./replayAnswers";
@@ -91,14 +92,50 @@ export function quickQuery(sentence: string, m: Moment): ReplayQuery | null {
 
 export type Response = { type: "reply"; reply: Reply } | { type: "plan"; intent: ScenarioIntent };
 
-export async function dispatch(text: string, context: Moment): Promise<Response> {
-  const local = localOrders(context.clip, text);
-  if (local) return { type: "plan", intent: local };
-  const shortcut = quickQuery(text, context);
-  if (shortcut) return { type: "reply", reply: answerReplay(shortcut, context) };
-  const intent = await api.interpret(text);
-  if (intent.lookup) return { type: "reply", reply: answerReplay(intent.lookup, context) };
-  if (intent.question) throw new Error(intent.question);
-  if (!intent.orders.length && intent.seconds == null) throw new Error("Which player or part of the replay should I look at?");
-  return { type: "plan", intent };
+const WorkflowState = Annotation.Root({
+  text: Annotation<string>,
+  intent: Annotation<ScenarioIntent | null>,
+  result: Annotation<Response>,
+});
+const ReplayContext = Annotation.Root({ moment: Annotation<Moment> });
+type State = typeof WorkflowState.State;
+
+function route({ intent }: State) {
+  if (intent?.lookup) return "answer";
+  return intent?.question || !intent || (!intent.orders.length && intent.seconds == null) ? "clarify" : "propose";
+}
+
+const workflow = new StateGraph(WorkflowState, ReplayContext)
+  .addNode("read_locally", ({ text }, { context }) => {
+    const moment = context!.moment;
+    const orders = localOrders(moment.clip, text);
+    if (orders) return { intent: orders };
+    const lookup = quickQuery(text, moment);
+    return { intent: lookup ? { lookup, orders: [], seconds: null, question: null } : null };
+  })
+  .addNode("interpret", async ({ text }) => ({ intent: await api.interpret(text) }))
+  .addNode("answer", ({ intent }, { context }) => {
+    if (!intent?.lookup || intent.orders.length || intent.seconds != null || intent.question) {
+      throw new Error("Ask about the replay or request a change in separate messages.");
+    }
+    return { result: { type: "reply", reply: answerReplay(intent.lookup, context!.moment) } };
+  })
+  .addNode("propose", ({ intent }) => ({ result: { type: "plan", intent: intent! } }))
+  .addNode("clarify", ({ intent }) => {
+    throw new Error(intent?.question || "Which player or part of the replay should I look at?");
+  })
+  .addEdge(START, "read_locally")
+  .addConditionalEdges("read_locally", (state) => state.intent ? route(state) : "interpret",
+    ["interpret", "answer", "propose", "clarify"])
+  .addConditionalEdges("interpret", route, ["answer", "propose", "clarify"])
+  .addEdge("answer", END)
+  .addEdge("propose", END)
+  .addEdge("clarify", END)
+  .compile();
+
+// Replay context and tool output stay in the browser. Only the interpret node
+// makes a request, and its payload is just the current sentence.
+export async function dispatch(text: string, moment: Moment): Promise<Response> {
+  const { result } = await workflow.invoke({ text }, { context: { moment } });
+  return result;
 }

@@ -3,7 +3,6 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import type { Clip, ScenarioIntent } from "./api";
 import { clock } from "./playback";
 import type { Moment, Reply, Window } from "./replayAnswers";
-import { dispatch } from "./replayPlanner";
 import "./replayChat.css";
 
 type Exchange = { message: string; at: number; reply?: Reply; status?: string };
@@ -52,6 +51,7 @@ export function ReplayChat({ branchNote, host, clip, now, scene, log, pause, see
     setError("");
     setProposal(null);
     try {
+      const { dispatch } = await import("./replayPlanner");
       const result = await dispatch(message, { clip, now: at, scene, previous, projection });
       if (result.type === "reply") {
         log.add({ message, at, reply: result.reply });

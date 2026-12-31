@@ -469,3 +469,5 @@ live translation checks skipped.
 - Moved replay chat to the left Analyze panel. A missing position now prompts for placement on the hypothetical map when a recent live sighting is unavailable. Tested gaps, life changes and manual starts using invented tracks.
 
 - Added inner turrets as explicit targets after a mid-inner request resolved to the outer turret. Verified the request and forecast on an invented clip with the outer turret already down.
+
+- The coach asked to take inspiration from tactic NLP and use LangGraph. Added a separate local chat workflow that routes typed intents to replay facts, hypothetical proposals or clarification. Kept the existing OpenRouter fallback and checked both local and mocked model requests.

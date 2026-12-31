@@ -157,3 +157,15 @@ test("skipping a fight and pushing a lane is a single movement proposal", async 
   expect(res.intent.orders).toHaveLength(1);
   expect(res.intent.orders[0]).toMatchObject({ actors: ["Gnar"], target: "lane", lane: "mid" });
 });
+
+test("the workflow asks for clarification when the interpreter cannot select a tool", async () => {
+  const model = vi.spyOn(api, "interpret").mockResolvedValue({
+    lookup: null, orders: [], seconds: null, question: "Which turret do you mean?",
+  });
+  try {
+    await expect(dispatch("Can you do the thing we discussed?", replay())).rejects.toThrow("Which turret do you mean?");
+    expect(model).toHaveBeenCalledTimes(1);
+  } finally {
+    model.mockRestore();
+  }
+});

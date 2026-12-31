@@ -13,9 +13,19 @@ For a change, ask “What if Blue mid goes top?” and confirm **Create hypothet
 - “Assume the tower has 3,500 HP.”
 - “Make the plan 60 seconds.”
 
-Use **Edit orders locally** to choose a player and target without an API key. Tap anywhere on the right map for a custom destination. Orders can include both teams, multiple champions, a hold, lane, base, outer turret or major objective. Each player has one current destination. A follow-up replaces or retimes that order. Use **Undo order** to undo a turn. **Use as editable scene** transfers the generated paths to the editor so they can be saved or searched. Save the original first if you want both in the library. Chat history and reward projections last for this preview.
+Use **Edit orders locally** to choose a player and target without an API key. Tap anywhere on the right map for a custom destination. Orders can include both teams, multiple champions, a hold, lane, base, outer or inner turret, or major objective. Each player has one current destination. A follow-up replaces or retimes that order. Use **Undo order** to undo a turn. **Use as editable scene** transfers the generated paths to the editor so they can be saved or searched. Save the original first if you want both in the library. Chat history and reward projections last for this preview.
 
 Common questions and direct orders run locally. For other wording the existing OpenRouter model selects a read-only lookup, proposed orders or a clarification. Only the new message, fixed instructions and schema go to the provider. Keep private details out of the message. Ghostline resolves players and follow-ups, reads the recording and calculates estimates locally. Ask “Analyze this hypothetical” inside the preview for the current plan and projected results. Ordinary replay questions still use the recording.
+
+## Chat workflow
+
+Replay Chat uses a LangGraph workflow in the browser. Like tactic search, it separates structured interpretation from local execution. The workflows use separate prompts and tools.
+
+1. Match a common question or a direct order locally.
+2. If needed, send the current sentence to OpenRouter for a typed lookup, a proposed edit or a clarification.
+3. Answer from the current replay, display the edit for confirmation or ask for the missing detail.
+
+Game state and replies stay local. The workflow uses the sidebar's existing context for follow-ups and loads with the first chat message. [LangGraph overview](https://docs.langchain.com/oss/javascript/langgraph/overview)
 
 ## Patch rules in this PR
 
