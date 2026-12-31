@@ -91,6 +91,15 @@ def test_search_can_ask_for_every_event_at_once(client):
     assert both and all({"kill", "tower"} <= set(m["contains"]) for m in both)
 
 
+def test_search_can_keep_to_the_sides_as_drawn(client):
+    clip = client.get("/api/games/demo-game-0/clip", params={"start": 400, "end": 430}).json()
+    find = lambda **more: client.post("/api/search", json={"scene": drawn(clip, [2, 3]), "k": 50} | more).json()
+    either, same = find(), find(same_sides=True)
+    assert {m["view"] for m in either} == {0, 1} and {m["view"] for m in same} == {0}
+    timed = client.post("/api/search", json={"scene": drawn(clip, [2, 3]) | {"clock": [300, 900]}, "k": 50, "same_sides": True}).json()
+    assert {m["view"] for m in timed} == {0}
+
+
 def test_a_result_says_which_part_of_it_matches(client):
     clip = client.get("/api/games/demo-game-0/clip", params={"start": 405, "end": 420}).json()
     scene = drawn(clip, range(10)) | {"seconds": 15}

@@ -51,7 +51,7 @@ export const api = {
   game: (id: string, view: View = 0) => call<Clip>(`/games/${encodeURIComponent(id)}/clip?view=${view}`),
   search: (scene: Scene, method: Method, otherGames: boolean) => call<Moment[]>("/search", "POST", { scene, method, other_games: otherGames }),
   /** Moments with every one of the scene's events. */
-  find: (scene: Scene, k: number) => call<Moment[]>("/search", "POST", { scene, k, other_games: scene.origin !== null, every_event: true }),
+  find: (scene: Scene, k: number) => call<Moment[]>("/search", "POST", { scene, k, other_games: scene.origin !== null, every_event: true, same_sides: true }),
   clip: (id: string, start: number, end: number, view: View) => call<Clip>(`/games/${encodeURIComponent(id)}/clip?start=${start}&end=${end}&view=${view}`),
   mark: (draft: FeedbackDraft) => call<Feedback>("/feedback", "POST", draft),
   unmark: (id: string) => call<void>(`/feedback/${id}`, "DELETE"),

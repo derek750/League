@@ -957,6 +957,12 @@ export interface components {
              */
             every_event: boolean;
             /**
+             * Same Sides
+             * @description Only find moments where blue does what the scene's us does and red what them does, never the other way round
+             * @default false
+             */
+            same_sides: boolean;
+            /**
              * Method
              * @description Leave out for the best one available
              */

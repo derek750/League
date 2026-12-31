@@ -49,7 +49,7 @@ class Finder:
             return " | ".join([how, *([settings["story"]["rank_by"]] if how == "story" else []), settings["ask"]["model"]])
         return "simple" if method == "simple" else f"simple + {settings['trials']['mix_weight']} x {settings['trials']['chosen']}"
 
-    def find(self, scene: SceneDraft, method: Method, k: int, *, other_games: bool = False, every_event: bool = False) -> list[Moment]:
+    def find(self, scene: SceneDraft, method: Method, k: int, *, other_games: bool = False, every_event: bool = False, same_sides: bool = False) -> list[Moment]:
         sketch = to_sketch(scene)
         allowed = self.index.allowed(sketch)
         if other_games and scene.origin:
@@ -61,6 +61,8 @@ class Finder:
         if sketch.clock:  # the window starts in time, but the play inside it has to as well
             began = match.start - (self.index.row - self.index.start)
             allowed = allowed & (began >= sketch.clock[0]) & (began <= sketch.clock[1])
+        if same_sides:  # costs have a row for blue as us, then one for red
+            allowed = allowed & np.array([[True], [False]])
         hits = self.index.distinct(match.cost, allowed, k, match)
         out = []
         for rank, h in enumerate(hits, 1):

@@ -34,6 +34,7 @@ class SearchRequest(BaseModel):
     scene: SceneDraft
     other_games: bool = False
     every_event: bool = Field(False, description="Only find moments with all of the scene's events, instead of any of them")
+    same_sides: bool = Field(False, description="Only find moments where blue does what the scene's us does and red what them does, never the other way round")
     method: Method | None = Field(None, description="Leave out for the best one available")
     k: int = Field(10, ge=1, le=50)
 
@@ -85,7 +86,7 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore, feedback: F
         if method not in finder.methods:
             raise HTTPException(409, "That search needs a trained encoder, and there isn't one here")
         try:
-            return finder.find(request.scene, method, request.k, other_games=request.other_games, every_event=request.every_event)
+            return finder.find(request.scene, method, request.k, other_games=request.other_games, every_event=request.every_event, same_sides=request.same_sides)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
