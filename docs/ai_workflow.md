@@ -471,3 +471,7 @@ live translation checks skipped.
 
 - The coach said the map doesn't look right when results are flipped to match the drawing. AI removed it. Every result now shows the real map, and the drawing is turned instead when red side made the play, as in the replay viewer.
 - "Find similar" keeps the real sides too, so a play by red side becomes a drawing for red side.
+
+## 31 December: results keep the drawn sides
+
+- The coach drew blue diving red and also got red diving blue. AI made a drawing find only moments with the same sides. Sentences still find both, because "we" doesn't say which side.

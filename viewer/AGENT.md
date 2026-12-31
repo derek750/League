@@ -95,7 +95,7 @@ Only about half of player-time is known. Replay glides a champion across a gap o
 
 **Gold and items:** gold is each player's own, from the feed. Items are rebuilt from item events and the patch's recipes, because the feed never says a part was used up. Against the games' final inventories (20 series) about 9 in 10 items match; items that change by themselves don't. Stats are an estimate from base stats, level and items; right-click a player card to see them. Without `ghostline art` there are no items or stats.
 
-**Which way round:** the map is never mirrored, on either page. Blue is always bottom-left. When a search matched the red team, the coach's drawing is turned to match instead. The search page asks for every clip with `view=0`, so "us" is always blue in it, and `lay` in `search/play.ts` turns the drawing. The team that made the play has its name in its own colour. Results were once turned to line up with the drawing, but the map looked wrong that way.
+**Which way round:** the map is never mirrored, on either page. Blue is always bottom-left. On the search page a drawing only finds moments with the same sides (`same_sides`): blue diving red never finds red diving blue. To find red plays, draw red. A sentence doesn't say which side we are, so it finds both, as does Analyze in the replay viewer. When one of those matched the red team, the coach's drawing is turned to match. The search page asks for every clip with `view=0`, so "us" is always blue in it, and `lay` in `search/play.ts` turns the drawing. The team that made the play has its name in its own colour. Results were once turned to line up with the drawing, but the map looked wrong that way.
 
 ## What we can show
 
@@ -175,7 +175,7 @@ A **scene** is what the editor saves: entities, timed keyframes, map state and n
 - Sketch coordinates are `u, v` from 0 to 1, with (0, 0) at the blue base. Screen y is flipped.
 - "Us" always starts bottom-left.
 - Path points are spread evenly over `seconds`, unless a player has `times`. Scenes always send times.
-- Only champion paths and roles are searched, plus the `clock` and `contains` filters. With `every_event`, a moment must have all the chosen events, not just one. The UI must say that wards, minions and champion choice don't affect results.
+- Only champion paths and roles are searched, plus the `clock` and `contains` filters. With `every_event`, a moment must have all the chosen events, not just one. With `same_sides`, blue must do what the scene's us does. The UI must say that wards, minions and champion choice don't affect results.
 - A result with `view = 1` has red as "us". Show the real map, and turn the drawing with `otherSide` (see "Which way round" above).
 
 ## Architecture
