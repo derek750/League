@@ -159,7 +159,7 @@ export const toggleBuilding = (scene: Scene, id: string): Scene => ({
 export const marksAt = (scene: Scene, t: number): Mark[] => scene.marks.filter((m) => m.kind === "ink" && m.start <= t && (m.end === null || t <= m.end));
 
 /** In a scene we are always blue. A clip where we were red has its building names swapped. */
-const asBlue = (id: string, view: Clip["view"]): string =>
+export const asBlue = (id: string, view: Clip["view"]): string =>
   view === 0 ? id : id.startsWith("red-") ? id.replace("red-", "blue-") : id.replace("blue-", "red-");
 
 /** A scene as the other side would play it: teams swapped and reflected across the river, as the search does. */

@@ -32,7 +32,8 @@ export function App() {
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [tab, setTab] = useState<keyof typeof TABS>("games");
   const [mode, setMode] = useState<"watch" | "analyze">("watch");
-  const [panel, setPanel] = useState<"plan" | "search" | "matches">("plan");
+  const [chatHost, setChatHost] = useState<HTMLDivElement | null>(null);
+  const [panel, setPanel] = useState<"chat" | "plan" | "search" | "matches">("plan");
   const [source, setSource] = useState<Clip | null>(null);
   const [clears, setClears] = useState<Record<string, Cleared>>({});
   const [watching, setWatching] = useState<Watching | null>(null);
@@ -106,7 +107,7 @@ export function App() {
     searchId.current++;
     setBusy(false);
     setResults(null);
-    setPanel("plan");
+    setPanel(next.origin ? "chat" : "plan");
     setMode("analyze");
   };
 
@@ -205,10 +206,14 @@ export function App() {
               </div>
             )}
             <div className="switch" role="group" aria-label="Analysis tools">
+              {gameId && <button aria-pressed={panel === "chat"} onClick={() => setPanel("chat")}>Chat</button>}
               <button aria-pressed={panel === "plan"} onClick={() => setPanel("plan")}>Macro plan</button>
-              <button aria-pressed={panel !== "plan"} onClick={() => setPanel(sceneResults || busy ? "matches" : "search")}>Search games</button>
+              <button aria-pressed={panel === "search" || panel === "matches"} onClick={() => setPanel(sceneResults || busy ? "matches" : "search")}>Search games</button>
             </div>
-            {panel === "plan" ? (
+            {gameId && <div className="chat-host" ref={setChatHost} hidden={panel !== "chat"}>
+              {source?.game.id !== gameId && <p className="sub">Loading replay…</p>}
+            </div>}
+            {panel === "chat" ? null : panel === "plan" ? (
               <section className="plan">
                 <h2>Draw a rotation</h2>
                 <p>Draw in yellow to mark a rotation. Search uses champion paths only.</p>
@@ -268,7 +273,7 @@ export function App() {
         <LayerMenu layers={layers} toggle={toggleLayer} art={art} />
       </nav>
       {mode === "analyze" ? (
-        <SceneView
+        <SceneView chatHost={chatHost} showChat={() => setPanel("chat")}
           showDrawings={() => { if (!layers.marks) toggleLayer("marks"); }}
           key={opened} scene={scene} buildings={buildings} layers={layers} art={art} vision={vision} controls={controls} change={change}
           source={source?.game.id === gameId ? source : null} cleared={gameId ? clears[gameId] : undefined} onCamp={markCamp}
@@ -288,8 +293,8 @@ export function App() {
           clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} compare={watching.found?.scene ? (watching.found.moment.view ? otherSide(watching.found.scene) : watching.found.scene) : null}
           controls={controls} cleared={clears[watching.clip.game.id]} onCamp={markCamp}
           onAnalyze={(t, range) => {
-            const from = range?.start ?? Math.min(t, watching.clip.end - 1);
-            const to = range?.end ?? Math.min(from + COPY_S, watching.clip.end);
+            const from = Math.floor(Math.min(t, watching.clip.end - 1));
+            const to = Math.min(range?.end ?? watching.clip.end, from + COPY_S);
             edit(copyClip(watching.clip, from, to), null);
           }}
         />

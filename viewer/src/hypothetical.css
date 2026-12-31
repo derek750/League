@@ -1,0 +1,29 @@
+.fork-layout aside {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 12px;
+}
+.fork-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; }
+.fork-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-height: 0; }
+.fork-maps section { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; gap: 8px; }
+.fork-maps h2 { display: flex; justify-content: space-between; gap: 6px; }
+.fork-maps time { font-weight: 400; color: var(--soft); }
+.fork-maps section:last-child h2 { color: var(--accent); }
+.fork-layout aside { overflow-y: auto; overflow-wrap: anywhere; }
+.fork-layout aside > * + *, .fork-layout form > * + * { margin-top: 10px; }
+.fork-layout textarea, .fork-layout select { width: 100%; display: block; margin-bottom: 6px; }
+.fork-layout textarea { resize: vertical; }
+.fork-layout small { display: block; color: var(--soft); }
+.fork-layout summary { cursor: pointer; padding: 6px 0; }
+.fork-layout [role="alert"] { color: #ffc989; }
+.forecast { border-top: 1px solid var(--edge); padding-top: 10px; font-variant-numeric: tabular-nums; }
+.forecast h2 { color: var(--accent); }
+.forecast h3 { font-size: 12px; margin: 6px 0; }
+.forecast > * + * { margin-top: 4px; }
+@media (max-width: 1120px) {
+  .fork-maps { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .fork-layout { grid-template-columns: minmax(0, 1fr) 238px; }
+}
+
+.place-start { border-left: 3px solid var(--accent); padding-left: 10px; color: var(--ink); }

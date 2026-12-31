@@ -41,12 +41,16 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
+export type ReplayQuery = Schemas["ReplayQuery"];
+export type ScenarioIntent = Schemas["ScenarioIntent"];
+
 export const api = {
   health: () => call<Health>("/health"),
   map: () => call<Building[]>("/map"),
   games: (text: string) => call<GameSummary[]>(`/games?text=${encodeURIComponent(text)}`),
   game: (id: string, view: View = 0) => call<Clip>(`/games/${encodeURIComponent(id)}/clip?view=${view}`),
   search: (scene: Scene, method: Method, otherGames: boolean) => call<Moment[]>("/search", "POST", { scene, method, other_games: otherGames }),
+  interpret: (text: string) => call<Schemas["ScenarioIntent"]>("/analyze/interpret", "POST", { text }),
   ask: (text: string) => call<Answer>("/ask", "POST", { text }),
   scenes: () => call<SceneSummary[]>("/scenes"),
   scene: (id: string) => call<SavedScene>(`/scenes/${id}`),

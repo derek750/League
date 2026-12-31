@@ -34,12 +34,33 @@ export const bagAt = (bags: Bags | undefined, t: number): string[] => (bags ? ba
 /** Riot's level curve: a stat's growth is smaller early and larger late. */
 const grown = (level: number): number => (level - 1) * (0.7025 + 0.0175 * (level - 1));
 
-export function statsAt(base: Numbers | undefined, level: number, items: string[], facts: Clip["items"]): Stats | null {
-  if (!base || base.hp === undefined) return null;
+function itemBonuses(items: string[], facts: Clip["items"]): Numbers {
   const bonus: Numbers = {};
   for (const name of items) {
     for (const [stat, value] of Object.entries(facts?.[name]?.stats ?? {})) bonus[stat] = (bonus[stat] ?? 0) + value;
   }
+  return bonus;
+}
+
+function walkingSpeed(base: number | undefined, bonus: Numbers): number | null {
+  if (base == null || !Number.isFinite(base) || base <= 0) return null;
+  const raw = (base + (bonus.move_speed ?? 0)) * (1 + (bonus.move_speed_pct ?? 0) / 100);
+  if (!Number.isFinite(raw) || raw <= 0) return null;
+  // Movement speed soft caps apply after flat and percentage item bonuses.
+  if (raw > 490) return 475 + (raw - 490) * 0.5;
+  if (raw > 415) return 415 + (raw - 415) * 0.8;
+  if (raw < 220) return 110 + raw * 0.5;
+  return raw;
+}
+
+export function movementSpeedAt(clip: Clip, slot: number, at: number): number | null {
+  const items = bagAt(clip.bags?.[slot], at);
+  return walkingSpeed(clip.players[slot].base?.movespeed, itemBonuses(items, clip.items));
+}
+
+export function statsAt(base: Numbers | undefined, level: number, items: string[], facts: Clip["items"]): Stats | null {
+  if (!base || base.hp === undefined) return null;
+  const bonus = itemBonuses(items, facts);
   const at = (stat: string) => base[stat] + base[`${stat}perlevel`] * grown(level);
   const added = (stat: string) => bonus[stat] ?? 0;
   return {
@@ -50,7 +71,7 @@ export function statsAt(base: Numbers | undefined, level: number, items: string[
     mr: at("spellblock") + added("mr"),
     attackSpeed: base.attackspeed * (1 + (base.attackspeedperlevel * grown(level) + added("attack_speed_pct")) / 100),
     haste: added("haste"),
-    moveSpeed: (base.movespeed + added("move_speed")) * (1 + added("move_speed_pct") / 100),
+    moveSpeed: walkingSpeed(base.movespeed, bonus) ?? NaN,
   };
 }
 

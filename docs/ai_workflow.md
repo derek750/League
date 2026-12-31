@@ -450,3 +450,30 @@ live translation checks skipped.
 
 - Kept sentence search and its confirmed and possible results in Watch, with scene search in Analyze. Both result lists show patch labels. Replays keep a fixed map orientation.
 - Ran the tactic and story tests with the rest of the backend suite. Updated one test to move its GPU result to the CPU before comparing it with NumPy.
+
+## Simulation agent plan
+
+- The coach asked to turn a sentence into a playable trade. AI checked Riot’s Herald and plate rules and documented how to compare two routes, calculate team rewards locally and test the result with an invented example.
+- The coach proposed side chat during playback. AI revised the plan so chat and Analyze open the same synchronized replay and editable simulation, with a second hypothetical available on request.
+
+## Hypotheticals inside Analyze
+
+- The coach corrected the preset direction. AI moved the chat to Analyze, froze the replay at the cursor and made multiple participants and follow-up edits possible. The language model reads orders. Local patch rules estimate movement, attacks, plate thresholds and objective rewards.
+- Verified the frozen scene, local orders, replay comparison and changes to departure time on made-up data. The chat test used a mock interpreter. Added tests for patch boundaries, contesting, late sightings and plate payouts.
+
+## Replay chat
+
+- The coach wanted factual questions, play analysis and hypothetical edits in one conversation. AI added local replay lookups and follow-ups, with explicit confirmation for scenario changes.
+- Tested recorded income, missing sightings, follow-ups, play comparisons and preview questions on fictional fixtures. Mocked the remote interpreter and checked that lookups cannot edit orders.
+
+- Moved replay chat to the left Analyze panel. A missing position now prompts for placement on the hypothetical map when a recent live sighting is unavailable. Tested gaps, life changes and manual starts using invented tracks.
+
+- Added inner turrets as explicit targets after a mid-inner request resolved to the outer turret. Verified the request and forecast on an invented clip with the outer turret already down.
+
+- The coach asked to take inspiration from tactic NLP and use LangGraph. Added a separate local chat workflow that routes typed intents to replay facts, hypothetical proposals or clarification. Kept the existing OpenRouter fallback and checked both local and mocked model requests.
+
+- The coach asked for legal pathing and realistic travel time from the frozen scene. Cached Rift navigation grids locally and routed hypothetical orders through walkable cells. Used the resulting ETA for turret and objective damage, with an explicit wait when a monster has yet to spawn. Tested detours, blocked paths, side restrictions, and Herald and Baron orders.
+
+- Fixed a route blocked by the turret marker sitting inside a wall. The approach now uses nearby walkable ground while measuring attack range to the turret. Added an invented regression fixture for the overlapping marker.
+
+- Made the preview show the movement speed used in each ETA. Travel uses the champion’s base speed and items at the fork even if combat stats are missing. Verified the timing and position at the end of a shorter preview with invented item data.

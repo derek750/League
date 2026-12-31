@@ -63,6 +63,13 @@ def fetch_stats(versions: list[str]) -> None:
     (folder() / "stats.json").write_text(json.dumps(found))
 
 
+def fetch_navigation() -> None:
+    from ghostline import navigation
+
+    navigation.fetch(folder(), lambda path: _get(path, "https://raw.communitydragon.org"))
+    print("Cached Summoner's Rift navigation grids for the viewer.")
+
+
 def run() -> None:
     versions = json.loads(_get("api/versions.json"))
     version = versions[0]
@@ -83,4 +90,5 @@ def run() -> None:
         (config.artifacts("assets", "icons") / f"{name}.png").write_bytes(_get(path, ICON_SOURCE))
     (folder() / "ults.json").write_text(json.dumps({slug(c["name"]): c["spells"][3]["cooldown"] for c in champions}))
     fetch_stats(versions)
+    fetch_navigation()
     print(f"Fetched the map and {len(champions)} champions from patch {version}. They belong to Riot Games.")

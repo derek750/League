@@ -4,7 +4,7 @@ import { clock, TIMER_NAME, type Spot } from "../playback";
 import type { CampState } from "../camps";
 import { picture, portrait } from "./art";
 import type { Body, Picture } from "./picture";
-import { mirrorSpot } from "./terrain";
+import { mirrorSpot, PITS } from "./terrain";
 import { sees, sight, type Walls } from "./vision";
 
 export const COLOURS: Record<Team, string> = { us: "#4aa8ff", them: "#ff5f56" };
@@ -18,8 +18,6 @@ const FONT = `600 11px ${FACE}`;
 export const bodySize = (size: number): number => Math.min(16, Math.max(9, size * 0.024));
 
 // Shares of the map: (map units + 250) / 15350.
-// The middle of each pool on the map picture.
-const PITS: Record<"dragon" | "baron", Spot> = { dragon: { u: 0.663, v: 0.299 }, baron: { u: 0.332, v: 0.703 } };
 const PIT_OF: Record<string, keyof typeof PITS> = { dragon: "dragon", elder: "dragon", baron: "baron", herald: "baron", grub: "baron" };
 // Riot's map picture covers slightly less than our square frame.
 const ART = { left: (-120 + 250) / 15350, right: (14870 + 250) / 15350, bottom: (-120 + 250) / 15350, top: (14980 + 250) / 15350 };

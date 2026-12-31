@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analyze/interpret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Interpret */
+        post: operations["interpret_api_analyze_interpret_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ask": {
         parameters: {
             query?: never;
@@ -409,6 +426,29 @@ export interface components {
             /** Players */
             players: components["schemas"]["PlayerState"][];
         };
+        /** Instruction */
+        Instruction: {
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "blue" | "red" | "us" | "them" | "previous" | "unspecified";
+            /** Actors */
+            actors: string[];
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "outer" | "inner" | "herald" | "dragon" | "baron" | "lane" | "base" | "hold" | "pin" | "previous";
+            /** Lane */
+            lane: ("top" | "mid" | "bot") | null;
+            /** Delay */
+            delay: number | null;
+            /** Shift */
+            shift: number | null;
+            /** Hp */
+            hp: number | null;
+        };
         /** ItemInfo */
         ItemInfo: {
             /** Gold */
@@ -627,6 +667,39 @@ export interface components {
              * @description Gold not yet spent
              */
             money: number[];
+        };
+        /**
+         * ReplayQuery
+         * @description Select local replay tools. Resolve names, pronouns and the game clock in the viewer.
+         */
+        ReplayQuery: {
+            /** Metrics */
+            metrics: ("gold" | "gain" | "wallet" | "lead" | "items" | "stats" | "score" | "level" | "position" | "events" | "timers" | "objectives" | "patch" | "summary" | "compare" | "analysis" | "projection" | "help")[];
+            /** Subjects */
+            subjects: string[];
+            /** Start */
+            start: number | null;
+            /** End */
+            end: number | null;
+            /**
+             * Relative
+             * @enum {string}
+             */
+            relative: "here" | "previous" | "before" | "after" | "scene" | "game";
+            /** Span */
+            span: number | null;
+            /** Lane */
+            lane: ("top" | "mid" | "bot") | null;
+        };
+        /** ScenarioIntent */
+        ScenarioIntent: {
+            /** Orders */
+            orders: components["schemas"]["Instruction"][];
+            /** Seconds */
+            seconds: number | null;
+            /** Question */
+            question: string | null;
+            lookup: components["schemas"]["ReplayQuery"] | null;
         };
         /** Scene */
         Scene: {
@@ -1077,6 +1150,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Moment"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interpret_api_analyze_interpret_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioIntent"];
                 };
             };
             /** @description Validation Error */

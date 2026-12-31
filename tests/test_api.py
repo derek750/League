@@ -96,3 +96,67 @@ def test_pictures_are_optional(client, demo_games):
     assert client.get("/api/health").json()["art"] is True
     assert client.get("/art/map.png").content == b"made up"
     picture.unlink()
+
+
+def test_only_the_instruction_leaves_the_viewer(client, monkeypatch):
+    def interpret(request, form):
+        system, user = request["messages"]
+        assert system["role"] == "system"
+        assert user == {"role": "user", "content": "red mid and jungle take dragon"}
+        assert "private" not in str(request)
+        return form(orders=[dict(side="red", actors=["mid", "jungle"], target="dragon",
+                                 lane=None, delay=None, shift=None, hp=None)], seconds=45, question=None, lookup=None)
+
+    monkeypatch.setattr("ghostline.ask.send", interpret)
+    response = client.post("/api/analyze/interpret", json={"text": "red mid and jungle take dragon", "clip": "private"})
+    assert response.status_code == 200
+    assert response.json()["orders"][0]["actors"] == ["mid", "jungle"]
+
+
+@pytest.mark.parametrize(("lane", "status"), [("mid", 200), (None, 422)])
+def test_scenario_inner_turret_requires_lane(client, monkeypatch, lane, status):
+    def interpret(request, form):
+        return form(
+            orders=[dict(side="unspecified", actors=["Example"], target="inner", lane=lane,
+                         delay=None, shift=None, hp=None)],
+            seconds=None, question=None, lookup=None,
+        )
+
+    monkeypatch.setattr("ghostline.ask.send", interpret)
+    response = client.post("/api/analyze/interpret", json={"text": "hit the inner turret"})
+    assert response.status_code == status
+    if lane is not None:
+        assert response.json()["orders"][0]["target"] == "inner"
+
+
+@pytest.mark.parametrize("seconds", [0, 91])
+def test_scenario_duration_bounds(client, monkeypatch, seconds):
+    monkeypatch.setattr("ghostline.ask.send", lambda request, form: form(orders=[], seconds=seconds, question=None, lookup=None))
+    response = client.post("/api/analyze/interpret", json={"text": "change the duration"})
+    assert response.status_code == 422
+
+
+def test_chat_plans_a_local_lookup_and_rejects_unrequested_changes(client, monkeypatch):
+    def read(request, model):
+        prompt, user = request["messages"]
+        assert user == {"role": "user", "content": "what did the other mid earn?"}
+        assert "private" not in str(request)
+        schema = request["response_format"]["json_schema"]["schema"]
+        assert set(schema["required"]) == set(schema["properties"])
+        return model(orders=[], seconds=None, question=None, lookup=dict(
+            metrics=["gain", "items"], subjects=["Red mid"], relative="scene",
+            lane=None, start=None, end=None, span=None,
+        ))
+
+    monkeypatch.setattr("ghostline.ask.send", read)
+    data = {"text": "what did the other mid earn?", "clip": "private", "history": "private"}
+    reply = client.post("/api/analyze/interpret", json=data)
+    assert reply.status_code == 200
+    assert reply.json()["lookup"]["metrics"] == ["gain", "items"]
+    assert reply.json()["orders"] == []
+
+    def mixed(request, model):
+        return read(request, model).model_copy(update={"seconds": 45})
+
+    monkeypatch.setattr("ghostline.ask.send", mixed)
+    assert client.post("/api/analyze/interpret", json=data).status_code == 422
