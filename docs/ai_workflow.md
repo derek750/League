@@ -456,6 +456,7 @@ live translation checks skipped.
 - The coach asked to turn a sentence into a playable trade. AI checked Riot’s Herald and plate rules and documented how to compare two routes, calculate team rewards locally and test the result with an invented example.
 - The coach proposed side chat during playback. AI revised the plan so chat and Analyze open the same synchronized replay and editable simulation, with a second hypothetical available on request.
 
-## Herald trade preview
+## Hypotheticals inside Analyze
 
-- The coach asked to start the PR. AI built the split view, scenario controls, objective calculations and sentence interpreter. Tested the made-up replay in Watch and Analyze with a mocked model response. The demo loses its turret early, so the preview includes an explicit preset for hypothetical starts.
+- The coach corrected the preset direction. AI moved the chat to Analyze, froze the replay at the cursor and made multiple participants and follow-up edits possible. The language model reads orders. Local patch rules estimate movement, attacks, plate thresholds and objective rewards.
+- Verified the frozen scene, local orders, replay comparison and changes to departure time on made-up data. The chat test used a mock interpreter. Added tests for patch boundaries, contesting, late sightings and plate payouts.

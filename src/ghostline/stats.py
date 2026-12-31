@@ -9,7 +9,7 @@ ITEM_STATS = {
 }  # fmt: skip
 CHAMPION_STATS = (
     "hp", "hpperlevel", "attackdamage", "attackdamageperlevel", "armor", "armorperlevel", "spellblock",
-    "spellblockperlevel", "attackspeed", "attackspeedperlevel", "movespeed",
+    "spellblockperlevel", "attackspeed", "attackspeedperlevel", "movespeed", "attackrange",
 )  # fmt: skip
 SUMMONERS_RIFT = "11"
 

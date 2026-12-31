@@ -426,6 +426,29 @@ export interface components {
             /** Players */
             players: components["schemas"]["PlayerState"][];
         };
+        /** Instruction */
+        Instruction: {
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "blue" | "red" | "us" | "them" | "previous" | "unspecified";
+            /** Actors */
+            actors: string[];
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "outer" | "herald" | "dragon" | "baron" | "lane" | "base" | "hold" | "pin" | "previous";
+            /** Lane */
+            lane: ("top" | "mid" | "bot") | null;
+            /** Delay */
+            delay: number | null;
+            /** Shift */
+            shift: number | null;
+            /** Hp */
+            hp: number | null;
+        };
         /** ItemInfo */
         ItemInfo: {
             /** Gold */
@@ -644,6 +667,15 @@ export interface components {
              * @description Gold not yet spent
              */
             money: number[];
+        };
+        /** ScenarioIntent */
+        ScenarioIntent: {
+            /** Orders */
+            orders: components["schemas"]["Instruction"][];
+            /** Seconds */
+            seconds: number | null;
+            /** Question */
+            question: string | null;
         };
         /** Scene */
         Scene: {
@@ -904,16 +936,6 @@ export interface components {
              */
             respawns: number[];
         };
-        /** TradeIntent */
-        TradeIntent: {
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "stay" | "rotate" | "duration" | "unsupported";
-            /** Seconds */
-            seconds: number | null;
-        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1136,7 +1158,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TradeIntent"];
+                    "application/json": components["schemas"]["ScenarioIntent"];
                 };
             };
             /** @description Validation Error */

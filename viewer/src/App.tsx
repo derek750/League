@@ -288,8 +288,8 @@ export function App() {
           clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} compare={watching.found?.scene ? (watching.found.moment.view ? otherSide(watching.found.scene) : watching.found.scene) : null}
           controls={controls} cleared={clears[watching.clip.game.id]} onCamp={markCamp}
           onAnalyze={(t, range) => {
-            const from = range?.start ?? Math.min(t, watching.clip.end - 1);
-            const to = range?.end ?? Math.min(from + COPY_S, watching.clip.end);
+            const from = Math.floor(Math.min(t, watching.clip.end - 1));
+            const to = Math.min(range?.end ?? watching.clip.end, from + COPY_S);
             edit(copyClip(watching.clip, from, to), null);
           }}
         />

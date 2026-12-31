@@ -1,19 +1,35 @@
-# Side chat and replay simulation
+# Hypotheticals in Analyze
 
+## Try the current version
 
-## Try the first preview
+Pause at any recorded moment and choose **Analyze**. Type a question in the side chat or click **Create hypothetical** to fork the scene. The left map follows the recording. The right starts with live sightings at that second. Unassigned players hold. Both maps share a clock, and each chat edit rewinds the branch to the same frozen starting point.
 
-Open a replay in Watch or a replay-backed scene in Analyze. Click **Simulate trade** at 15:00–17:59 or jump to 15:00 from the preview. In the made-up games select **Assume 26.1 rules** and the preset positions that restore the turret and Herald. The left map plays the original recording. The right follows the four orders on the same clock.
+- “What if Blue jungle and mid take dragon while Red top pushes the top outer?”
+- “Have mid leave five seconds later.”
+- “Assume the tower has 3,500 HP.”
+- “Make the plan 60 seconds.”
 
-Select **Stay bot** or **Rotate** offline. With an OpenRouter key, type “Rotate the duo to Herald for 45 seconds” and then “Make that 30 seconds”. Only the typed instruction and fixed schema and instructions go to the provider. Each action updates the temporary preview. Back closes it.
+Use **Edit orders locally** to choose a player and target without an API key. Tap anywhere on the right map for a custom destination. Orders can include both teams, multiple champions, a hold, lane, base, outer turret or major objective. Each player has one current destination. A follow-up replaces or retimes that order. Use **Undo order** to undo a turn. **Use as editable scene** transfers the generated paths to the editor so they can be saved or searched. Save the original first if you want both in the library. Chat history and reward projections last for this preview.
 
-The current calculator uses straight-line travel, effective DPS and an assumed Herald clear time. It treats the first plate as partially damaged and ends a rotation at possible contact. The panel shows objective gold and base Herald XP. Combat, individual XP, farming and the Eye’s later use remain open. The sections below describe the broader design.
+The coach’s sentence is interpreted by the existing OpenRouter model. The server checks a strict order schema. Ghostline resolves team, player names, follow-ups and map coordinates locally. The calculators run in the viewer for immediate edits and playback. Only the typed message plus fixed instructions and schema go to the provider. Keep private game details out of the text.
 
-Feature plan · Proposed first release · [Simulator design](simulator.md)
+## Patch rules in this PR
+
+- Outer towers use the match patch. On 25.9–25.24 the model uses 5,000 HP and five equal segments until 14:00. On 26.1–26.4 it uses 9,000 HP with 900, 1,350, 1,800, 2,250 and 2,700 HP segments. Decay applies at each hit. Temporary defensive stacks use estimated attacker counts. Nearby plate events at or before the freeze place the tower at the beginning of the remaining segment. The feed can omit positions and partial damage. An explicit chat HP value refines the estimate. [Riot 26.1](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) · [Riot 26.3](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-3-notes/) · [Turret mechanics and patch history](https://wiki.leagueoflegends.com/en-us/Turret)
+- On 26.1–26.4 the model estimates Herald, elemental dragon and Baron level from average champion level at spawn. It applies objective minimum levels, the growth curve and patch-specific health and defenses. Herald starts at an estimated 11,718 HP at level 9. The reward panel uses base XP where modeled. Additional effects such as Herald’s eye, champion abilities and contested combat remain outside the forecast. [Riot objective stats](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) · [Rift Herald](https://wiki.leagueoflegends.com/en-us/Rift_Herald)
+- Run `uv run ghostline art` to refresh the local Riot stats cache if attack range is missing, then restart the server. The viewer shows the stats version alongside the game version. Champion estimates read starting levels, item bags, attack damage, AP, movement speed, range and attack speed. Ordinary basic attacks supply the hit estimates. Movement uses straight-line distances. Turret hits assume a wave is present. Missing combat stats suppress the payout forecast. Uncovered patches still support movement. [Stats](../viewer/src/economy.ts) · [Objective rules](../viewer/src/objectiveStats.ts) · [Scene projection](../viewer/src/hypothetical.ts)
+
+### Calculator boundaries
+
+The forecast assumes the player has a clear route and can continue attacking upon arrival. Melee classification is estimated from the champion’s base attack range. Resistance stacks depend on attackers that have arrived. An existing defensive stack before the fork, a missing minion wave, a contested fight, a champion changing form or variable defenses like dragon modifiers can change the result. Gold counts the modeled plate and objective payouts only. XP is the base amount before sharing and modifiers. The HP timeline rounds for display and carries fractional damage between attacks.
+
+The structural changes come from [26.1 turret rules](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/), [26.3 temporary armor](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-3-notes/) and [turret patch history](https://wiki.leagueoflegends.com/en-us/Turret). Objective availability follows [the replay’s spawn rules](../src/ghostline/api/rules.toml). The coach can try a movement plan on other patches. Add new combat profiles only after checking that patch’s stats and interactions.
+
+## Further design
 
 A coach watching a replay asks “What if we give Herald and stay bot for plates?” The map splits at the moment they asked. The recorded game plays on the left, their editable scenario plays on the right and the conversation stays open beside it.
 
-## One chat, two ways in
+## Future chat continuity
 
 - **Ask in Watch.** Keep a collapsible chat on the right with a visible input and the current game time. A factual question gets an answer in place. A request to change a play opens Analyze directly. Capture the cursor on send, so model latency cannot move the starting point.
 - **Click Analyze.** Pause at the current frame or the start of the selected range. Open the same split view with a draft ready for editing and focus the same chat. The coach can click a champion and choose a destination before typing anything. Until the first change, show the frozen starting positions on the right.
@@ -41,7 +57,7 @@ Analyze     15:05     ·     26.1                            Save as new scene
 
 Use equal-sized maps with the same orientation, zoom and pan. One play button, speed control, scrubber and jump-to-event action drive both maps. Keep the fork marked on the timeline. If the recording has a cut, show its length on the recorded track. If either side ends early, mark its endpoint and limit the comparison to the shared interval. On narrow screens switch between Recorded and Simulation at the same timestamp, with chat in a drawer.
 
-## The first coaching session
+## Future end-to-end coaching session
 
 1. At 15:05 ask the trade question from Watch. Use the selected team for “we”. If unknown, ask “Which team stays bot?” with Blue and Red buttons. Show editable participants and assumptions in chat.
 2. Build **Stay bot** from the start state. Blue bot and support push bot while Red jungle and top take Herald. Show initial orders for the other players and let the coach adjust departure, wave, target HP and stopping time. Use only information available at 15:05 to start the simulation. The recording on the left can continue to show what actually happened.
@@ -126,7 +142,7 @@ Keep the remote request limited to the coach's sentence and fixed instructions/s
 | LangChain | Optional adapter if a local model needs to choose among registered MCP tools. Use the same contracts and restrict it to allowed, read-only previews. [LangChain MCP integration](https://docs.langchain.com/oss/python/langchain/mcp) |
 | LangGraph | Introduce when a coach needs to pause a multi-step run, answer questions and resume across sessions. Checkpoint locally by scenario and revision. Keep computations deterministic on resume. [Workflows and agents](https://docs.langchain.com/oss/python/langgraph/workflows-agents) · [Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) |
 
-For the first release, a simple function sequence handles the fixed dependencies. Expose **simulate trade**, **estimate arrival**, **compare**, **explain event** and **search** at the agent boundary. Keep individual attacks, plate thresholds and XP shares inside the simulator. This avoids a model call per tick and ensures manual edits and chat give identical results.
+For the first release, a simple function sequence handles the fixed dependencies. Expose **create a hypothetical**, **estimate arrival**, **compare**, **explain event** and **search** at the agent boundary. Keep individual attacks, plate thresholds and XP shares inside the simulator. This avoids a model call per tick and ensures manual edits and chat give identical results.
 
 ## Local tools to build
 
@@ -147,7 +163,7 @@ For the first release, a simple function sequence handles the fixed dependencies
 - **Waves.** Use the same wave schedule in both branches. Model entry into range, individual minion deaths, last hits, shared XP and role modifiers. A missed wave appears as the difference between branches. Never deduct the same farm twice.
 - **Uncertainty.** Provide editable low/base/high assumptions for attack rates and timing. If a result changes sign, show the break-even time or damage needed. Unknown starting XP permits a range for level-ups. Missing reward rules produce a partial subtotal with named omissions. Do not declare a winner from partial totals.
 
-## Integration and delivery order
+## Remaining delivery plan
 
 1. **Lock the scenario and rules.** Add fictional 26.1 and 25.9 fixtures. Verify patch mapping, source each reward and XP formula, audit available cursor fields and add an explicit missing-input result. Gate unsupported patches. [Timer rules](../src/ghostline/api/rules.toml) · [Patch fallback](../src/ghostline/api/rules.py) · [State limitations](simulator.md)
 2. **Build the calculator first.** Add a pure Python simulation module. Run the fixture as typed orders through movement, concurrent damage, waves and rewards. Start with explicit effective damage rates, then verify stat-based estimates on the supported participants. The existing model estimates champion damage taken over five-second intervals. Turret and Herald damage need separate target rules. [Damage model](../src/ghostline/damage.py) · [Current stat estimates](../viewer/src/economy.ts) · [Map conversion](../src/ghostline/geometry.py)
@@ -155,7 +171,7 @@ For the first release, a simple function sequence handles the fixed dependencies
 4. **Add the side chat.** Mount one chat alongside Watch and Analyze in the parent viewer. Route the Analyze button and simulation intents through the same scene-opening function. Capture game, cursor and revision locally before awaiting interpretation. Ignore replies for a different game or stale draft. Send the sentence once to a typed planner, run the validated orders through the same preview endpoint and expose editable assumptions. In Analyze support simulate, compare, explain and revise. Route recorded-play requests to the existing search. Preserve Watch search and the tactic classifier. If parsing fails, keep the preset and previous preview available. [Search dispatch](../src/ghostline/api/finder.py)
 5. **Validate and expand.** Compare candidate models on identical synthetic prompts for side, roles, target, timing, clarification, latency and cost. Consider fine-tuning only for repeatable interpretation errors. Add similarity search from the generated scene, then Herald deployment, dragon and other trades. Introduce MCP or graph orchestration when the use cases above arise.
 
-## Release checks
+## Future release checks
 
 - Asking from Watch at 15:05 and clicking Analyze at 15:05 produce the same starting snapshot even if the reply arrives later. A factual question keeps Watch open. Switching games while a request is in flight cannot open the previous game’s draft.
 - Play, pause, seek and change speed on the two maps. Confirm clocks stay aligned across cuts, both feeds retain their labels and simulated routes never reveal future recorded movement. Verify the narrow layout keeps the cursor when switching panes.

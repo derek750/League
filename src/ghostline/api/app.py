@@ -41,18 +41,35 @@ class AskRequest(BaseModel):
     k: int = Field(10, ge=1, le=50, description="How many of each group to send back")
 
 
-class TradeIntent(BaseModel, extra="forbid"):
-    action: Literal["stay", "rotate", "duration", "unsupported"]
+class Instruction(BaseModel, extra="forbid"):
+    side: Literal["blue", "red", "us", "them", "previous", "unspecified"]
+    actors: list[str]
+    target: Literal["outer", "herald", "dragon", "baron", "lane", "base", "hold", "pin", "previous"]
+    lane: Literal["top", "mid", "bot"] | None
+    delay: int | None
+    shift: int | None
+    hp: int | None
+
+
+class ScenarioIntent(BaseModel, extra="forbid"):
+    orders: list[Instruction]
     seconds: int | None
+    question: str | None
 
 
-TRADE_PROMPT = """Translate the coach's instruction for a single scenario.
-Blue bot and support stay for bot plates or rotate to Herald. Red jungle and top take Herald.
-Use stay for trading Herald away for plates, rotate for sending the duo to contest.
-Use duration when the only instruction changes the length of the existing plan.
-seconds is the requested total preview duration in seconds, null when unspecified.
-Return unsupported for searches, other players or sides, timing edits other than total duration,
-unrelated questions, unclear orders or anything else. Never calculate outcomes."""
+SCENARIO_PROMPT = """Turn a coach's hypothetical into simultaneous player orders. Only interpret words.
+Use one order per group. Players are named by champion or top, jungle, mid, bot, support.
+Bot duo means bot and support. All means all five. For sides use explicit blue/red, us for we,
+them for opponents, unspecified for a champion without a side, previous for pronouns in edits.
+Use an empty actors list to reuse previous actors in a follow-up. Never assume a team for an ambiguous role.
+Target outer means attack the opposing outer turret (plates, push tower); lane is just move to lane.
+Set lane on lane and outer only. Other targets are move to or attack Herald, dragon or Baron,
+return to own base, hold still, the coach's pin or previous for editing an order.
+delay is departure seconds from the frozen moment. shift is a relative edit, earlier negative.
+hp is an explicit starting objective HP override. seconds is total duration. Use null for missing numbers.
+Example: we give Herald for bot plates = us bot + support outer bot, them jungle + top herald.
+Do not add other orders. If unsupported or unclear, return no orders and a short clarification
+in question. Otherwise question is null. Never invent stats, results or game context."""
 
 
 def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
@@ -96,19 +113,28 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
             raise HTTPException(422, str(error)) from error
 
     @app.post("/api/analyze/interpret")
-    def interpret(request: AskRequest) -> TradeIntent:
+    def interpret(request: AskRequest) -> ScenarioIntent:
         # Keep the fork, replay and previous results in the viewer.
         try:
             sentence = planner.tidy(request.text)
-            order = planner.send(planner.body(sentence, TRADE_PROMPT, TradeIntent), TradeIntent)
+            order = planner.send(planner.body(sentence, SCENARIO_PROMPT, ScenarioIntent), ScenarioIntent)
         except AskError as error:
             raise HTTPException(error.status, str(error)) from error
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
-        if order.action == "duration" and order.seconds is None:
-            raise HTTPException(422, "Choose a duration from 1 to 90 seconds.")
         if order.seconds is not None and not 1 <= order.seconds <= 90:
             raise HTTPException(422, "Choose a duration from 1 to 90 seconds.")
+        if len(order.orders) > 10:
+            raise HTTPException(422, "Give at most ten orders per message.")
+        for step in order.orders:
+            if (step.target in ("outer", "lane")) != (step.lane is not None):
+                raise HTTPException(422, "Choose top, mid or bot for a lane order.")
+            if step.delay is not None and not 0 <= step.delay <= 90:
+                raise HTTPException(422, "Choose a departure within 90 seconds.")
+            if step.shift is not None and (abs(step.shift) > 90 or step.delay is not None):
+                raise HTTPException(422, "Use one departure or shift within 90 seconds.")
+            if step.hp is not None and not 1 <= step.hp <= 50000:
+                raise HTTPException(422, "Check the requested starting HP.")
         return order
 
     @app.post("/api/ask")

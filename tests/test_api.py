@@ -98,26 +98,23 @@ def test_pictures_are_optional(client, demo_games):
     picture.unlink()
 
 
-def test_trade_interpreter_sends_only_the_order(client, monkeypatch):
-    def fake_send(request, form):
+def test_only_the_instruction_leaves_the_viewer(client, monkeypatch):
+    def interpret(request, form):
         system, user = request["messages"]
         assert system["role"] == "system"
-        assert user == {"role": "user", "content": "stay bot for plates"}
-        assert request["response_format"]["json_schema"]["strict"]
-        return form(action="stay", seconds=45)
+        assert user == {"role": "user", "content": "red mid and jungle take dragon"}
+        assert "private" not in str(request)
+        return form(orders=[dict(side="red", actors=["mid", "jungle"], target="dragon",
+                                 lane=None, delay=None, shift=None, hp=None)], seconds=45, question=None)
 
-    monkeypatch.setattr("ghostline.ask.send", fake_send)
-    answer = client.post("/api/analyze/interpret", json={"text": "stay bot for plates", "clip": "private"})
-    assert answer.json() == {"action": "stay", "seconds": 45}
+    monkeypatch.setattr("ghostline.ask.send", interpret)
+    response = client.post("/api/analyze/interpret", json={"text": "red mid and jungle take dragon", "clip": "private"})
+    assert response.status_code == 200
+    assert response.json()["orders"][0]["actors"] == ["mid", "jungle"]
 
 
-def test_trade_interpreter_bounds_the_clock(client, monkeypatch):
-    monkeypatch.setattr("ghostline.ask.send", lambda request, form: form(action="rotate", seconds=91))
-    response = client.post("/api/analyze/interpret", json={"text": "rotate for 91 seconds"})
+@pytest.mark.parametrize("seconds", [0, 91])
+def test_scenario_duration_bounds(client, monkeypatch, seconds):
+    monkeypatch.setattr("ghostline.ask.send", lambda request, form: form(orders=[], seconds=seconds, question=None))
+    response = client.post("/api/analyze/interpret", json={"text": "change the duration"})
     assert response.status_code == 422
-
-
-def test_trade_duration_edit_keeps_the_local_orders(client, monkeypatch):
-    monkeypatch.setattr("ghostline.ask.send", lambda request, form: form(action="duration", seconds=30))
-    response = client.post("/api/analyze/interpret", json={"text": "make that 30 seconds"})
-    assert response.json() == {"action": "duration", "seconds": 30}

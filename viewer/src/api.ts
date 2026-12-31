@@ -47,7 +47,7 @@ export const api = {
   games: (text: string) => call<GameSummary[]>(`/games?text=${encodeURIComponent(text)}`),
   game: (id: string, view: View = 0) => call<Clip>(`/games/${encodeURIComponent(id)}/clip?view=${view}`),
   search: (scene: Scene, method: Method, otherGames: boolean) => call<Moment[]>("/search", "POST", { scene, method, other_games: otherGames }),
-  interpret: (text: string) => call<Schemas["TradeIntent"]>("/analyze/interpret", "POST", { text }),
+  interpret: (text: string) => call<Schemas["ScenarioIntent"]>("/analyze/interpret", "POST", { text }),
   ask: (text: string) => call<Answer>("/ask", "POST", { text }),
   scenes: () => call<SceneSummary[]>("/scenes"),
   scene: (id: string) => call<SavedScene>(`/scenes/${id}`),

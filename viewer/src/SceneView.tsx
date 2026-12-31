@@ -1,4 +1,4 @@
-import { TradeView } from "./TradeView";
+import { Hypothetical } from "./HypotheticalView";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Building, Clip, Mark, Scene, Team } from "./api";
 import { campAt, type CampControls } from "./camps";
@@ -23,12 +23,13 @@ type Props = CampControls & {
 };
 
 export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
-  const [tradeStart, setTradeStart] = useState<number | null>(null);
+  const [question, setQuestion] = useState("");
+  const [frozen, setFrozen] = useState<number | null>(null);
   const player = usePlayer(0, scene.seconds);
   const [drawing, setDrawing] = useState(true);
   const stroke = useRef<{ before: Scene; points: Mark["points"] } | null>(null);
 
-  useKeys(tradeStart === null ? player : null, useCallback((e: KeyboardEvent) => {
+  useKeys(frozen === null ? player : null, useCallback((e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       (e.shiftKey ? onRedo : onUndo)();
       return true;
@@ -70,16 +71,23 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
     change(addMark(before, { kind: "ink", points: [...points], text: "", start: player.t, end: null }), points.length > 2);
   };
 
-  if (tradeStart !== null && source) {
-    return <TradeView clip={source} start={tradeStart} layers={layers} art={art} close={() => setTradeStart(null)} />;
+  if (frozen !== null && source) {
+    return <Hypothetical clip={source} at={frozen} initial={question} layers={layers} art={art} controls={controls}
+      close={() => { setFrozen(null); setQuestion(""); }} keep={(draft) => {
+        change({ ...draft, name: scene.name + " · Hypothetical" });
+        player.seek(0);
+        setQuestion("");
+        setFrozen(null);
+      }} />;
   }
+  const create = () => {
+    if (player.playing) player.toggle();
+    setFrozen(second);
+  };
   return (
     <main className="stage">
       <header className="tools">
-        {replay && <button className="trade-open" onClick={() => {
-          if (player.playing) player.toggle();
-          setTradeStart(Math.floor(gameTime));
-        }}>Simulate trade</button>}
+        {replay && <button className="main" onClick={create}>Create hypothetical</button>}
         <button
           className="pen" aria-pressed={drawing && layers.marks}
           onClick={() => {
@@ -100,6 +108,20 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
         </aside>
         <MapView picture={picture} art={art} panning={!drawing || !layers.marks} cursor="crosshair" onGesture={onGesture} onTap={tapCamp} />
         <aside>
+          {replay && <form className="scenario-start" onSubmit={(e) => { e.preventDefault(); create(); }}>
+            <h2>Scenario chat · {clock(second)}</h2>
+            <textarea aria-label="Ask what if" rows={3} placeholder="What if our jungler goes mid instead?"
+              value={question} onChange={(e) => setQuestion(e.target.value)}
+              onFocus={() => { if (player.playing) player.toggle(); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  create();
+                }
+              }} />
+            <button disabled={!question.trim()}>Create from message</button>
+            <small>Only your message goes to OpenRouter.</small>
+          </form>}
           {replay && (layers.feed || layers.objectives) && (
             <section className="recording">
               <h2>Original replay <time>{clock(second)}</time></h2>

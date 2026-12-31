@@ -1,4 +1,3 @@
-import { TradeView } from "./TradeView";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Clip, Scene, Team } from "./api";
 import { campAt, type CampControls } from "./camps";
@@ -29,10 +28,9 @@ type Props = CampControls & {
 export function ClipView({ clip, range, layers, art, compare, vision, controls, active, onAnalyze, cleared, onCamp }: Props) {
   const [whole, setWhole] = useState(false);
   const part = whole || !range ? clip : range;
-  const [tradeStart, setTradeStart] = useState<number | null>(null);
   const player = usePlayer(part.start, part.end);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  useKeys(active && tradeStart === null ? player : null);
+  useKeys(active ? player : null);
 
   // Keep the replay clock and camp timers while a scene is open.
   useEffect(() => {
@@ -40,7 +38,6 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
   }, [active, player]);
 
   useEffect(() => {
-    setTradeStart(null);
     setWhole(false);
     setHidden(new Set());
     player.seek(range?.start ?? clip.start);
@@ -58,7 +55,6 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
     [clip, player.t, layers, hidden, compare, range, vision, cleared],
   );
   if (!active) return null;
-  if (tradeStart !== null) return <TradeView key={clip.game.id} clip={clip} start={tradeStart} layers={layers} art={art} close={() => setTradeStart(null)} />;
   const onTap = (at: Spot, reach: number) => {
     const camp = campAt(picture.camps, at, reach);
     if (camp) onCamp(clip, player.t, camp);
@@ -76,10 +72,6 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
         </aside>
         <MapView picture={picture} art={art} panning={false} cursor="default" onTap={onTap} />
         <aside>
-          <button className="trade-open" onClick={() => {
-            if (player.playing) player.toggle();
-            setTradeStart(Math.floor(player.t));
-          }}>Simulate trade</button>
           <ClipTeam {...team} team="them" />
           {layers.objectives && <Timers clip={clip} second={second} />}
           {layers.feed && <Feed clip={clip} second={second} art={art} onSeek={player.seek} />}

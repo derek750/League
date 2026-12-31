@@ -2,9 +2,9 @@
 
 The [simulation agent plan](simulation_agent.md) covers side chat, synchronized replay and scenario editing and the Herald versus bot plates comparison.
 
-Status · Watch and replay-backed Analyze scenes offer a Herald trade preview with editable assumptions, side-by-side playback and a sentence interpreter. See the [preview instructions](simulation_agent.md#try-the-first-preview). General route editing and full reward comparisons are planned.
+Analyze includes [Create hypothetical](simulation_agent.md#try-the-current-version) for replay-backed scenes. The chat edits movement and objective orders from the paused moment. The viewer estimates attacks from the champions’ stats and objective rules on supported patches.
 
-## Goal
+## Longer-term goal
 
 A coach asks the side chat during Watch or clicks Analyze. The recorded game plays on the left and an editable simulation plays on the right. The coach can also compare two simulated plans from the same starting moment. Example: the bot lane rotates to Herald, or stays for bot plates.
 
