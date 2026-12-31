@@ -460,3 +460,8 @@ live translation checks skipped.
 
 - The coach corrected the preset direction. AI moved the chat to Analyze, froze the replay at the cursor and made multiple participants and follow-up edits possible. The language model reads orders. Local patch rules estimate movement, attacks, plate thresholds and objective rewards.
 - Verified the frozen scene, local orders, replay comparison and changes to departure time on made-up data. The chat test used a mock interpreter. Added tests for patch boundaries, contesting, late sightings and plate payouts.
+
+## Replay chat
+
+- The coach wanted factual questions, play analysis and hypothetical edits in one conversation. AI added local replay lookups and follow-ups, with explicit confirmation for scenario changes.
+- Tested recorded income, missing sightings, follow-ups, play comparisons and preview questions on fictional fixtures. Mocked the remote interpreter and checked that lookups cannot edit orders.

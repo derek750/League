@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, type Clip, type Scene } from "./api";
+import { ReplayChat, type ChatLog } from "./ReplayChat";
+import { useMemo, useState, type ReactNode } from "react";
+import { type Clip, type Scene } from "./api";
 import { patchName } from "./economy";
 import { Feed } from "./hud/Feed";
 import { Timeline } from "./hud/Timeline";
@@ -14,7 +15,7 @@ import { useKeys } from "./useKeys";
 import "./hypothetical.css";
 
 type Props = {
-  clip: Clip; initial: string; at: number; layers: Layers; art: boolean; controls: ReactNode;
+  clip: Clip; opening: Turn | null; conversation: ChatLog; at: number; layers: Layers; art: boolean; controls: ReactNode;
   close: () => void; keep: (scene: Scene) => void;
 };
 
@@ -25,10 +26,9 @@ const destinations: [Instruction["target"], Instruction["lane"], string][] = [
   ["base", null, "Base"], ["hold", null, "Hold"], ["pin", null, "Map pin"],
 ];
 
-export function Hypothetical({ clip, initial, at, layers, art, controls, close, keep }: Props) {
-  const [history, setHistory] = useState<Turn[]>([]);
+export function Hypothetical({ clip, opening, conversation, at, layers, art, controls, close, keep }: Props) {
+  const [history, setHistory] = useState<Turn[]>(() => opening ? [opening] : []);
   const [pin, setPin] = useState<Spot | null>(null);
-  const [message, setMessage] = useState(initial);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState(0);
@@ -49,8 +49,6 @@ export function Hypothetical({ clip, initial, at, layers, art, controls, close, 
   }
   const earnings = branch.reports.filter((r) => !r.missing && r.health.gold > 0);
   const objectiveGold = (team: string) => earnings.filter((r) => r.team === team).reduce((sum, r) => sum + r.gold, 0);
-  const input = useRef<HTMLTextAreaElement>(null);
-
 
   const rewind = () => {
     if (player.playing) player.toggle();
@@ -62,28 +60,7 @@ export function Hypothetical({ clip, initial, at, layers, art, controls, close, 
     project(clip, at, next);
     setHistory([...history, { text, plan: next }]);
     setProblem("");
-    setMessage("");
   };
-  const ask = async () => {
-    if (!message.trim() || busy) return;
-    rewind();
-    setBusy(true);
-    try {
-      apply(message, await api.interpret(message));
-    } catch (e) {
-      setProblem(e instanceof Error ? e.message : "Please rephrase that play.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  // React may run the mount effect twice. Submit a coach's opening order once.
-  const opened = useRef(false);
-  useEffect(() => {
-    if (opened.current) return;
-    opened.current = true;
-    if (initial.trim()) void ask();
-    else input.current?.focus();
-  }, []);
   const direct = () => {
     rewind();
     const who = clip.players[slot];
@@ -92,7 +69,7 @@ export function Hypothetical({ clip, initial, at, layers, art, controls, close, 
     try {
       apply(side + " " + who.role + " → " + title, {
         orders: [{ side, actors: [who.role], target, lane, hp: null, delay: 0, shift: null }],
-        question: null, seconds: null,
+        question: null, lookup: null, seconds: null,
       });
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "Choose another order.");
@@ -129,7 +106,7 @@ export function Hypothetical({ clip, initial, at, layers, art, controls, close, 
           </section>
         </div>
         <aside>
-          <h2>Scenario chat</h2>
+
           <p className="sub">Frozen at {clock(at)} · {plan.seconds}s plan. Unassigned players hold.</p>
           {!!missing && <p className="sub">{missing} missing or dead at the fork. Only live observations are placed.</p>}
           {earnings.length > 1 && <section className="forecast">
@@ -144,19 +121,13 @@ export function Hypothetical({ clip, initial, at, layers, art, controls, close, 
           {history.length > 0 && <p className="coach-order">{history.at(-1)!.text}</p>}
           {branch.lines.map((line) => <p key={line}>{line}</p>)}
           {branch.warnings.map((line) => <p className="sub" key={line}>{line}</p>)}
-          <form onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-            <textarea ref={input} aria-label="Ask about a hypothetical" rows={3} value={message} disabled={busy}
-              placeholder="What if Red mid and jungle go dragon while Blue bot hits the outer turret?"
-              onChange={(e) => setMessage(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void ask();
-                }
-              }} />
-            <button className="main" disabled={!message.trim() || busy}>{busy ? "Reading…" : "Apply to scene"}</button>
-            <small>Only this message goes to OpenRouter. Keep replay details local.</small>
-          </form>
+          <ReplayChat clip={clip} now={Math.min(clip.end, Math.floor(now))}
+            scene={{ from: at, to: at + plan.seconds }} log={conversation} onPending={setBusy}
+            pause={() => { if (player.playing) player.toggle(); }} seek={(t) => player.seek(t - at)}
+            order={(text, intent) => { apply(text, intent); rewind(); }}
+            projection={[...branch.lines, ...branch.reports.map((r) => r.missing ? r.name + " · damage unknown" :
+              r.name + " · " + Math.round(r.opening - r.hp) + " estimated damage, " + Math.ceil(r.hp) +
+              " HP left, " + r.gold + "g projected over " + plan.seconds + "s.")]} />
           {problem && <p role="alert">{problem}</p>}
           <details>
             <summary>Edit orders locally</summary>

@@ -2,7 +2,11 @@
 
 ## Try the current version
 
-Pause at any recorded moment and choose **Analyze**. Type a question in the side chat or click **Create hypothetical** to fork the scene. The left map follows the recording. The right starts with live sightings at that second. Unassigned players hold. Both maps share a clock, and each chat edit rewinds the branch to the same frozen starting point.
+Pause and choose **Analyze**. Ask “How much gold does Red mid get here?” to measure income from the cursor to the end of the selection. The answer shows the interval. “What about Blue mid?” reuses it. Ask “Analyze this play” for the team gold swing, largest individual gain and recorded events. Expand **How I got this** to check the evidence. Only clicking a timestamp seeks the replay.
+
+Gold gained uses the change in total earned gold. Wallet questions use unspent gold. A lane filter such as “while in mid” counts changes when the champion was observed alive in that lane. Missing positions are reported separately. Payments can include passive and shared income. The feed cannot identify gold from individual last hits.
+
+For a change, ask “What if Blue mid goes top?” and confirm **Create hypothetical**, or start a preview manually. The left map follows the recording. The right starts with live sightings at that second. Unassigned players hold. Both maps share a clock, and each chat edit rewinds the branch to the same frozen starting point.
 
 - “What if Blue jungle and mid take dragon while Red top pushes the top outer?”
 - “Have mid leave five seconds later.”
@@ -11,7 +15,7 @@ Pause at any recorded moment and choose **Analyze**. Type a question in the side
 
 Use **Edit orders locally** to choose a player and target without an API key. Tap anywhere on the right map for a custom destination. Orders can include both teams, multiple champions, a hold, lane, base, outer turret or major objective. Each player has one current destination. A follow-up replaces or retimes that order. Use **Undo order** to undo a turn. **Use as editable scene** transfers the generated paths to the editor so they can be saved or searched. Save the original first if you want both in the library. Chat history and reward projections last for this preview.
 
-The coach’s sentence is interpreted by the existing OpenRouter model. The server checks a strict order schema. Ghostline resolves team, player names, follow-ups and map coordinates locally. The calculators run in the viewer for immediate edits and playback. Only the typed message plus fixed instructions and schema go to the provider. Keep private game details out of the text.
+Common questions and direct orders run locally. For other wording the existing OpenRouter model selects a read-only lookup, proposed orders or a clarification. Only the new message, fixed instructions and schema go to the provider. Keep private details out of the message. Ghostline resolves players and follow-ups, reads the recording and calculates estimates locally. Ask “Analyze this hypothetical” inside the preview for the current plan and projected results. Ordinary replay questions still use the recording.
 
 ## Patch rules in this PR
 

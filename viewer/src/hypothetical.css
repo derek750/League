@@ -1,10 +1,9 @@
-.scenario-start, .fork-layout aside {
+.fork-layout aside {
   background: var(--panel);
   border: 1px solid var(--edge);
   border-radius: 14px;
   padding: 12px;
 }
-.scenario-start button { width: 100%; margin-top: 8px; text-align: left; }
 .fork-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; }
 .fork-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-height: 0; }
 .fork-maps section { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; gap: 8px; }
@@ -27,6 +26,3 @@
   .fork-maps { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
   .fork-layout { grid-template-columns: minmax(0, 1fr) 238px; }
 }
-
-.scenario-start textarea { resize: vertical; width: 100%; margin-top: 8px; }
-.scenario-start small { display: block; color: var(--soft); margin-top: 6px; }

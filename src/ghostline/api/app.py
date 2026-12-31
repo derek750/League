@@ -51,13 +51,40 @@ class Instruction(BaseModel, extra="forbid"):
     hp: int | None
 
 
+class ReplayQuery(BaseModel, extra="forbid"):
+    """Select local replay tools. Resolve names, pronouns and the game clock in the viewer."""
+
+    metrics: list[Literal["gold", "gain", "wallet", "lead", "items", "stats", "score", "level", "position", "events",
+                          "timers", "objectives", "patch", "summary", "compare", "analysis", "projection", "help"]]
+    subjects: list[str]
+    start: int | None
+    end: int | None
+    relative: Literal["here", "previous", "before", "after", "scene", "game"]
+    span: int | None
+    lane: Literal["top", "mid", "bot"] | None
+
+
 class ScenarioIntent(BaseModel, extra="forbid"):
     orders: list[Instruction]
     seconds: int | None
     question: str | None
+    lookup: ReplayQuery | None
 
 
-SCENARIO_PROMPT = """Turn a coach's hypothetical into simultaneous player orders. Only interpret words.
+SCENARIO_PROMPT = """You are the replay assistant's tool planner. Interpret just the current message.
+Choose exactly one route and fill unused fields with null or [].
+1. Questions and analysis are read-only. Set lookup, no orders, no duration and no question.
+Return one or more requested metrics, with subjects as typed (champion, summoner, team, color,
+role, or previous for a pronoun). Keep 'Red mid' as one subject. Use [] for a general question.
+Use gain for gold earned over a period or from a play, gold for total earned so far, wallet for
+unspent gold. Use lead for team advantage, compare for players, events for what happened,
+analysis for why or review, summary for the state, projection for an existing hypothetical result.
+Times are absolute game seconds. Use start for one timestamp. For a window supply start and end.
+Use relative here for now, previous for follow-ups, before/after the cursor for the last/next span
+in seconds, scene for this clip, game for the whole replay. Lane only refers to where a play
+occurred, not a role. Never guess names, times, or results. If a request needs unrecorded
+information, ask for a clarification in question. 2. Only explicit requests to change a scene or explore a hypothetical create orders.
+Set lookup to null. Asking what happened, how much was earned, or why is always read-only.
 Use one order per group. Players are named by champion or top, jungle, mid, bot, support.
 Bot duo means bot and support. All means all five. For sides use explicit blue/red, us for we,
 them for opponents, unspecified for a champion without a side, previous for pronouns in edits.
@@ -67,7 +94,7 @@ Set lane on lane and outer only. Other targets are move to or attack Herald, dra
 return to own base, hold still, the coach's pin or previous for editing an order.
 delay is departure seconds from the frozen moment. shift is a relative edit, earlier negative.
 hp is an explicit starting objective HP override. seconds is total duration. Use null for missing numbers.
-Example: we give Herald for bot plates = us bot + support outer bot, them jungle + top herald.
+Example: send Blue mid to join top = blue mid to lane top.
 Do not add other orders. If unsupported or unclear, return no orders and a short clarification
 in question. Otherwise question is null. Never invent stats, results or game context."""
 
@@ -122,6 +149,14 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
             raise HTTPException(error.status, str(error)) from error
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
+        if order.lookup:
+            q = order.lookup
+            if any(t is not None and t < 0 for t in (q.start, q.end)) or (q.span is not None and q.span <= 0):
+                raise HTTPException(422, "Use non-negative game times and a positive duration.")
+            if order.orders or order.seconds is not None or order.question:
+                raise HTTPException(422, "Ask about the recording or request a change in separate messages.")
+            if not 1 <= len(q.metrics) <= 8 or len(q.subjects) > 10:
+                raise HTTPException(422, "Choose up to eight questions and ten players.")
         if order.seconds is not None and not 1 <= order.seconds <= 90:
             raise HTTPException(422, "Choose a duration from 1 to 90 seconds.")
         if len(order.orders) > 10:

@@ -668,6 +668,29 @@ export interface components {
              */
             money: number[];
         };
+        /**
+         * ReplayQuery
+         * @description Select local replay tools. Resolve names, pronouns and the game clock in the viewer.
+         */
+        ReplayQuery: {
+            /** Metrics */
+            metrics: ("gold" | "gain" | "wallet" | "lead" | "items" | "stats" | "score" | "level" | "position" | "events" | "timers" | "objectives" | "patch" | "summary" | "compare" | "analysis" | "projection" | "help")[];
+            /** Subjects */
+            subjects: string[];
+            /** Start */
+            start: number | null;
+            /** End */
+            end: number | null;
+            /**
+             * Relative
+             * @enum {string}
+             */
+            relative: "here" | "previous" | "before" | "after" | "scene" | "game";
+            /** Span */
+            span: number | null;
+            /** Lane */
+            lane: ("top" | "mid" | "bot") | null;
+        };
         /** ScenarioIntent */
         ScenarioIntent: {
             /** Orders */
@@ -676,6 +699,7 @@ export interface components {
             seconds: number | null;
             /** Question */
             question: string | null;
+            lookup: components["schemas"]["ReplayQuery"] | null;
         };
         /** Scene */
         Scene: {

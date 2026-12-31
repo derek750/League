@@ -73,7 +73,7 @@ test("the fork excludes future positions, items, plates and levels", () => {
   const clip = fixture();
   expect(freeze(clip, 900).players[0].path).toEqual([{ t: 0, u: 0.8, v: 0.3, gap: false }]);
   expect(fighterAt(clip, 0, 900)?.ad).toBe(100);
-  const plan = revise(clip, newPlan(), { orders: [order], seconds: 12, question: null }, null);
+  const plan = revise(clip, newPlan(), { orders: [order], seconds: 12, question: null, lookup: null }, null);
   const forecast = project(clip, 900, plan);
   expect(forecast.reports[0].opening).toBe(9000);
   expect(forecast.reports[0].events[0].t).toBe(2);
@@ -84,9 +84,9 @@ test("the fork excludes future positions, items, plates and levels", () => {
 
 test("a follow-up changes timing on the same actor without re-reading future sightings", () => {
   const clip = fixture();
-  const original = revise(clip, newPlan(), { orders: [order], seconds: 40, question: null }, null);
+  const original = revise(clip, newPlan(), { orders: [order], seconds: 40, question: null, lookup: null }, null);
   const edit: Instruction = { ...order, actors: [], target: "previous", lane: null, delay: null, shift: 3 };
-  const revised = revise(clip, original, { orders: [edit], seconds: null, question: null }, null);
+  const revised = revise(clip, original, { orders: [edit], seconds: null, question: null, lookup: null }, null);
   expect(revised.orders.get(0)?.delay).toBe(5);
   expect(original.orders.get(0)?.delay).toBe(2);
   expect(revised.orders.get(0)?.lane).toBe("bot");
@@ -96,7 +96,7 @@ test("a follow-up changes timing on the same actor without re-reading future sig
 
 test("reject ambiguous actors, maintain a local pin and check Herald availability at the fork", () => {
   const clip = fixture();
-  const intent = (step: Instruction) => ({ orders: [step], seconds: null, question: null });
+  const intent = (step: Instruction) => ({ orders: [step], seconds: null, question: null, lookup: null });
   expect(() => revise(clip, newPlan(), intent({ ...order, side: "unspecified" }), null)).toThrow();
   const plan = revise(clip, newPlan(), intent({ ...order, target: "herald", lane: null }), null);
   expect(project(clip, 900, plan).reports[0].health.max).toBe(11718);
@@ -109,7 +109,7 @@ test("reject ambiguous actors, maintain a local pin and check Herald availabilit
 test("a contest keeps both routes but makes no kill or payout prediction", () => {
   const clip = fixture();
   const take = { ...order, target: "herald" as const, lane: null };
-  const intent = { orders: [take, { ...take, side: "red" as const }], seconds: 45, question: null };
+  const intent = { orders: [take, { ...take, side: "red" as const }], seconds: 45, question: null, lookup: null };
   const result = project(clip, 900, revise(clip, newPlan(), intent, null));
   expect(result.reports).toHaveLength(0);
   expect(result.lines).toHaveLength(2);

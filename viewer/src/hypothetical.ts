@@ -14,6 +14,7 @@ const normalize = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "")
 const aliases: Record<string, string> = { adc: "bot", bottom: "bot", jg: "jungle", sup: "support", jgl: "jungle", middle: "mid" };
 
 export function revise(clip: Clip, old: Plan, intent: Intent, pin: Spot | null): Plan {
+  if (intent.lookup) throw new Error("Replay questions cannot edit the plan.");
   if (intent.question || (!intent.orders.length && intent.seconds == null)) {
     throw new Error(intent.question || "Which champions should move, and where?");
   }

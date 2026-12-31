@@ -41,6 +41,9 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
+export type ReplayQuery = Schemas["ReplayQuery"];
+export type ScenarioIntent = Schemas["ScenarioIntent"];
+
 export const api = {
   health: () => call<Health>("/health"),
   map: () => call<Building[]>("/map"),

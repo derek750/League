@@ -1,3 +1,5 @@
+import { ReplayChat, useChatLog } from "./ReplayChat";
+import { newPlan, project, revise, type Plan } from "./hypothetical";
 import { Hypothetical } from "./HypotheticalView";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Building, Clip, Mark, Scene, Team } from "./api";
@@ -23,7 +25,8 @@ type Props = CampControls & {
 };
 
 export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
-  const [question, setQuestion] = useState("");
+  const conversation = useChatLog();
+  const [opening, setOpening] = useState<{ text: string; plan: Plan } | null>(null);
   const [frozen, setFrozen] = useState<number | null>(null);
   const player = usePlayer(0, scene.seconds);
   const [drawing, setDrawing] = useState(true);
@@ -72,11 +75,11 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
   };
 
   if (frozen !== null && source) {
-    return <Hypothetical clip={source} at={frozen} initial={question} layers={layers} art={art} controls={controls}
-      close={() => { setFrozen(null); setQuestion(""); }} keep={(draft) => {
+    return <Hypothetical clip={source} at={frozen} opening={opening} conversation={conversation} layers={layers} art={art} controls={controls}
+      close={() => { setFrozen(null); setOpening(null); }} keep={(draft) => {
         change({ ...draft, name: scene.name + " · Hypothetical" });
         player.seek(0);
-        setQuestion("");
+        setOpening(null);
         setFrozen(null);
       }} />;
   }
@@ -108,20 +111,16 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
         </aside>
         <MapView picture={picture} art={art} panning={!drawing || !layers.marks} cursor="crosshair" onGesture={onGesture} onTap={tapCamp} />
         <aside>
-          {replay && <form className="scenario-start" onSubmit={(e) => { e.preventDefault(); create(); }}>
-            <h2>Scenario chat · {clock(second)}</h2>
-            <textarea aria-label="Ask what if" rows={3} placeholder="What if our jungler goes mid instead?"
-              value={question} onChange={(e) => setQuestion(e.target.value)}
-              onFocus={() => { if (player.playing) player.toggle(); }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  create();
-                }
-              }} />
-            <button disabled={!question.trim()}>Create from message</button>
-            <small>Only your message goes to OpenRouter.</small>
-          </form>}
+          {replay && <ReplayChat clip={replay} now={second} scene={{ from: start, to: start + scene.seconds }}
+            log={conversation} pause={() => { if (player.playing) player.toggle(); }}
+            seek={(time) => player.seek(time - start)}
+            order={(text, intent, at) => {
+              if (player.playing) player.toggle();
+              const plan = revise(replay, newPlan(), intent, null);
+              project(replay, at, plan);
+              setOpening({ text, plan });
+              setFrozen(at);
+            }} />}
           {replay && (layers.feed || layers.objectives) && (
             <section className="recording">
               <h2>Original replay <time>{clock(second)}</time></h2>
