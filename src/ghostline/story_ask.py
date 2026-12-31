@@ -42,11 +42,15 @@ right, so our side of anything has the smaller u + v. Places as (u, v):
 taken is what a team took, destroyed or killed. by is us, them, either (someone did, it doesn't matter who) or \
 neither (nobody did). For a kill, by is the team that got it, so "we lose someone" is a kill by them. neither is only \
 for a coach who says nobody did. count is at least how many, usually 1. "Win the fight" is at least 2 kills by us, with a lot of fighting. \
-near is where, only for kills, towers and inhibitors, and only when the description gives a place. Otherwise null. \
+near is where, only for kills, towers, plates and inhibitors, and only when the description gives a place. Otherwise null. \
 needed is true for what the coach says happened. It is false for what would only fit well: "we collapse on them" may \
 have a kill that isn't needed. In a step with drawings, taken happens during them. In a step without, taken is the \
 step itself, in any order. grub is Voidgrubs, atakhan is Atakhan, tower is a turret. elder is \
-Elder dragon only, and dragon is any dragon, Elder too.
+Elder dragon only, and dragon is any dragon, Elder too. plate is one recorded turret plate break.
+"Take two plates" needs plate, count 2, needed true. "Stay bot for plates" asks for drawn bot turret pressure,
+not a required plate break. What-if wording describes the alternative play to search; ignore that framing.
+Questions about the outcome ("how much gold did they get?") are not requirements; put them in ignored.
+Never infer a requested result from a question about what happened afterwards.
 
 fighting says how much the teams hurt each other near a place during the step. The search estimates the damage both \
 teams took there and ranks by it. amount is "a lot" or "little", and near is where. Use it only in a step with drawings \

@@ -96,6 +96,10 @@ class Stories:
             for i, kind in enumerate(gamestate.TAKEN) for side in (0, 1)
         }  # fmt: skip
         self.taken = {(kind, side): states.taken[:, i, side] for i, kind in enumerate(gamestate.TAKEN) for side in (0, 1)}
+        for side in (0, 1):
+            plates = places.filter(pl.col("kind") == "plate", pl.col("side") == side)["row"].to_numpy() if places is not None else np.zeros(0, np.int64)
+            self.takes["plate", side] = np.sort(plates)
+            self.taken["plate", side] = np.cumsum(np.bincount(plates, minlength=len(states.second)))
         for side in (0, 1):  # Elder is counted with the dragons, so pick it out
             rows = self.takes["dragon", side]
             rows = rows[states.elders[rows, side] > np.where(states.second[rows] > 0, states.elders[rows - 1, side], 0)]
@@ -107,7 +111,7 @@ class Stories:
         """[steps, 10, 2] where everyone was every STEP seconds, on a line between two sightings."""
         return damage.places(self.timeline, self.states.alive[:, 0] != gamestate.UNKNOWN)[0]
 
-    def find(self, story: Story, ranker, k: int | None = None, split: str | tuple[str, ...] | None = None) -> list[Found]:
+    def find(self, story: Story, ranker, k: int | None = None, split: str | tuple[str, ...] | None = None, *, exclude_game: str | None = None) -> list[Found]:
         """The plays with the right facts, best fit first. k stops early. split keeps to those games, by one name or several."""
         steps, nobody = [], []
         for step in tidy(story):
@@ -121,6 +125,8 @@ class Stories:
         if any(s.fighting for s in steps) and self.hurt is None:
             raise ValueError("How much players hurt each other hasn't been worked out here yet. Run ghostline damage.")
         games = self._games(steps, split)
+        if exclude_game is not None:
+            games = games[self.games["game_id"].to_numpy()[games] != exclude_game]
         return _Search(self, games).find(steps, nobody, story, ranker, k) if len(games) else []
 
     def _games(self, steps: list[Step], split: str | tuple[str, ...] | None) -> np.ndarray:
@@ -294,7 +300,7 @@ class _Search:
         there = self.stories.places.filter(pl.col("kind") == t.kind, pl.col("side").is_in(self._sides(t.by, view))).sort("row")
         rows, inside = self._here(there["row"].to_numpy())
         there = there.filter(inside)
-        away = np.hypot(there["u"].to_numpy() - u, there["v"].to_numpy() - v)
+        away = np.nan_to_num(np.hypot(there["u"].to_numpy() - u, there["v"].to_numpy() - v), nan=np.inf)
         worth = np.append(np.clip(1 - away / config.load()["story"]["near_reach"], 0, 1), 0).astype(np.float32)
         a = np.searchsorted(rows, np.maximum(first, self.offset), "left")
         b = np.searchsorted(rows, np.minimum(until, self.states.last), "right")
@@ -458,12 +464,12 @@ def load_places(n: int | str | None, games: pl.DataFrame) -> pl.DataFrame | None
     # A building's id starts with the side that loses it.
     lost = pl.when(pl.col("kind") == "kill").then("lost").otherwise(pl.col("target_id").str.split("-").list.first())
     return (
-        pl.scan_parquet(clean / "events.parquet").filter(pl.col("kind").is_in(PLACED), pl.col("u").is_not_null())
+        pl.scan_parquet(clean / "events.parquet").filter(pl.col("kind").is_in(PLACED), (pl.col("u").is_not_null() | (pl.col("kind") == "plate")))
         .join(games.lazy().select("game_id", "offset", "duration_s"), on="game_id")
         .filter(pl.col("clock_s").is_between(0, pl.col("duration_s")))
         .join(people, on=["game_id", "target_id"], how="left")
         .select("kind", "u", "v", name=pl.col("target_id").replace_strict(BUILDINGS, default=""), row=pl.col("offset") + pl.col("clock_s"), side=(lost == "blue").cast(pl.Int64))
-        .drop_nulls().sort("row").collect()
+        .drop_nulls(subset=["kind", "row", "side"]).sort("row").collect()
     )  # fmt: skip
 
 

@@ -224,3 +224,14 @@ clip_lead_s = 15      # shown before and after the play, to see how it came abou
 max_tokens = 12000    # thinking and answer together. Drawings take more room than a query
 timeout_s = 90
 review_top = 3        # results of each ranking to mark by eye, for each sentence
+
+
+[search_from_here]
+candidates = 100
+anchor_back_s = 10
+position_age_s = 5
+minimum_roles = 4
+minimum_action_fit = 0.25
+position_scale = 0.2
+gold_scale = 5000
+time_scale_s = 300

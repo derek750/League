@@ -13,7 +13,7 @@ from ghostline import art, demo
 from ghostline.api.finder import Finder, Method
 from ghostline.api.library import Library, UnknownGame, empty_map
 from ghostline.api.scenes import SceneStore, UnknownScene
-from ghostline.api.schemas import Answer, Building, Clip, GameSummary, Moment, Scene, SceneDraft, SceneSummary
+from ghostline.api.schemas import SearchFromHereAnswer, SearchFromHereRequest, Answer, Building, Clip, GameSummary, Moment, Scene, SceneDraft, SceneSummary
 from ghostline import ask as planner
 from ghostline.ask import AskError
 from ghostline.windows import folder
@@ -138,6 +138,15 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
             raise HTTPException(409, "That search needs a trained encoder, and there isn't one here")
         try:
             return finder.find(request.scene, method, request.k, other_games=request.other_games)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @app.post("/api/search-from-here")
+    def search_from_here(request: SearchFromHereRequest) -> SearchFromHereAnswer:
+        try:
+            return finder.from_here(request)
+        except AskError as error:
+            raise HTTPException(error.status, str(error)) from error
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 

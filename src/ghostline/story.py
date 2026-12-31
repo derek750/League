@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ghostline import sketch as sk
 from ghostline.plays import TAKES as ANY_TAKES, PLAYER, Condition, _asked, _situation
 
-TAKES = ANY_TAKES | {"elder": "took Elder dragon"}
+TAKES = ANY_TAKES | {"elder": "took Elder dragon", "plate": "broke a turret plate"}
 SHORTEST, LONGEST = 5, 30  # seconds one drawing may last. The encoder reads 30 s at a time
 # Places in the frame of every drawing, with us starting bottom left. Hand-written, not from the data.
 PLACES = {
@@ -54,10 +54,10 @@ class Drawing(_Strict):
 class Take(_Strict):
     """Something taken, destroyed or killed."""
 
-    kind: Literal["dragon", "elder", "baron", "herald", "grub", "atakhan", "tower", "inhibitor", "kill"]
+    kind: Literal["dragon", "elder", "baron", "herald", "grub", "atakhan", "tower", "inhibitor", "kill", "plate"]
     by: Literal["us", "them", "either", "neither"] = Field(description="Who took it or got the kill. neither means nobody did")
     count: int = Field(description="At least this many")
-    near: Point | None = Field(description="Where, for a kill, tower or inhibitor, if the coach says. Closer ranks higher")
+    near: Point | None = Field(description="Where, for a kill, tower, plate or inhibitor, if the coach says. Closer ranks higher")
     needed: bool = Field(description="True if a play without it is wrong. False if it only makes a play fit better")
 
 
@@ -139,7 +139,7 @@ def tidy(story: Story) -> list[Step]:
             if t.count < 1:
                 raise ValueError(f"How many times someone {TAKES[t.kind]} must be 1 or more")
             if t.near and t.kind not in PLACED:
-                raise ValueError("Only kills, towers and inhibitors can be asked for near a place")
+                raise ValueError("Only kills, towers, plates and inhibitors can be asked for near a place")
         if step.fighting and not step.drawings and all(t.by == "neither" for t in step.taken):
             raise ValueError("Fighting needs a drawing of it, or something that was taken around it")
         for t in step.timers:
@@ -157,7 +157,7 @@ def tidy(story: Story) -> list[Step]:
     return story.steps
 
 
-PLACED = ("kill", "tower", "inhibitor")  # the feed gives these a position
+PLACED = ("kill", "tower", "inhibitor", "plate")  # the feed gives these a position
 
 
 def only_nobody(step: Step) -> bool:

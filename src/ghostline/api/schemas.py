@@ -275,3 +275,49 @@ class Answer(BaseModel):
     possible: list[Moment] = Field(description="Too few positions to confirm what a team did")
     total_matches: int
     total_possible: int
+
+
+class SearchPin(BaseModel):
+    u: float = Unit
+    v: float = Unit
+
+
+class SearchFromHereRequest(BaseModel):
+    game_id: str
+    decision_second: int = Field(ge=0)
+    view: Literal[0, 1] = 0
+    text: str = Field(min_length=1, max_length=300)
+    pin: SearchPin | None = Field(None, description="Real map coordinates, blue bottom-left")
+    lead_s: int = Field(10, ge=0, le=30)
+    after_s: int = Field(60, ge=1, le=90)
+    k: int = Field(10, ge=1, le=50)
+
+
+class StartingFact(BaseModel):
+    feature: str
+    fit: float | None
+    coverage: float
+    detail: str
+
+
+class ContextMatch(BaseModel):
+    replay: Moment
+    decision_second: int
+    first_action_second: int
+    anchor_offset_s: int
+    duration_s: int
+    starting_fit: float
+    action_fit: float
+    coverage: float
+    facts: list[StartingFact]
+    differences: list[str]
+
+
+class SearchFromHereAnswer(BaseModel):
+    game_id: str
+    decision_second: int
+    view: Literal[0, 1]
+    understood: str
+    ignored: list[str]
+    matches: list[ContextMatch]
+    message: str | None = None
