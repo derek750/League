@@ -12,7 +12,7 @@ Read `docs/plan.md` for the phases and design decisions. All development documen
 
 The match data is licensed for this hackathon only. Breaking these rules can disqualify the team.
 
-- Never commit the data, anything derived from it, or trained weights. Write all of it to `artifacts/`.
+- Never commit the data, anything derived from it, or trained weights. Write all of it to `artifacts/`. Only `artifacts/assets/` is committed: it holds Riot's pictures and public numbers, so never write match data there.
 - Stage files by name, never with `git add -A`, and check `git diff --cached --name-only` before each commit.
 - Tests use made-up fixtures, never real excerpts.
 - Don't upload the data or derived tables anywhere.

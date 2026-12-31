@@ -475,3 +475,7 @@ live translation checks skipped.
 ## 31 December: results keep the drawn sides
 
 - The coach drew blue diving red and also got red diving blue. AI made a drawing find only moments with the same sides. Sentences still find both, because "we" doesn't say which side.
+
+## 31 December: the pictures come with the repo
+
+- The coach asked for Riot's pictures to be in the repo, so everyone gets the same look without a download. Only `artifacts/assets/` is shared. AI checked that it holds no match data; everything else in `artifacts/` stays ignored.

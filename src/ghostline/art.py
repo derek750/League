@@ -1,4 +1,6 @@
-"""Fetch Riot's map, champion, item and ultimate pictures, and their stats for the viewer. Optional, and never committed.
+"""Fetch Riot's map, champion, item and ultimate pictures, and their stats for the viewer.
+
+The repo already has a copy in `artifacts/assets`. Run this to update it after a new patch.
 
 They belong to Riot Games. Check Riot's fan content policy and the hackathon's rules before
 showing them to anyone. Without them the viewer draws plain shapes.

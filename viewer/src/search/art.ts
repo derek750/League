@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 export type Art = { icons: boolean; map: "render" | "riot" | "plain" };
-export const RENDER = "/art/rift.webp"; // a sharper map a developer can make. Most computers only have Riot's own
+export const RENDER = "/art/rift.webp"; // a sharper map than Riot's own
 
 const Context = createContext<Art>({ icons: false, map: "plain" });
 export const ArtProvider = Context.Provider;

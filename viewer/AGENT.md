@@ -32,7 +32,7 @@ uv run ghostline demo                              # made-up games, no dataset n
 uv run ghostline serve --demo                      # then open http://127.0.0.1:8000
 ```
 
-For real games run `clean` and `windows` first, then `serve` with no flag, or `serve --series 20`. `uv run ghostline art` fetches Riot's map, champion, ultimate and dragon pictures and the ultimates' base cooldowns (optional, see the asset rules below). Dragon icons come from CommunityDragon, a mirror of the game's files.
+For real games run `clean` and `windows` first, then `serve` with no flag, or `serve --series 20`. Riot's map, champion, ultimate and dragon pictures and the ultimates' base cooldowns come with the repo in `artifacts/assets/`. `uv run ghostline art` updates them after a new patch, all but the sharper map (`rift.webp`, `rift_small.webp`). Dragon icons come from CommunityDragon, a mirror of the game's files.
 
 To check the encoder, put the trained model at `artifacts/trials/16_wrong_lengths_long/model.pt`, then choose **Best** (simple search plus encoder) or **Simple** above the results in the replay viewer. The search page always uses the best one it has. A sample loaded with `--series` uses the same model. The vectors for every game take about 3.8 GB, so start with a sample on an 8 GB machine. The first start prepares them, which took 15 minutes on a Windows PC. Later starts take seconds. Only games from 15 March 2026 are unseen by the model.
 
@@ -214,7 +214,7 @@ Define request and response types once with Pydantic and generate the TypeScript
 - Scenes forked from real games, feedback and grades are derived data. Save them under `artifacts/viewer/`, never in git.
 - No analytics or error reporting that sends anything out. The one thing sent is a sentence typed into the search box, which goes from the server to OpenRouter. The browser never gets the key.
 - UI tests use made-up fixtures.
-- Champion icons and the map are Riot's. Don't commit them: fetch them into `artifacts/assets/`, and keep a plain fallback like `render.py`. Check Riot's fan content policy and the hackathon rules before using them, and show Riot's notice.
+- Champion icons and the map are Riot's. They are committed in `artifacts/assets/`. Keep a plain fallback like `render.py`, in case they have to come out. Check Riot's fan content policy and the hackathon rules before using them, and show Riot's notice.
 
 ## Phases
 

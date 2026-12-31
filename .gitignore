@@ -1,5 +1,5 @@
 # Licensed match data and anything derived from it. Must never be committed.
-artifacts/
+**/artifacts/*
 stl-hackathon-2026-grid-starter/
 *.zst
 *.jsonl
@@ -9,6 +9,10 @@ stl-hackathon-2026-grid-starter/
 *.pt
 *.npy
 *.safetensors
+
+# The one shared part of artifacts: Riot's pictures and public numbers. No match data in here.
+!/artifacts/assets/
+/artifacts/assets/rift_source/
 
 # Local settings
 .env
