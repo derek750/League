@@ -113,6 +113,22 @@ def test_only_the_instruction_leaves_the_viewer(client, monkeypatch):
     assert response.json()["orders"][0]["actors"] == ["mid", "jungle"]
 
 
+@pytest.mark.parametrize(("lane", "status"), [("mid", 200), (None, 422)])
+def test_scenario_inner_turret_requires_lane(client, monkeypatch, lane, status):
+    def interpret(request, form):
+        return form(
+            orders=[dict(side="unspecified", actors=["Example"], target="inner", lane=lane,
+                         delay=None, shift=None, hp=None)],
+            seconds=None, question=None, lookup=None,
+        )
+
+    monkeypatch.setattr("ghostline.ask.send", interpret)
+    response = client.post("/api/analyze/interpret", json={"text": "hit the inner turret"})
+    assert response.status_code == status
+    if lane is not None:
+        assert response.json()["orders"][0]["target"] == "inner"
+
+
 @pytest.mark.parametrize("seconds", [0, 91])
 def test_scenario_duration_bounds(client, monkeypatch, seconds):
     monkeypatch.setattr("ghostline.ask.send", lambda request, form: form(orders=[], seconds=seconds, question=None, lookup=None))

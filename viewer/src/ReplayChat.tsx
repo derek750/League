@@ -122,6 +122,8 @@ export function ReplayChat({ branchNote, host, clip, now, scene, log, pause, see
         {proposal && <div className="conversation-turn">
           <p className="coach-message">{proposal.text}</p>
           <p>{projection ? "Update the plan" : "Preview this change"} from {clock(proposal.at)}?</p>
+          {proposal.intent.orders.filter((step) => step.target === "inner" || step.target === "outer").map((step, i) =>
+            <small key={i}>{step.actors.join(", ") || "Previous players"} → {step.lane} {step.target} turret</small>)}
           <div className="chat-actions">
             <button className="main" onClick={confirm}>{projection ? "Update hypothetical" : "Create hypothetical"}</button>
             <button onClick={() => edit(proposal.text)}>Edit</button>

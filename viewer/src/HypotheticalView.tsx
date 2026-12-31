@@ -23,6 +23,7 @@ type Props = {
 type Turn = { text: string; plan: Plan };
 const destinations: [Instruction["target"], Instruction["lane"], string][] = [
   ["outer", "top", "Top outer"], ["outer", "mid", "Mid outer"], ["outer", "bot", "Bot outer"],
+  ["inner", "top", "Top inner"], ["inner", "mid", "Mid inner"], ["inner", "bot", "Bot inner"],
   ["dragon", null, "Dragon"], ["herald", null, "Herald"], ["baron", null, "Baron"],
   ["base", null, "Base"], ["hold", null, "Hold"], ["pin", null, "Map pin"],
 ];

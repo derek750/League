@@ -439,7 +439,7 @@ export interface components {
              * Target
              * @enum {string}
              */
-            target: "outer" | "herald" | "dragon" | "baron" | "lane" | "base" | "hold" | "pin" | "previous";
+            target: "outer" | "inner" | "herald" | "dragon" | "baron" | "lane" | "base" | "hold" | "pin" | "previous";
             /** Lane */
             lane: ("top" | "mid" | "bot") | null;
             /** Delay */

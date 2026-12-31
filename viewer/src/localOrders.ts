@@ -21,7 +21,10 @@ export function localOrders(clip: Clip, sentence: string): ScenarioIntent | null
     const time = body.match(/\s+(?:(?:after|in) )?(\d+)\s*(?:seconds?|s)(?: (earlier|later))?$/);
     if (time) body = body.slice(0, time.index);
     const change = time?.[2];
-    const parts = body.match(/^(.*?)\s+(?:(?:go(?:es)?|run(?:s)?|walk(?:s)?|rotate(?:s)?|move(?:s)?|push(?:es)?|attack(?:s)?|hit(?:s)?|take(?:s)?|do(?:es)?|to|leave(?:s)?)(?: to| for)?\s+)?(?:the )?(?:(top|mid|bot|bottom) )?(outer(?: tower| turret)?|plates?|top|mid|bot|bottom|dragon|drake|herald|baron|base|hold|holds|pin|map pin|leave|leaves)$/);
+    // Accept both "inner mid turret" and "mid inner turret".
+    body = body.replace(/\b(inner|outer) (top|mid|bot|bottom) (tower|turret)$/, "$2 $1 $3")
+      .replace(/\b(?:tier[ -]?2|t2) (tower|turret)$/, "inner $1");
+    const parts = body.match(/^(.*?)\s+(?:(?:go(?:es)?|run(?:s)?|walk(?:s)?|rotate(?:s)?|move(?:s)?|push(?:es)?|attack(?:s|ing)?|hit(?:s|ting)?|take(?:s)?|do(?:es)?|to|leave(?:s)?)(?: to| for)?\s+)?(?:the )?(?:(top|mid|bot|bottom) )?((?:outer|inner)(?: tower| turret)?|plates?|top|mid|bot|bottom|dragon|drake|herald|baron|base|hold|holds|pin|map pin|leave|leaves)$/);
     if (!parts) return null;
     const [, group, line, objective] = parts;
     const color = group.match(/^(red|blue|our|their|enemy) /)?.[1];
@@ -36,10 +39,10 @@ export function localOrders(clip: Clip, sentence: string): ScenarioIntent | null
       else if (/^(bot duo|bot lane)$/.test(name)) actors.push("bot", "support");
       else if (!/^(they|them|him|her|he|she)$/.test(name)) return null;
     }
-    const tower = /^(outer|plate)/.test(objective);
+    const tower = /^(outer|inner|plate)/.test(objective);
     const laneText = tower ? line : objective;
     const lane = laneText === "bottom" ? "bot" : laneText;
-    const target = tower ? "outer" : objective === "drake" ? "dragon" : objective === "map pin" ? "pin" :
+    const target = tower ? objective.startsWith("inner") ? "inner" : "outer" : objective === "drake" ? "dragon" : objective === "map pin" ? "pin" :
       objective === "holds" ? "hold" : /^leave/.test(objective) ? "previous" :
         ["top", "mid", "bot", "bottom"].includes(objective) ? "lane" : objective;
     if ((!!line && !tower) || (tower && !lane)) return null;

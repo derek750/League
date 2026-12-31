@@ -4,7 +4,7 @@ import { hudAt } from "./playback";
 
 export type Monster = "herald" | "dragon" | "baron";
 export type Fighter = { ad: number; ap: number; attackSpeed: number; moveSpeed: number; melee: boolean };
-export type Health = { tower?: boolean; oldPlates?: boolean; max: number; armor: number; mr: number; level?: number; thresholds: number[]; gold: number; xp: number };
+export type Health = { tower?: boolean; inner?: boolean; oldPlates?: boolean; max: number; armor: number; mr: number; level?: number; thresholds: number[]; gold: number; xp: number };
 
 // 26.1 changed both turret segments and monster growth. Keep coverage explicit.
 // See docs/simulation_agent.md for the sources and modeled effects.
@@ -30,6 +30,16 @@ export function outerAt(t: number, legacy = false, hp = 5000): Health {
     tower: true, max: 9000, armor: resistance, mr: resistance, thresholds: [8100, 6750, 4950, 2700, 0],
     gold: 120 - 10 * decay, xp: 0,
   };
+}
+
+// Inner turrets have their own thresholds and keep their base resistances.
+export function innerRulesFor(patch: string | null) {
+  const version = patch && patchName(patch).match(/^26\.([1-9])(?:\.|$)/);
+  return version ? { minor: Number(version[1]) } : null;
+}
+
+export function innerTurret(): Health {
+  return { tower: true, inner: true, max: 5000, armor: 60, mr: 60, thresholds: [4500, 3750, 2750, 1500, 0], gold: 120, xp: 0 };
 }
 
 export function monsterAt(kind: Monster, average: number): Health {
@@ -59,7 +69,7 @@ export function fighterAt(clip: Clip, slot: number, at: number): Fighter | null 
 
 export function autoDamage(who: Fighter, target: Health, bonus = 0) {
   const tower = !!target.tower;
-  const factor = target.oldPlates ? (who.melee ? 1 : 0.83) : who.melee && target.max === 9000 ? 1.2 : 1;
+  const factor = target.oldPlates ? (who.melee ? 1 : 0.83) : who.melee && (target.inner || target.max === 9000) ? 1.2 : 1;
   const raw = tower ? (who.ad + 0.6 * who.ap) * factor : who.ad;
   return raw * 100 / (100 + target.armor + bonus);
 }
@@ -81,7 +91,7 @@ export function attacks(target: Health, attackers: Attacker[], start: number, se
     const i = hits.indexOf(t);
     const { name, stats } = attackers[i];
     const tower = !!target.tower;
-    const strength = tower ? outerAt(start + t, minor === 0, hp) : target;
+    const strength = tower && !target.inner ? outerAt(start + t, minor === 0, hp) : target;
     const nearby = attackers.filter((a) => a.arrive <= t).length;
     const stack = minor === 0 ? 25 * (nearby - 1) : minor < 3 ? 20 * nearby : 30 + 5 * (nearby - 1);
     const extra = strength.thresholds.length ? buffs.filter((until) => t < until).length * stack : 0;

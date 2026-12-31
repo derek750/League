@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Clip } from "./api";
+import { dispatch } from "./replayPlanner";
 import { freeze, newPlan, project, revise, type Instruction } from "./hypothetical";
 import { attacks, autoDamage, fighterAt, monsterAt, outerAt, rulesFor } from "./objectiveStats";
 
@@ -147,4 +148,28 @@ test("branches reuse recent sightings without reading future positions or crossi
   track.respawns = [];
   clip.end = 906;
   expect(project(clip, 906, plan).unplaced).toEqual([0]);
+});
+
+test("a mid inner order targets the surviving turret with its own defenses and plate rewards", async () => {
+  const clip = fixture();
+  clip.game.patch = "16.9";
+  clip.stats_patch = "16.9";
+  clip.players[0].champion = "Yunara";
+  clip.buildings = [
+    { ...clip.buildings[0], id: "red-tower-mid-outer", down: [{ start: 900, end: null }], u: 0.81 },
+    { ...clip.buildings[0], id: "red-tower-mid-inner", u: 0.85 },
+  ];
+  // The earlier plate was on the nearby outer and must not reduce inner HP.
+  clip.events = [{ ...clip.events[1], t: 899, u: 0.81 }];
+  const m = { clip, now: 901, scene: { from: 901, to: 902 } };
+  const response = await dispatch("yunara hitting inner mid turret", m);
+  if (response.type !== "plan") throw new Error("Expected a turret order");
+  expect(response.intent.orders[0]).toMatchObject({ actors: ["Yunara"], target: "inner", lane: "mid" });
+  const plan = revise(clip, newPlan(), response.intent, null);
+  const report = project(clip, 900, plan).reports[0];
+  expect(report).toMatchObject({ id: "red-tower-mid-inner", opening: 5000 });
+  expect(report.events[0].damage).toBeCloseTo(62.5);
+  expect(report.events.find((h) => h.plate)?.gold).toBe(120);
+  clip.buildings[1].down.push({ start: 900, end: null });
+  expect(() => project(clip, 900, plan)).toThrow("red mid inner turret is unavailable");
 });

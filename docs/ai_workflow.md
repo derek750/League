@@ -467,3 +467,5 @@ live translation checks skipped.
 - Tested recorded income, missing sightings, follow-ups, play comparisons and preview questions on fictional fixtures. Mocked the remote interpreter and checked that lookups cannot edit orders.
 
 - Moved replay chat to the left Analyze panel. A missing position now prompts for placement on the hypothetical map when a recent live sighting is unavailable. Tested gaps, life changes and manual starts using invented tracks.
+
+- Added inner turrets as explicit targets after a mid-inner request resolved to the outer turret. Verified the request and forecast on an invented clip with the outer turret already down.

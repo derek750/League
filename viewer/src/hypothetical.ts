@@ -3,7 +3,7 @@ import type { Clip, Scene, ScenePlayer } from "./api";
 import { mirrorSpot } from "./map/terrain";
 import { hudAt, isDown, OBSERVED, type Spot } from "./playback";
 import { asBlue, emptyScene } from "./scene";
-import { attacks, fighterAt, monsterAt, outerAt, rulesFor, type Attacker, type Health } from "./objectiveStats";
+import { attacks, fighterAt, innerRulesFor, innerTurret, monsterAt, outerAt, rulesFor, type Attacker, type Health } from "./objectiveStats";
 
 export type Instruction = components["schemas"]["Instruction"];
 type Intent = components["schemas"]["ScenarioIntent"];
@@ -92,7 +92,7 @@ export function freeze(clip: Clip, at: number, starts: ReadonlyMap<number, Spot>
   };
 }
 
-type Target = Spot & { name: string; stats?: Health; hp?: number; note?: string; id?: string };
+type Target = Spot & { name: string; stats?: Health; hp?: number; note?: string; id?: string; minor?: number };
 const lanes = { top: { u: 0.13, v: 0.87 }, mid: { u: 0.5, v: 0.5 }, bot: { u: 0.87, v: 0.13 } };
 const facing = (clip: Clip, spot: Spot) => clip.view === 1 ? mirrorSpot(spot) : spot;
 
@@ -104,19 +104,26 @@ function targetAt(clip: Clip, at: number, slot: number, step: Order): Target | n
   if (kind === "pin" && step.pin) return { ...step.pin, name: "map pin" };
   if (kind === "base") return { name: "base", ...(team === "us" ? { u: 0.06, v: 0.06 } : { u: 0.94, v: 0.94 }) };
   if (kind === "lane" && step.lane) return { name: step.lane + " lane", ...facing(clip, lanes[step.lane]) };
-  if (kind === "outer") {
+  if (kind === "outer" || kind === "inner") {
     const side = clip[team].side === "blue" ? "red" : "blue";
-    const tower = clip.buildings.find((b) => b.id === side + "-tower-" + step.lane + "-outer");
-    if (!tower || isDown(tower.down, at)) throw new Error(side + " " + step.lane + " outer is unavailable here.");
-    const name = side + " " + step.lane + " outer";
+    const tower = clip.buildings.find((b) => b.id === side + "-tower-" + step.lane + "-" + kind);
+    if (!tower || isDown(tower.down, at)) throw new Error(side + " " + step.lane + " " + kind + " turret is unavailable here.");
+    const name = side + " " + step.lane + " " + kind;
     const spot = { name, id: tower.id, u: tower.u, v: tower.v };
-    if (!rules) return spot;
-    // Use prior plate events only. The feed doesn't report chip damage between breaks.
-    const lost = clip.events.filter((e) => e.kind === "plate" && e.t <= at && e.u != null && e.v != null &&
-      Math.hypot(e.u - tower.u, e.v - tower.v) < 0.06).length;
-    const stats = outerAt(at, rules.minor === 0, 5000 - lost * 1000);
+    const turretRules = kind === "inner" ? innerRulesFor(clip.game.patch) : rules;
+    if (!turretRules) return spot;
+    // Match a reported plate to its nearest turret. The feed lacks chip damage between breaks.
+    const lost = clip.events.filter((e) => {
+      if (e.kind !== "plate" || e.t > at || e.u == null || e.v == null) return false;
+      const { u, v } = e;
+      const distance = Math.hypot(u - tower.u, v - tower.v);
+      return distance < 0.06 && !clip.buildings.some((b) =>
+        b.id.includes("-tower-") && b.id !== tower.id && !isDown(b.down, e.t) &&
+        Math.hypot(u - b.u, v - b.v) < distance);
+    }).length;
+    const stats = kind === "inner" ? innerTurret() : outerAt(at, turretRules.minor === 0, 5000 - lost * 1000);
     if (lost >= 5 && stats.thresholds.length) throw new Error("All five plates have been taken.");
-    return { ...spot, stats, hp: lost && stats.thresholds.length ? stats.thresholds[lost - 1] : stats.max, note: !stats.thresholds.length ? "Plates expired at 14:00 · full HP assumed" : lost + " located breaks · HP estimated at segment start" };
+    return { ...spot, stats, minor: turretRules.minor, hp: lost && stats.thresholds.length ? stats.thresholds[lost - 1] : stats.max, note: !stats.thresholds.length ? "Plates expired at 14:00 · full HP assumed" : lost + " located breaks · HP estimated at segment start" };
   }
   if (kind !== "herald" && kind !== "dragon" && kind !== "baron") throw new Error("Choose a destination.");
   const name = { herald: "Herald", dragon: "Dragon", baron: "Baron" }[kind];
@@ -133,7 +140,7 @@ function targetAt(clip: Clip, at: number, slot: number, step: Order): Target | n
   const levels = hudAt(clip.hud, timer.spawns).players.map((p) => p.level);
   const average = levels.reduce((sum, level) => sum + level, 0) / levels.length;
   const stats = monsterAt(kind, average);
-  return { name, ...pit, stats, hp: stats.max, note: "Estimated level " + stats.level + " at spawn · full HP assumed" };
+  return { name, ...pit, stats, minor: rules.minor, hp: stats.max, note: "Estimated level " + stats.level + " at spawn · full HP assumed" };
 }
 
 export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap<number, Spot>) {
@@ -142,7 +149,6 @@ export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap
   const warnings = new Set<string>();
   const contested = new Set<string>();
   const lines: string[] = [];
-  const rules = rulesFor(clip.game.patch);
   const players = snapshot.players.map((player) => {
     const slot = Number(player.id);
     const order = plan.orders.get(slot);
@@ -157,7 +163,7 @@ export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap
       lines.push(player.champion + " · hold");
       return player;
     }
-    if (!target.stats && ["herald", "dragon", "baron"].includes(order.target)) warnings.add(target.name + " stats unavailable for this version. Movement only.");
+    if (!target.stats && (target.id || ["herald", "dragon", "baron"].includes(order.target))) warnings.add(target.name + " stats unavailable for this version. Movement only.");
     const name = player.champion || player.role || player.id;
     const stats = fighterAt(clip, slot, at);
     const delay = order.delay ?? 0;
@@ -192,7 +198,6 @@ export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap
   const unplaced = [...plan.orders.keys()].filter((slot) => !players.some((p) => p.id === String(slot)));
   // An absent attacker could change the payout or contest an objective.
   if (unplaced.length) groups.clear();
-  if (!rules) warnings.add("Objective stats unavailable for this patch. Movement only.");
   if (clip.stats_patch && clip.game.patch && clip.stats_patch.split(".").slice(0, 2).join(".") !== clip.game.patch.split(".").slice(0, 2).join(".")) {
     warnings.add("Champion estimates use a different data patch. See stats version below.");
   }
@@ -205,10 +210,10 @@ export function project(clip: Clip, at: number, plan: Plan, starts?: ReadonlyMap
     const hp = override ?? target.hp!;
     if (target.id && hp > target.hp!) throw new Error("Starting HP would restore a recorded plate. Choose " + target.hp + " HP or less.");
     if (hp > health.max) throw new Error(target.name + " has only " + health.max + " maximum HP.");
-    if (target.id && rules!.minor === 0) Object.assign(health, outerAt(at, true, hp));
+    if (health.tower && !health.inner && target.minor === 0) Object.assign(health, outerAt(at, true, hp));
     const duration = target.name === "Herald" ? Math.min(plan.seconds, 1185 - at) : plan.seconds;
     if (duration < plan.seconds) warnings.add("Herald damage stops at the assumed 19:45 despawn.");
-    const result = attacks(health, missing ? [] : attackers, at, duration, hp, rules!.minor);
+    const result = attacks(health, missing ? [] : attackers, at, duration, hp, target.minor!);
     return { ...result, id: target.id, missing, name: target.name, health, team, note: override ? "Coach starting HP" : target.note };
   });
   const scene: Scene = { ...snapshot, players, seconds: plan.seconds };

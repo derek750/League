@@ -44,7 +44,7 @@ class AskRequest(BaseModel):
 class Instruction(BaseModel, extra="forbid"):
     side: Literal["blue", "red", "us", "them", "previous", "unspecified"]
     actors: list[str]
-    target: Literal["outer", "herald", "dragon", "baron", "lane", "base", "hold", "pin", "previous"]
+    target: Literal["outer", "inner", "herald", "dragon", "baron", "lane", "base", "hold", "pin", "previous"]
     lane: Literal["top", "mid", "bot"] | None
     delay: int | None
     shift: int | None
@@ -90,7 +90,9 @@ Bot duo means bot and support. All means all five. For sides use explicit blue/r
 them for opponents, unspecified for a champion without a side, previous for pronouns in edits.
 Use an empty actors list to reuse previous actors in a follow-up. Never assume a team for an ambiguous role.
 Target outer means attack the opposing outer turret (plates, push tower); lane is just move to lane.
-Set lane on lane and outer only. Other targets are move to or attack Herald, dragon or Baron,
+Inner means attack the opposing inner turret (the tier-two turret). Keep explicit turret tiers.
+Never substitute outer for inner. If the requested turret tier is unsupported, clarify.
+Set lane on lane, inner and outer only. Other targets are move to or attack Herald, dragon or Baron,
 return to own base, hold still, the coach's pin or previous for editing an order.
 delay is departure seconds from the frozen moment. shift is a relative edit, earlier negative.
 hp is an explicit starting objective HP override. seconds is total duration. Use null for missing numbers.
@@ -162,7 +164,7 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
         if len(order.orders) > 10:
             raise HTTPException(422, "Give at most ten orders per message.")
         for step in order.orders:
-            if (step.target in ("outer", "lane")) != (step.lane is not None):
+            if (step.target in ("outer", "inner", "lane")) != (step.lane is not None):
                 raise HTTPException(422, "Choose top, mid or bot for a lane order.")
             if step.delay is not None and not 0 <= step.delay <= 90:
                 raise HTTPException(422, "Choose a departure within 90 seconds.")
