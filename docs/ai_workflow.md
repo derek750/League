@@ -466,3 +466,8 @@ live translation checks skipped.
 - AI checked it in a browser on a sample and then on all 1,697 games. The first drawing search took about 2 s and later ones under 1 s.
 - There was no OpenRouter key on this machine, so AI tested sentences with the team's hand-written stories in place of the language model. The real model still needs a try.
 - `docs/ui_draft.html` stays as a record of the draft. Its games are made up.
+
+## 31 December: the map is never flipped
+
+- The coach said the map doesn't look right when results are flipped to match the drawing. AI removed it. Every result now shows the real map, and the drawing is turned instead when red side made the play, as in the replay viewer.
+- "Find similar" keeps the real sides too, so a play by red side becomes a drawing for red side.
