@@ -454,3 +454,5 @@ live translation checks skipped.
 ## Replay objective and camp timers
 
 - The coach wanted pit markers to show live objectives. Added Dragon, Herald and Baron icons while they are up and countdowns on the recorded kill second. The shared top pit switches to Baron's first countdown after Herald is taken.
+
+- Replaced manual camp marks with estimated Blue Buff, Red Buff and Gromp timers. A nearby gold increase is checked against the camp bounty, passive income, position coverage and other recorded payouts. Recording gaps preserve existing countdowns and never start a new estimate. [Riot’s jungle quest rewards](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) · [Blue Sentinel](https://wiki.leagueoflegends.com/en-us/Blue_Sentinel) · [Red Brambleback](https://wiki.leagueoflegends.com/en-us/Red_Brambleback) · [Gromp](https://wiki.leagueoflegends.com/en-us/Gromp)

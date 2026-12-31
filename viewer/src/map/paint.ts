@@ -210,11 +210,11 @@ function fog({ c, at, scale }: Pen, shown: Picture, walls: Walls): void {
 
 const CAMP_COLOUR: Partial<Record<CampState["kind"], string>> = { blue: "#6fb4ff", red: "#ff8a6b", scuttle: "#8fe0c0" };
 
-/** A countdown in a dark pill, in ink where the coach started it. With none to show, a small dot to click. */
+/** A countdown in a dark pill. Approximate times are marked with a tilde and yellow text. */
 function campMark(pen: Pen, camp: CampState): void {
   const { c, at, r } = pen;
   const [x, y] = at(camp.spot);
-  if (camp.left !== null) return pill(pen, clock(camp.left), x, y, camp.yours ? INK : undefined);
+  if (camp.left !== null) return pill(pen, (camp.estimated ? "~" : "") + clock(camp.left), x, y, camp.estimated ? INK : undefined);
   c.beginPath();
   c.arc(x, y, r * 0.24, 0, 2 * Math.PI);
   c.fillStyle = CAMP_COLOUR[camp.kind] ?? "#e3d7a8";

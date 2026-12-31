@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Clip, Scene, Team } from "./api";
-import { campAt, type CampControls } from "./camps";
 import { ClipTeam } from "./hud/ClipTeam";
 import { Feed } from "./hud/Feed";
 import { Timeline } from "./hud/Timeline";
@@ -10,13 +9,13 @@ import { usePlayer } from "./hud/usePlayer";
 import type { Layers } from "./map/layers";
 import { MapView } from "./map/MapView";
 import { clipPicture } from "./map/picture";
-import { hudAt, type Spot } from "./playback";
+import { hudAt } from "./playback";
 import { useKeys } from "./useKeys";
 
 /** The part of a game being watched, or null for all of it. */
 export type Range = { start: number; end: number } | null;
 
-type Props = CampControls & {
+type Props = {
   clip: Clip; range: Range; layers: Layers; art: boolean; active: boolean; onAnalyze: (t: number, range: Range) => void;
   /** The scene that found this moment, to draw over it. */
   compare: Scene | null;
@@ -25,7 +24,7 @@ type Props = CampControls & {
   controls: ReactNode;
 };
 
-export function ClipView({ clip, range, layers, art, compare, vision, controls, active, onAnalyze, cleared, onCamp }: Props) {
+export function ClipView({ clip, range, layers, art, compare, vision, controls, active, onAnalyze }: Props) {
   const [whole, setWhole] = useState(false);
   const part = whole || !range ? clip : range;
   const player = usePlayer(part.start, part.end);
@@ -50,15 +49,11 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
     () => {
       // The comparison starts at the matched moment even in whole-game playback.
       const overlay = compare && { scene: compare, start: range?.start ?? clip.start };
-      return clipPicture(clip, player.t, layers, hidden, overlay, vision, cleared);
+      return clipPicture(clip, player.t, layers, hidden, overlay, vision);
     },
-    [clip, player.t, layers, hidden, compare, range, vision, cleared],
+    [clip, player.t, layers, hidden, compare, range, vision],
   );
   if (!active) return null;
-  const onTap = (at: Spot, reach: number) => {
-    const camp = campAt(picture.camps, at, reach);
-    if (camp) onCamp(clip, player.t, camp);
-  };
   const onHide = (slots: string[], hide: boolean) =>
     setHidden((old) => new Set(hide ? [...old, ...slots] : [...old].filter((s) => !slots.includes(s))));
   const team = { clip, hud, second, hidden, onHide, art };
@@ -70,7 +65,7 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
         <aside>
           <ClipTeam {...team} team="us" />
         </aside>
-        <MapView picture={picture} art={art} panning={false} cursor="default" onTap={onTap} />
+        <MapView picture={picture} art={art} panning={false} cursor="default" />
         <aside>
           <ClipTeam {...team} team="them" />
           {layers.objectives && <Timers clip={clip} second={second} />}

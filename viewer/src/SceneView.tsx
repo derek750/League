@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Building, Clip, Mark, Scene, Team } from "./api";
-import { campAt, type CampControls } from "./camps";
 import { Feed } from "./hud/Feed";
 import { Timers } from "./hud/Timers";
 import { Timeline } from "./hud/Timeline";
@@ -8,12 +7,12 @@ import { usePlayer } from "./hud/usePlayer";
 import type { Layers } from "./map/layers";
 import { MapView, type Gesture } from "./map/MapView";
 import { scenePicture } from "./map/picture";
-import { clock, type Spot } from "./playback";
+import { clock } from "./playback";
 import { addMark } from "./scene";
 import { SceneTeam } from "./SceneTeam";
 import { useKeys } from "./useKeys";
 
-type Props = CampControls & {
+type Props = {
   source: Clip | null; showDrawings: () => void;
   scene: Scene; buildings: Building[]; layers: Layers; art: boolean; vision: Team | null; controls: ReactNode;
   canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void;
@@ -21,7 +20,7 @@ type Props = CampControls & {
   change: (scene: Scene, again?: boolean) => void;
 };
 
-export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
+export function SceneView({ scene, source, showDrawings, buildings, layers, art, vision, controls, change, canUndo, canRedo, onUndo, onRedo }: Props) {
   const player = usePlayer(0, scene.seconds);
   const [drawing, setDrawing] = useState(true);
   const stroke = useRef<{ before: Scene; points: Mark["points"] } | null>(null);
@@ -40,13 +39,9 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
   const second = Math.floor(gameTime);
   const replay = source && gameTime <= source.end ? source : null;
   const picture = useMemo(
-    () => scenePicture(scene, buildings, player.t, layers, vision, source, cleared),
-    [scene, buildings, player.t, layers, vision, source, cleared],
+    () => scenePicture(scene, buildings, player.t, layers, vision, source),
+    [scene, buildings, player.t, layers, vision, source],
   );
-  const tapCamp = (spot: Spot, reach: number) => {
-    const camp = campAt(picture.camps, spot, reach);
-    if (camp && replay) onCamp(replay, gameTime, camp);
-  };
 
   const onGesture = (g: Gesture) => {
     if (g.start) {
@@ -59,11 +54,7 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
     if (g.end) stroke.current = null;
     const { points, before } = current;
     const [u, v] = points[points.length - 1];
-    // A tap still reaches camps without leaving a stray dot.
-    if (Math.hypot(g.spot.u - u, g.spot.v - v) < g.reach / 8) {
-      if (g.end && points.length === 1) tapCamp(g.spot, g.reach);
-      return;
-    }
+    if (Math.hypot(g.spot.u - u, g.spot.v - v) < g.reach / 8) return;
     points.push([g.spot.u, g.spot.v]);
     change(addMark(before, { kind: "ink", points: [...points], text: "", start: player.t, end: null }), points.length > 2);
   };
@@ -89,7 +80,7 @@ export function SceneView({ scene, source, showDrawings, cleared, onCamp, buildi
           <SceneTeam scene={scene} team="us" change={change} />
           <SceneTeam scene={scene} team="them" change={change} />
         </aside>
-        <MapView picture={picture} art={art} panning={!drawing || !layers.marks} cursor="crosshair" onGesture={onGesture} onTap={tapCamp} />
+        <MapView picture={picture} art={art} panning={!drawing || !layers.marks} cursor="crosshair" onGesture={onGesture} />
         <aside>
           {replay && (layers.feed || layers.objectives) && (
             <section className="recording">
