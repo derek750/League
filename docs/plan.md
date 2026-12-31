@@ -66,19 +66,19 @@ Not built yet. It comes with the UI, after Phase 3.
 Coaches can mark any result as wrong or right, the same judgement as in the blind grading. For now the marks are only kept as data. Nothing retrains automatically.
 
 **What the coach sees**
-- Two buttons on every result: **Not this** and **Good match**. One tap, no form.
+- Two buttons on every result: **Good match** and **Bad match**. One tap, no form.
 - Marking is always optional. A coach who never taps gets the same search.
-- "Not this" removes the result straight away and shows the next one, so flagging helps the coach there and then.
+- "Bad match" removes the result straight away and shows the next one, so flagging helps the coach there and then.
 - A mark can be undone.
 
 **What is saved:** the sketch, the moment shown, its place in the list, the search version, the mark and the team. An unmarked result counts as unknown, never as correct.
 
 **What a mark does for now**
 - It is saved as data, and nothing else reads it.
-- "Not this" also hides that moment for that sketch. The model and the ranking of every other search stay the same.
+- "Bad match" also hides that moment for that sketch. The model and the ranking of every other search stay the same.
 
 **Retraining is a separate step that a person chooses to run.** No schedule or number of marks starts it. If we do retrain:
-- "Not this" marks are real near misses, checked by a person. In the encoder trials we could only guess at those.
+- "Bad match" marks are real near misses, checked by a person. In the encoder trials we could only guess at those.
 - Compare the new version with the old one on marks kept out of training and on simulated sketches. A person decides whether to switch, and the old version is kept.
 - Use many marks, not a few. In a study of football scenes, people repeated their own similarity judgements only about half the time.
 
