@@ -597,3 +597,8 @@ live translation checks skipped.
 - Used the library search and filter pattern in [Hudl](https://www.hudl.com/support/club-volleyball/guides/navigate-your-video) and the date and duration columns in [Games of Legends](https://gol.gg/tournament/list/). Compared a full-width draft list with a split lineup preview using invented games. Implemented the list for direct replay access.
 - Added a local catalog endpoint with role-ordered picks. The dashboard filters the complete index and renders 40 rows at a time. Whole games reuse the focused replay viewer. Play, result ranges and analysis links retain their existing behavior.
 - Verified the browser flow on demo games, including responsive widths from 320 to 1440 pixels, winner visibility, filtering, returning from a full replay and opening Analyze. Viewer tests passed (116), Python tests passed (524, 49 skipped) and production build succeeded.
+
+## Refine the Games match list
+
+- Chose the full-width draft list. Fixed each role to its own column with sticky role icons, moved team names outside the two drafts, and highlighted matching players and champions. Kept Play and replay styling unchanged.
+- Checked alignment and horizontal overflow on all 45 local games at 13 viewport widths from 320 to 1680 pixels. Demo browser checks covered matching picks, spoiler controls, replay navigation and Analyze. All 116 viewer tests and the production build passed.
