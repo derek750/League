@@ -153,11 +153,11 @@ describe("what happened", () => {
 });
 
 describe("the pits", () => {
-  const countdowns = [["dragon", 300], ["grub", 360], ["herald", 960], ["baron", 1500]].map(([kind, spawns]) => ({ kind, start: 0, spawns })) as Clip["countdowns"];
+  const countdowns = [["dragon", 300], ["grub", 360], ["herald", 960], ["baron", 1500]].map(([kind, spawns]) => ({ kind, start: 0, spawns, ends: kind === "herald" ? 1000 : null })) as Clip["countdowns"];
   const at = (t: number, us = {}) => pitAt(clipOf([], { countdowns, hud: [hud(us)] as unknown as Clip["hud"] }), "baron", t);
   test("show what is there, or what comes next once it is taken", () => {
     expect(at(300)).toEqual({ kind: "grubs", left: 60 });
-    expect(at(400)).toEqual({ kind: "grubs", left: 0 });
+    expect(at(400)).toEqual({ kind: "herald", left: 560 });
     expect(at(700, { grubs: 3 })).toEqual({ kind: "herald", left: 260 });
     expect(at(1000, { heralds: 1 })).toEqual({ kind: "baron", left: 500 });
     expect(at(1600)).toEqual({ kind: "baron", left: 0 });

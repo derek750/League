@@ -1,7 +1,6 @@
 /** The screen Ghostline opens with: draw or describe a play, and watch pro teams run it. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Answer, type Building, type Health, type Moment, type Scene } from "../api";
-import { toggleCamp, type Cleared } from "../camps";
 import { amend, begin, commit, undo } from "../history";
 import { emptyScene } from "../scene";
 import { ArtProvider, useFoundArt } from "./art";
@@ -38,7 +37,6 @@ export function SearchPage() {
   const [full, setFull] = useState(false);
   const [viewerStart, setViewerStart] = useState<Playback | null>(null);
   const [resume, setResume] = useState<Playback | null>(null);
-  const [clears, setClears] = useState<Record<string, Cleared>>({});
   const [note, setNote] = useState<Note | null>(null);
   const [text, setText] = useState("");
   const words = useRef<HTMLInputElement>(null);
@@ -179,7 +177,6 @@ export function SearchPage() {
           />
         </main>
         {full && open && viewerStart && <ReplayViewer key={momentId(open)} moment={open} initial={viewerStart} art={health?.art ?? false}
-          cleared={clears[open.game.id]} onCamp={(clip, t, camp) => setClears((old) => ({ ...old, [clip.game.id]: toggleCamp(clip, t, old[clip.game.id] ?? {}, camp) }))}
           close={(at) => { setResume(at); setFull(false); }} />}
       </div>
       {note && <Toast note={note} onGone={() => setNote(null)} />}

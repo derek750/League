@@ -133,6 +133,7 @@ class Countdown(BaseModel):
     kind: str
     start: int
     spawns: int
+    ends: int | None = Field(None, description="When a one-time objective dies or despawns")
 
 
 class CampRules(BaseModel):

@@ -1,14 +1,12 @@
 /** Everything on the map at one moment, whether it comes from a clip or a scene. */
 import type { Building, Clip, Mark, Role, Scene, Team, Ward } from "../api";
 import { wavesAt, type Wave } from "../minions";
-import { hudAt, isDown, noData, seenAt, timersAt, trailAt, type Seen, type Spot, type Timer, type TrailLine } from "../playback";
-import { campsAt, type CampState, type Cleared } from "../camps";
+import { hudAt, isDown, noData, seenAt, pitsAt, trailAt, type Seen, type Spot, type PitMarker, type TrailLine } from "../playback";
+import { campsAt, type CampState } from "../camps";
 import { inGap, marksAt, positionAt, stretches } from "../scene";
 import type { Layers } from "./layers";
 import { CAMPS, mirrorSpot } from "./terrain";
 import { SIGHT, type Source } from "./vision";
-import { pitAt, type Pit } from "./objectives";
-import { PIT_SPOTS } from "./appearance";
 
 export type Body = { id: string; team: Team; role: Role | null; champion: string; name: string; seen: Seen; trail: TrailLine[]; casting?: boolean };
 export type Route = { team: Team; points: Spot[] };
@@ -17,8 +15,7 @@ export type Picture = {
   bodies: Body[];
   routes: Route[];
   buildings: { id: string; kind: Building["kind"]; team: Team; spot: Spot; down: boolean }[];
-  timers: Timer[];
-  pits?: (Pit & { spot: Spot })[];
+  objectives: PitMarker[];
   waves: Wave[];
   wards: Ward[];
   marks: Mark[];
@@ -44,16 +41,14 @@ const CAST_S = 3; // how long a ring marks an ultimate on the map
 const routesOf = (scene: Scene, t: number): Route[] =>
   scene.players.filter((p) => !p.hidden).flatMap((p) => stretches(p.path, t).filter((part) => part.length > 1).map((points) => ({ team: p.team, points })));
 
-function mapCamps(clip: Clip | null, t: number, layers: Layers, cleared: Cleared, mirrored = false): CampState[] {
+function mapCamps(clip: Clip | null, t: number, layers: Layers, mirrored = false): CampState[] {
   if (!layers.camps) return [];
-  if (!clip) return CAMPS.map((c) => ({ ...c, left: null, yours: false }));
-  return campsAt(clip, t, cleared).map((c) => ({
-    ...c, spot: mirrored ? mirrorSpot(c.spot) : c.spot, left: layers.campTimers ? c.left : null,
-  }));
+  if (!clip) return CAMPS.map((c) => ({ ...c, left: null, estimated: false }));
+  return campsAt(clip, t, layers.campTimers).map((c) => mirrored ? { ...c, spot: mirrorSpot(c.spot) } : c);
 }
 
 export function clipPicture(
-  clip: Clip, t: number, layers: Layers, hidden: Set<string>, compare: { scene: Scene; start: number } | null, vision: Team | null = null, cleared: Cleared = {},
+  clip: Clip, t: number, layers: Layers, hidden: Set<string>, compare: { scene: Scene; start: number } | null, vision: Team | null = null,
 ): Picture {
   const seconds = t - clip.start;
   const hud = hudAt(clip.hud, t);
@@ -71,16 +66,12 @@ export function clipPicture(
   return {
     bodies,
     mirrored,
-    camps: mapCamps(clip, t, layers, cleared, mirrored),
+    camps: mapCamps(clip, t, layers, mirrored),
     vision: vision && { team: vision, sources: eyes(vision, everyone, towers, []) },
     noData: noData(clip.tracks.map((track) => seenAt(track, seconds, clip.walk))),
     routes: layers.sketch && compare ? routesOf(compare.scene, t - compare.start) : [],
     buildings: layers.buildings ? towers : [],
-    timers: layers.objectives ? timersAt(clip, t) : [],
-    pits: layers.objectives ? (["dragon", "baron"] as const).flatMap((name) => {
-      const pit = pitAt(clip, name, t);
-      return pit ? [{ ...pit, spot: mirrored ? mirrorSpot(PIT_SPOTS[name]) : PIT_SPOTS[name] }] : [];
-    }) : [],
+    objectives: layers.objectives ? pitsAt(clip, t) : [],
     waves: layers.minions && clip.minions ? wavesAt(clip.minions, t) : [],
     wards: [],
     marks: [],
@@ -91,7 +82,7 @@ export function clipPicture(
 
 export function scenePicture(
   scene: Scene, buildings: Building[], t: number, layers: Layers, vision: Team | null = null,
-  source: Clip | null = null, cleared: Cleared = {},
+  source: Clip | null = null,
 ): Picture {
   const gameTime = (scene.origin?.start ?? 0) + t;
   const clip = source && scene.origin && gameTime <= source.end ? source : null;
@@ -102,11 +93,11 @@ export function scenePicture(
   return {
     bodies,
     mirrored: false,
-    camps: mapCamps(clip, gameTime, layers, cleared),
+    camps: mapCamps(clip, gameTime, layers),
     vision: vision && { team: vision, sources: eyes(vision, bodies, towers, scene.wards) },
     routes: layers.trails ? routesOf(scene, t) : [],
     buildings: layers.buildings ? towers : [],
-    timers: layers.objectives && clip ? timersAt(clip, gameTime) : [],
+    objectives: layers.objectives && clip ? pitsAt(clip, gameTime) : [],
     waves: [],
     wards: layers.wards ? scene.wards : [],
     marks: layers.marks ? marksAt(scene, t) : [],

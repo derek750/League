@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Answer, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team } from "./api";
 import { AskBox } from "./AskBox";
-import { toggleCamp, type CampControls, type Cleared } from "./camps";
 import { ClipView, type Range } from "./ClipView";
 import { GameList } from "./GameList";
 import { amend, begin, commit, redo, undo } from "./history";
@@ -34,7 +33,6 @@ export function App() {
   const [mode, setMode] = useState<"watch" | "analyze">("watch");
   const [panel, setPanel] = useState<"plan" | "search" | "matches">("plan");
   const [source, setSource] = useState<Clip | null>(null);
-  const [clears, setClears] = useState<Record<string, Cleared>>({});
   const [watching, setWatching] = useState<Watching | null>(null);
   const [history, setHistory] = useState(() => begin(emptyScene()));
   const [saved, setSaved] = useState<Saved>(() => ({ id: null, scene: history.now }));
@@ -105,11 +103,6 @@ export function App() {
     });
     return () => { current = false; };
   }, [gameId, source, onProblem]);
-
-  const markCamp: CampControls["onCamp"] = (clip, t, camp) => {
-    const id = clip.game.id;
-    setClears((old) => ({ ...old, [id]: toggleCamp(clip, t, old[id] ?? {}, camp) }));
-  };
 
   const change = useCallback((next: Scene, again = false) => setHistory((h) => (again ? amend(h, next) : commit(h, next))), []);
 
@@ -182,7 +175,7 @@ export function App() {
     <>
       {(mode === "watch" || scene.origin) && (
         <div className="tray">
-          <button aria-pressed={layers.campTimers} disabled={!layers.camps} onClick={() => toggleLayer("campTimers")}>Jungle timers</button>
+          <button title="~ marks an estimated respawn from gold and positions" aria-pressed={layers.campTimers} disabled={!layers.camps} onClick={() => toggleLayer("campTimers")}>Jungle timers</button>
         </div>
       )}
       <VisionToggle vision={vision} onChange={setVision} />
@@ -290,7 +283,7 @@ export function App() {
         <SceneView
           showDrawings={() => { if (!layers.marks) toggleLayer("marks"); }}
           key={opened} scene={scene} buildings={buildings} layers={layers} art={art} vision={vision} controls={controls} change={change}
-          source={source?.game.id === gameId ? source : null} cleared={gameId ? clears[gameId] : undefined} onCamp={markCamp}
+          source={source?.game.id === gameId ? source : null}
           canUndo={history.past.length > 0} canRedo={history.future.length > 0}
           onUndo={() => setHistory(undo)} onRedo={() => setHistory(redo)}
         />
@@ -305,7 +298,7 @@ export function App() {
         <ClipView
           active={mode === "watch"}
           clip={watching.clip} range={watching.range} layers={layers} art={art} vision={vision} compare={watching.found?.scene ? (watching.found.moment.view ? otherSide(watching.found.scene) : watching.found.scene) : null}
-          controls={controls} cleared={clears[watching.clip.game.id]} onCamp={markCamp}
+          controls={controls}
           onAnalyze={(t, range) => {
             const from = range?.start ?? Math.min(t, watching.clip.end - 1);
             const to = range?.end ?? Math.min(from + COPY_S, watching.clip.end);

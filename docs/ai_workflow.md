@@ -510,3 +510,15 @@ live translation checks skipped.
 
 - Applied the frontend-design skill within the existing navy and gold design. The focused game viewer now uses the front page's structure assets, team colours, champion rings, fading movement trails with estimated segments, objective icons/countdown pills, map shade and diamond frame corners. Shared the visual constants and objective state selection between both renderers; kept vision and layer controls functional.
 - Production build and all 72 viewer tests passed. Visually checked the focused map on invented games, exercised vision and the buildings toggle, and found no browser console errors. Stopped the temporary demo server and left the real local server on port 8000.
+
+## Replay objective and camp timers
+
+- The coach wanted pit markers to show live objectives. Added Dragon, Herald and Baron icons while they are up and countdowns on the recorded kill second. The shared top pit switches to Baron's first countdown after Herald is taken.
+
+- Replaced manual camp marks with estimated Blue Buff, Red Buff and Gromp timers. A nearby gold increase is checked against the camp bounty, passive income, position coverage and other recorded payouts. Recording gaps preserve existing countdowns and never start a new estimate. [Riot’s jungle quest rewards](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) · [Blue Sentinel](https://wiki.leagueoflegends.com/en-us/Blue_Sentinel) · [Red Brambleback](https://wiki.leagueoflegends.com/en-us/Red_Brambleback) · [Gromp](https://wiki.leagueoflegends.com/en-us/Gromp)
+
+## Merge main's objective and camp timers into the redesigned viewer
+
+- Resolved conflicts with main while preserving the compact HUD, feed history and front-page map styling. Retained main's inferred Blue/Red Buff and Gromp timers, recorded scuttle timers, recording-gap checks and live objective lifecycle. Removed the search wrapper's obsolete manual camp state. Both front-page and focused objective renderers now use main's shared pit state selection.
+- Checked every camp with a labelled overlay on the public Rift artwork. Moved both Krug markers from the adjoining paths into their rendered clearings and added a placement regression test. The existing inference and rewind tests are retained. Updated the front-page objective fixture to represent Herald's recorded end and main's countdown behavior.
+- Production build, 75 viewer tests and 523 backend tests passed (49 skipped). Browser checks on invented games confirmed camp first-spawn countdowns in the redesigned viewer and no console errors. The calibration page was temporary and contains no match data.

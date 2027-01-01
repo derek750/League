@@ -57,7 +57,7 @@ export const Shapes = memo(function Shapes() {
         {map("map", "/art/rift_small.webp")}{map("bigmap", RENDER)}
         {ROLES.map((role) => shape(`role-${role}`, roleIcon(role), letters(role[0].toUpperCase(), 26)))}
         <symbol id="role-any" viewBox="0 0 34 34"><circle cx="17" cy="11" r="6.2" fill="#f0e6d2" /><path d="M5.5 29a11.5 10.5 0 0 1 23 0z" fill="#f0e6d2" /></symbol>
-        {["dragon", "grubs", "herald", "baron"].map((n) => shape(`pit-${n}`, icon(`pit-${n}`), <><circle cx="17" cy="17" r="16" fill="#24475a" />{letters(n[0].toUpperCase() + n.slice(1), 9)}</>))}
+        {["dragon", "elder", "grubs", "herald", "baron"].map((n) => shape(`pit-${n}`, n === "elder" ? "/art/drakes/elder.png" : icon(`pit-${n}`), <><circle cx="17" cy="17" r="16" fill="#24475a" />{letters(n[0].toUpperCase() + n.slice(1), 9)}</>))}
         {(["us", "them"] as const).flatMap((team) => (["tower", "inhibitor", "nexus"] as const).map((kind) => (
           shape(`${kind}-${team}`, icon(structureIcon(kind, team)), <circle cx="17" cy="17" r="9" fill="#1d2a24" stroke={HUE[team]} strokeWidth="4" />)
         )))}

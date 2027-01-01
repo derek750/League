@@ -275,7 +275,11 @@ def _scuttles(events: list[ClipEvent], rule: dict | None) -> list[Countdown]:
 def _countdowns(events: list[ClipEvent], rule: dict | None) -> list[Countdown]:
     if rule is None:
         return []
-    out = [Countdown(kind=kind, start=0, spawns=at) for kind, at in rule["first"].items()]
+    herald = next((e.t for e in events if e.kind == "herald"), 1185)
+    out = [
+        Countdown(kind=kind, start=0, spawns=at, ends=herald if kind == "herald" else None)
+        for kind, at in rule["first"].items()
+    ]
     dragons = {"us": 0, "them": 0}
     for e in events:
         if e.kind not in rule["again"]:
