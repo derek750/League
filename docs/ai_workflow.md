@@ -607,3 +607,8 @@ live translation checks skipped.
 
 - Kept the Games header across both views. Search and Games switch in the current document with browser history and direct URLs. The query sits above the results on desktop and before the map on mobile.
 - Checked both entry points with demo games, including query and filter retention, Back and Forward, a single connected header and a single tab.
+
+## Custom Games dropdowns
+
+- Reused the Search time picker for league, patch and sort. Long menus scroll, highlight the selected option and support keyboard navigation. The time picker keeps its range indicators.
+- Exercised all three menus with invented options across five browser widths, including 320 px. Verified Home, End, Escape, outside dismissal, filtering and the Search time picker. All 116 viewer tests and the production build passed.

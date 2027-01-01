@@ -1,5 +1,5 @@
 /** Small parts used all over the search screen. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { icon } from "../map/art";
 import type { Role, Team } from "../api";
 import { useArt } from "./art";
@@ -95,14 +95,24 @@ export function Toast({ note, onGone }: { note: Note; onGone: () => void }) {
   return <div id="toast" role="status">{note.text}{note.undo && <button onClick={note.undo}>{I.undo}Undo</button>}</div>;
 }
 
-type Option<T> = { value: T; name: string; range: [number, number] };
+type Option<T> = { value: T; name: string; range?: [number, number] };
 const LONG_GAME_S = 2400;
 
 /** A list to choose from, in the page's own look. Works with the keyboard like an ordinary one. */
-export function Picker<T>({ label, lead, options, chosen, onChoose }: { label: string; lead: ReactNode; options: Option<T>[]; chosen: number; onChoose: (value: T) => void }) {
+export function Picker<T>({ label, lead, options, chosen, onChoose }: { label: string; lead?: ReactNode; options: Option<T>[]; chosen: number; onChoose: (value: T) => void }) {
   const [at, setAt] = useState<number | null>(null); // null when closed
   const box = useRef<HTMLDivElement>(null);
+  const id = useId();
   const open = at !== null;
+  useLayoutEffect(() => {
+    if (at === null) return;
+    const list = box.current?.querySelector("ul");
+    const item = list?.children[at] as HTMLElement | undefined;
+    if (!list || !item) return;
+    if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
+    else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight)
+      list.scrollTop = item.offsetTop + item.offsetHeight - list.clientHeight;
+  }, [at]);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setAt(null); };
@@ -113,6 +123,7 @@ export function Picker<T>({ label, lead, options, chosen, onChoose }: { label: s
   const press = (e: React.KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step) setAt(open ? (at + step + options.length) % options.length : chosen);
+    else if (open && (e.key === "Home" || e.key === "End")) setAt(e.key === "Home" ? 0 : options.length - 1);
     else if (open && (e.key === "Enter" || e.key === " ")) choose(at);
     else if (open && e.key === "Escape") setAt(null);
     else { if (e.key === "Tab") setAt(null); return; }
@@ -121,16 +132,16 @@ export function Picker<T>({ label, lead, options, chosen, onChoose }: { label: s
   };
   return (
     <div className="pick" ref={box}>
-      <button aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${options[chosen].name}`} aria-activedescendant={open ? `pick${at}` : undefined}
+      <button type="button" role="combobox" aria-controls={open ? id : undefined} aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${options[chosen].name}`} aria-activedescendant={open ? `${id}-${at}` : undefined}
         onClick={() => setAt(open ? null : chosen)} onKeyDown={press}>
         {lead}<span>{options[chosen].name}</span>{I.down}
       </button>
       {open && (
-        <ul role="listbox" aria-label={label}>
+        <ul id={id} role="listbox" aria-label={label}>
           {options.map((o, i) => (
-            <li key={o.name} id={`pick${i}`} role="option" aria-selected={i === chosen} className={i === at ? "at" : ""} onPointerEnter={() => setAt(i)} onClick={() => choose(i)}>
+            <li key={o.name} id={`${id}-${i}`} role="option" aria-selected={i === chosen} className={i === at ? "at" : ""} onMouseDown={(e) => e.preventDefault()} onPointerMove={(e) => { if (e.pointerType === "mouse") setAt(i); }} onClick={() => choose(i)}>
               {o.name}
-              <span className="range"><i style={{ left: `${(o.range[0] / LONG_GAME_S) * 100}%`, right: `${100 - (Math.min(o.range[1], LONG_GAME_S) / LONG_GAME_S) * 100}%` }} /></span>
+              {o.range && <span className="range"><i style={{ left: `${(o.range[0] / LONG_GAME_S) * 100}%`, right: `${100 - (Math.min(o.range[1], LONG_GAME_S) / LONG_GAME_S) * 100}%` }} /></span>}
             </li>
           ))}
         </ul>

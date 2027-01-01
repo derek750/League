@@ -72,6 +72,8 @@ The user is a busy pro coach. Draw, search and watch must be fast and obvious. E
 
 ## UI design preferences
 
+- Search and Games share the header in `src/Workspace.tsx`. Keep navigation in the same document. Use the custom `Picker` from `src/search/bits.tsx` for dropdowns in these views.
+
 - Use the `frontend-design` skill when available for future interface work, while following these project preferences.
 - Keep visible copy minimal. Add text only when it helps the coach make a decision or understand a state; avoid explanatory captions that repeat what controls already communicate.
 - Keep secondary layer controls in **Show and hide**. Do not duplicate Jungle timers or other layer switches on the playback bar.

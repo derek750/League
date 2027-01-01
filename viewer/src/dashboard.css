@@ -17,7 +17,7 @@
 .catalog-title, .catalog label { display: flex; align-items: center; }
 .catalog a { text-decoration: none; color: inherit; }
 .catalog ol { padding: 0; margin: 0; list-style: none; }
-.catalog select, .catalog button, .catalog input { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--edge); }
+.catalog button, .catalog input { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--edge); }
 .catalog main { padding: 30px var(--gutter) 48px; }
 .catalog-title { gap: 14px; margin-bottom: 20px; color: var(--soft); }
 .catalog h1 { color: var(--ink); font: 40px var(--head); text-transform: none; letter-spacing: .02em; }
@@ -31,17 +31,31 @@
 .catalog input[role=switch]:checked { background: #064744; border-color: #35dbc9; }
 .catalog input[role=switch]:checked::before { background: #9bfff0; margin-left: auto; }
 .catalog .filters { display: grid; grid-template-columns: minmax(260px,1fr) 19% 15% 15%; gap: 10px; margin-bottom: 14px; }
-.catalog .filters label, .catalog .filter-choice { position: relative; min-width: 0; }
-.catalog .filters svg { position: absolute; left: 14px; color: var(--accent); width: 21px; pointer-events: none; }
-.catalog .filter-choice svg { left: auto; right: 12px; top: calc(50% - 8px); width: 16px; }
-.catalog .filters input[type=search], .catalog select, .catalog button {
+.catalog .filters label { position: relative; min-width: 0; }
+.catalog .filters label svg { position: absolute; left: 14px; color: var(--accent); width: 21px; pointer-events: none; }
+.catalog .filters input[type=search], .catalog button {
   border-radius: 0; border-color: #445665; padding: 0 14px; min-width: 0; height: 44px;
 }
 .catalog .filters input[type=search] { width: 100%; padding-left: 44px; }
 .catalog .filters input::placeholder { color: var(--soft); }
-.catalog select { appearance: none; width: 100%; padding-right: 32px; text-overflow: ellipsis; }
-.catalog select, .catalog button { cursor: pointer; color: var(--ink); }
-.catalog .filters :is(input[type=search],select):hover { border-color: var(--accent); }
+.catalog .filters :is(input[type=search],button):hover { border-color: var(--accent); }
+.catalog .pick button { width: 100%; min-width: 0; letter-spacing: normal; }
+.catalog .pick button span { overflow: hidden; text-overflow: ellipsis; }
+.catalog .pick button[aria-expanded=true] { border-color: var(--accent); background: #102336; }
+.catalog .pick ul {
+  top: calc(100% + 5px); bottom: auto; right: auto; z-index: 6;
+  min-width: 100%; width: max-content; max-width: min(300px, 92vw); max-height: min(340px, 48dvh);
+  overflow-y: auto; overscroll-behavior: contain; background: #071522; border-color: #8d713e;
+}
+.catalog .pick:last-child ul { right: 0; left: auto; }
+.catalog .pick li { padding: 11px 18px 11px 32px; font: inherit; letter-spacing: normal; color: #d8e1e7; }
+.catalog .pick li + li { border-color: var(--edge); }
+.catalog .pick li[aria-selected=true] { color: #f3d699; background: #1b2731; }
+.catalog .pick li[aria-selected=true]::before {
+  width: 10px; height: 5px; top: 16px; left: 11px; background: none; border: solid var(--accent);
+  border-width: 0 0 2px 2px; transform: rotate(-45deg);
+}
+.catalog .pick li.at { background: #14334a; box-shadow: inset 2px 0 var(--accent); }
 .catalog .match, .catalog .match-columns {
   display: grid; grid-template-columns: var(--columns); align-items: center; padding: 0 18px; gap: 10px;
 }
@@ -103,8 +117,10 @@
   .catalog-title [role=status] { font-size: 13px; padding-left: 8px; }
   .catalog .filters { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin-bottom: 16px; }
   .catalog .filters label { grid-column: 1/-1; }
-  .catalog select { font-size: 12px; padding: 0 18px 0 6px; }
-  .catalog .filter-choice svg { right: 4px; width: 12px; }
+  .catalog .pick button { font-size: 12px; gap: 3px; padding: 0 5px; }
+  .catalog .pick button .i { width: 12px; }
+  .catalog .pick:nth-child(3) ul { left: 50%; transform: translateX(-50%); }
+  .catalog .pick li { min-height: 44px; }
   .catalog .match { grid-template-columns: 1fr 52px 1fr; grid-template-areas: "event event patch" "blue clock red"; gap: 10px 5px; padding: 12px 6px; }
   .catalog .competition { grid-area: event; display: flex; align-items: center; gap: 8px; }
   .catalog .competition strong { font-size: 14px; }
