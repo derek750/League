@@ -202,7 +202,7 @@ export function App() {
     <div className={`app ${mode}`}>
       <nav className="sidebar">
         <h1>Ghostline</h1>
-        <a className="to-search" href="/#" target="ghostline-search">← Search by drawing</a>
+        <a className="to-search" href="/?search" target="ghostline-search">← Search by drawing</a>
         {health?.demo && <p className="notice">Made-up games, not real matches</p>}
         {mode === "analyze" ? (
           <>

@@ -612,3 +612,7 @@ live translation checks skipped.
 
 - Reused the Search time picker for league, patch and sort. Long menus scroll, highlight the selected option and support keyboard navigation. The time picker keeps its range indicators.
 - Exercised all three menus with invented options across five browser widths, including 320 px. Verified Home, End, Escape, outside dismissal, filtering and the Search time picker. All 116 viewer tests and the production build passed.
+
+## Games first
+
+- Games is the first navigation item and default view. Search remains directly available at `/?search`. Verified both landing URLs, tab order, filter retention, Back and Forward with demo games. All 116 viewer tests and the production build passed.
