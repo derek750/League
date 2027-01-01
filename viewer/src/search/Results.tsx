@@ -2,7 +2,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { Moment, Scene, Team } from "../api";
 import { clock } from "../playback";
-import { I, Thing, tip } from "./bits";
+import { I, Thing } from "./bits";
 import { momentId, shownPart, useClip } from "./clips";
 import { Drawing, Figures } from "./figures";
 import { summary } from "./happened";
@@ -16,21 +16,21 @@ const HOLD_S = 5; // of game time a preview rests at its end
 const MOST_ICONS = 5;
 
 type Props = {
-  scene: Scene; said: Said | null; step: number; moments: Moment[] | null; possibleFrom: number; busy: "searching" | "reading" | null; open: Moment | null; good: Set<string>; more: boolean;
-  onOpen: (m: Moment) => void; onFull: () => void; onMark: (m: Moment, mark: "good" | "bad") => void; onMore: () => void; onPlay: (play: Scene) => void; onStep: (step: number) => void; onAny: () => void;
+  scene: Scene; said: Said | null; step: number; moments: Moment[] | null; possibleFrom: number; busy: "searching" | "reading" | null; open: Moment | null; more: boolean;
+  onOpen: (m: Moment) => void; onFull: () => void; onMore: () => void; onPlay: (play: Scene) => void; onStep: (step: number) => void; onAny: () => void;
 };
 
-export function Results({ scene, said, step, moments, possibleFrom, busy, open, good, more, onOpen, onFull, onMark, onMore, onPlay, onStep, onAny }: Props) {
+export function Results({ scene, said, step, moments, possibleFrom, busy, open, more, onOpen, onFull, onMore, onPlay, onStep, onAny }: Props) {
   const top = useRef<HTMLElement>(null);
   const filtered = !said && (scene.clock !== null || scene.contains.length > 0);
   const seen = useMemo(() => ([0, 1] as const).map((view) => { // the drawing as each side would play it
     const laid = lay(scene, view);
     return { laid, box: crop(laid.scene) };
   }), [scene]);
-  const handlers = useRef({ onOpen, onFull, onMark });
-  handlers.current = { onOpen, onFull, onMark };
-  const act = useMemo<Pick<Props, "onOpen" | "onFull" | "onMark">>(() => ({ // the same ones every time, so cards aren't drawn again for nothing
-    onOpen: (m) => handlers.current.onOpen(m), onFull: () => handlers.current.onFull(), onMark: (m, mark) => handlers.current.onMark(m, mark),
+  const handlers = useRef({ onOpen, onFull });
+  handlers.current = { onOpen, onFull };
+  const act = useMemo<Pick<Props, "onOpen" | "onFull">>(() => ({ // the same ones every time, so cards aren't drawn again for nothing
+    onOpen: (m) => handlers.current.onOpen(m), onFull: () => handlers.current.onFull(),
   }), []);
   const missing = said && [...said.answer.ignored, ...(said.answer.unchecked_games ? [`${said.answer.unchecked_games} games nobody has checked yet`] : [])];
   useEffect(() => { top.current?.scrollTo(0, 0); }, [said?.answer, scene.origin]);
@@ -70,7 +70,7 @@ export function Results({ scene, said, step, moments, possibleFrom, busy, open, 
           <div className="grid">
             {moments.map((m, i) => (
               <Result key={momentId(m)} moment={m} index={i} {...seen[m.view]} seconds={scene.seconds} step={said ? step : -1} possible={i === possibleFrom}
-                now={m === open} good={good.has(momentId(m))} {...act} />
+                now={m === open} {...act} />
             ))}
           </div>
           {more && <button className="more" onClick={onMore}>Show more</button>}
@@ -89,14 +89,14 @@ const Tile = ({ box, children }: { box: Box; children: React.ReactNode }) => (
 const Club = ({ name, team, side }: { name: string; team: Team; side: Team }) => <span className={team === side ? `did ${team}` : undefined}>{name}</span>;
 
 type ResultProps = {
-  moment: Moment; index: number; laid: Laid; box: Box; seconds: number; step: number; possible: boolean; now: boolean; good: boolean;
-  onOpen: (m: Moment) => void; onFull: () => void; onMark: (m: Moment, mark: "good" | "bad") => void;
+  moment: Moment; index: number; laid: Laid; box: Box; seconds: number; step: number; possible: boolean; now: boolean;
+  onOpen: (m: Moment) => void; onFull: () => void;
 };
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** One moment: where it was, who was there and what came of it. Pointing at it plays it in place. */
-const Result = memo(function Result({ moment, index, laid, box, seconds, step, possible, now, good, onOpen, onFull, onMark }: ResultProps) {
+const Result = memo(function Result({ moment, index, laid, box, seconds, step, possible, now, onOpen, onFull }: ResultProps) {
   const clip = useClip(moment);
   const [over, setOver] = useState(false);
   const part = partOf(moment, step, seconds);
@@ -125,10 +125,6 @@ const Result = memo(function Result({ moment, index, laid, box, seconds, step, p
           </span>
         </button>
         <span className="rank">{index + 1}</span>
-        <span className="marks">
-          <button className="good" aria-pressed={good} {...tip("Good match")} onClick={() => onMark(moment, "good")}>{I.tick}</button>
-          <button {...tip("Bad match")} onClick={() => onMark(moment, "bad")}>{I.nope}</button>
-        </span>
       </div>
     </>
   );

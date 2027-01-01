@@ -17,6 +17,8 @@ import { useKeys } from "./useKeys";
 export type Range = { start: number; end: number } | null;
 
 type Props = CampControls & {
+  detailedMap?: boolean;
+  splitFeed?: boolean; initialTime?: number; autoplay?: boolean; onPlayback?: (t: number, playing: boolean) => void;
   clip: Clip; range: Range; layers: Layers; art: boolean; active: boolean; onAnalyze: (t: number, range: Range) => void;
   /** The scene that found this moment, to draw over it. */
   compare: Scene | null;
@@ -25,8 +27,9 @@ type Props = CampControls & {
   controls: ReactNode;
 };
 
-export function ClipView({ clip, range, layers, art, compare, vision, controls, active, onAnalyze, cleared, onCamp }: Props) {
+export function ClipView({ detailedMap = false, splitFeed = false, initialTime, autoplay = false, onPlayback, clip, range, layers, art, compare, vision, controls, active, onAnalyze, cleared, onCamp }: Props) {
   const [whole, setWhole] = useState(false);
+  const [feedSeek, setFeedSeek] = useState<number | null>(null);
   const part = whole || !range ? clip : range;
   const player = usePlayer(part.start, part.end);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -40,9 +43,22 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
   useEffect(() => {
     setWhole(false);
     setHidden(new Set());
-    player.seek(range?.start ?? clip.start);
+    if (autoplay) player.play(initialTime ?? range?.start ?? clip.start);
+    else player.seek(initialTime ?? range?.start ?? clip.start);
     // Only when another moment is opened, not every time the clock moves.
   }, [clip, range]);
+
+  useEffect(() => { onPlayback?.(player.t, player.playing); }, [player.t, player.playing, onPlayback]);
+
+  useEffect(() => {
+    if (feedSeek === null) return;
+    player.seek(feedSeek);
+    setFeedSeek(null);
+  }, [feedSeek, whole]);
+  const seekFeed = (t: number) => {
+    if (t < part.start || t > part.end) { setWhole(true); setFeedSeek(t); }
+    else player.seek(t);
+  };
 
   const hud = hudAt(clip.hud, player.t);
   const second = Math.floor(player.t);
@@ -69,12 +85,13 @@ export function ClipView({ clip, range, layers, art, compare, vision, controls, 
       <div className="arena">
         <aside>
           <ClipTeam {...team} team="us" />
+          {splitFeed && layers.feed && <Feed clip={clip} second={second} art={art} onSeek={seekFeed} />}
         </aside>
-        <MapView picture={picture} art={art} panning={false} cursor="default" onTap={onTap} />
+        <MapView picture={picture} art={art} detailedMap={detailedMap} panning={false} cursor="default" onTap={onTap} />
         <aside>
           <ClipTeam {...team} team="them" />
           {layers.objectives && <Timers clip={clip} second={second} />}
-          {layers.feed && <Feed clip={clip} second={second} art={art} onSeek={player.seek} />}
+          {!splitFeed && layers.feed && <Feed clip={clip} second={second} art={art} onSeek={seekFeed} />}
         </aside>
       </div>
       <Timeline player={player} clip={clip} whole={whole} onWhole={range ? setWhole : undefined} controls={controls} onAnalyze={() => onAnalyze(player.t, whole ? null : range)} />

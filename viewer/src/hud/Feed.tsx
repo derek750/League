@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useId, useState } from "react";
 import type { Clip, ClipEvent } from "../api";
 import { drake, portrait } from "../map/art";
 import { clock } from "../playback";
@@ -37,29 +37,39 @@ function Who({ clip, slot, art }: { clip: Clip; slot: number | null | undefined;
 const SHOWN = 6;
 
 export const Feed = memo(function Feed({ clip, second, art, from = clip.start, onSeek }: { clip: Clip; second: number; art: boolean; from?: number; onSeek: (t: number) => void }) {
-  const recent = clip.events.filter((e) => IN_FEED(e) && e.t <= second && e.t > second - 45).slice(-SHOWN).reverse();
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const past = clip.events.filter((e) => IN_FEED(e) && e.t <= second);
+  const recent = (expanded ? past : past.filter((e) => e.t > second - 45).slice(-SHOWN)).toReversed();
   return (
-    <ol className="feed" aria-label="Kill feed">
-      {recent.map((e, i) => (
-        <li key={`${e.t}-${i}`} className={e.team ?? ""}>
-          <button disabled={e.t < from} onClick={() => onSeek(e.t)} title={describe(clip, e)} aria-label={`${clock(e.t)} ${describe(clip, e)}`}>
-            <time>{clock(e.t)}</time>
-            <Who clip={clip} slot={e.actor} art={art} />
-            {e.kind === "kill" ? (
-              <>
-                <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden><path d="M3 3l10 10M17 3L7 13M4 13l4 4M16 13l-4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-                <Who clip={clip} slot={e.target} art={art} />
-                {e.assists.length > 0 && <span className="sub">+{e.assists.length}</span>}
-              </>
-            ) : (
-              <>
-                <span>{TOOK[e.kind]}</span>
-                {art && e.kind === "dragon" && e.detail && <img className="drake" src={drake(e.detail)} alt="" onError={(x) => (x.currentTarget.hidden = true)} />}
-              </>
-            )}
-          </button>
-        </li>
-      ))}
-    </ol>
+    <section className={`feed-panel ${expanded ? "expanded" : ""}`} aria-label="Game event feed">
+      <div className="feed-heading">
+        <strong>Kill & objective feed</strong>
+        <button aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>{expanded ? "Recent only" : "Show history"}</button>
+      </div>
+      {expanded && <p className="feed-scope">Game start to {clock(second)} · newest first</p>}
+      <ol id={id} className="feed" aria-label="Kill feed">
+        {recent.map((e, i) => (
+          <li key={`${e.t}-${i}`} className={e.team ?? ""}>
+            <button disabled={e.t < from} onClick={() => onSeek(e.t)} title={describe(clip, e)} aria-label={`${clock(e.t)} ${describe(clip, e)}`}>
+              <time>{clock(e.t)}</time>
+              <Who clip={clip} slot={e.actor} art={art} />
+              {e.kind === "kill" ? (
+                <>
+                  <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden><path d="M3 3l10 10M17 3L7 13M4 13l4 4M16 13l-4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                  <Who clip={clip} slot={e.target} art={art} />
+                  {e.assists.length > 0 && <span className="sub">+{e.assists.length}</span>}
+                </>
+              ) : (
+                <>
+                  <span>{TOOK[e.kind]}</span>
+                  {art && e.kind === "dragon" && e.detail && <img className="drake" src={drake(e.detail)} alt="" onError={(x) => (x.currentTarget.hidden = true)} />}
+                </>
+              )}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 });

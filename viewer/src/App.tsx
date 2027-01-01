@@ -80,7 +80,13 @@ export function App() {
     const show = () => {
       const asked = new URLSearchParams(location.hash.slice(1));
       const id = asked.get("game");
-      if (id) watch(id, { start: Number(asked.get("from")), end: Number(asked.get("to")) }, null);
+      if (!id) return;
+      const range = { start: Number(asked.get("from")), end: Number(asked.get("to")) };
+      if (asked.get("analyze") !== "1") { watch(id, range, null); return; }
+      api.game(id).then((clip) => {
+        setWatching({ clip, range, found: null });
+        edit(copyClip(clip, range.start, range.end), null);
+      }, onProblem);
     };
     show();
     window.addEventListener("hashchange", show);

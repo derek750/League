@@ -479,3 +479,24 @@ live translation checks skipped.
 ## 31 December: the pictures come with the repo
 
 - The coach asked for Riot's pictures to be in the repo, so everyone gets the same look without a download. Only `artifacts/assets/` is shared. AI checked that it holds no match data; everything else in `artifacts/` stays ignored.
+
+
+## Viewer inside the browser window
+
+- The coach asked for the search result's expand button to open the game viewer without putting the browser into fullscreen. Kept the focused replay layout with player cards, scoreboard, feed and playback controls; removed native fullscreen requests and renamed the control to Open viewer. Escape and Back to results restore the search layout.
+- All 72 viewer tests and the production build passed. Browser checks on invented games confirmed that clicking Open viewer or pressing F shows the replay layout, and Back to results or Escape restores the search without resetting playback. No browser console errors were recorded.
+
+## Compact search replay with the full game HUD
+
+- The coach asked for smaller panels and the game viewer's features in the navy and gold redesign. Search now opens the shared ClipView with all ten player cards, items, gold, ultimates, stats, kill/objective feed, objective and jungle timers, vision, layer switches, event markers, playback speeds and whole-game playback. The detailed map keeps the original minimap wall mask for vision. Analyze opens the selected moment in the scene editor.
+- Removed Good match, Bad match and Find similar from search cards, playback controls and shortcuts. Follow-up work is recorded in GitHub issue #24; existing feedback data and API endpoints are retained.
+- Verified the compact HUD at 1280×720 on invented games: cards do not overflow, both kills appear in the feed, timers fit, feed visibility toggles, whole-game playback reaches the full 1,500-second fixture, and returning preserves the paused clock. Checked the Analyze route at the end of a moment. Production build, 72 viewer tests and 522 Python tests passed (49 skipped). The real local server remains at port 8000; the temporary demo server was stopped.
+
+## Viewer layer menu above the scoreboard
+
+- Raised the viewer heading's stacking order so the Show and hide dropdown covers the scoreboard instead of having team names drawn over its first options. Production build passed; visually verified the open menu on invented games.
+
+## Expandable feed through the current replay time
+
+- Added Show history / Recent only to the shared kill and objective feed. History is scrollable, newest first, and includes every recorded feed event from game start through the current playback second. Seeking backward removes later events; future events are never included in the feed. Clicking an older event outside the selected moment switches to whole-game playback and seeks to it.
+- Production build and all 72 viewer tests passed. Browser checks on invented games verified history at 10:43 includes events back to 5:10, excludes the upcoming 10:48 dragon, and shrinks to only the 5:10 event after jumping backward. The temporary demo server was stopped; the main local server stays on port 8000.

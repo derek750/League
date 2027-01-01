@@ -148,6 +148,12 @@ button.patch-label:hover { background: var(--raised); color: var(--ink); }
 .recording .feed:empty { display: none; }
 .recording .feed button:disabled { opacity: .7; }
 .feed { display: grid; gap: 4px; }
+.feed-panel { display: grid; gap: 5px; min-height: 0; }
+.feed-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.feed-heading strong { font-size: 12px; }
+.feed-heading button { font-size: 11px; padding: 3px 5px; }
+.feed-scope { color: var(--soft); font-size: 11px; }
+.feed-panel.expanded .feed { max-height: 40vh; overflow-y: auto; }
 .feed button { width: 100%; display: flex; align-items: center; gap: 7px; padding: 5px 9px; background: var(--panel); border-radius: 10px; }
 .feed time { color: var(--soft); min-width: 34px; font-size: 12px; text-align: left; }
 .feed svg { color: var(--soft); flex: none; }

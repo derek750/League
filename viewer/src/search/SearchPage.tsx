@@ -1,14 +1,16 @@
 /** The screen Ghostline opens with: draw or describe a play, and watch pro teams run it. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Answer, type Building, type Health, type Moment, type Scene } from "../api";
+import { toggleCamp, type Cleared } from "../camps";
 import { amend, begin, commit, undo } from "../history";
 import { emptyScene } from "../scene";
 import { ArtProvider, useFoundArt } from "./art";
 import { I, Tips, Toast, type Note } from "./bits";
 import { momentId, useClip } from "./clips";
-import { around, forSearch, lay, likeMoment, partOf, sceneOf, slotsOf } from "./play";
+import { forSearch, partOf, sceneOf } from "./play";
 import { Results } from "./Results";
 import { Shapes } from "./scenery";
+import { ReplayViewer, type Playback } from "./ReplayViewer";
 import { Stage } from "./Stage";
 import { useHotkeys } from "./useHotkeys";
 
@@ -22,7 +24,6 @@ const KEPT_SEARCHES = 20;
 export type Said = { text: string; answer: Answer };
 /** What is being searched: the drawing, or a sentence with the drawing of its chosen step. */
 type Draft = { scene: Scene; said: Said | null; step: number };
-type Mark = { mark: "good" | "bad"; saved: Promise<{ id: string }> };
 
 const kept = new Map<string, Moment[]>(); // recent searches, so undo is instant
 
@@ -35,7 +36,9 @@ export function SearchPage() {
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<Moment | null>(null);
   const [full, setFull] = useState(false);
-  const [marks, setMarks] = useState<ReadonlyMap<string, Mark>>(new Map());
+  const [viewerStart, setViewerStart] = useState<Playback | null>(null);
+  const [resume, setResume] = useState<Playback | null>(null);
+  const [clears, setClears] = useState<Record<string, Cleared>>({});
   const [note, setNote] = useState<Note | null>(null);
   const [text, setText] = useState("");
   const words = useRef<HTMLInputElement>(null);
@@ -97,10 +100,9 @@ export function SearchPage() {
     }
   };
 
-  /* What is on the right. Bad matches of this search are left out. The same moment may still suit another search. */
-  const markId = (m: Moment) => `${said ? `"${said.text}"` : key} ${momentId(m)}`;
+  /* Search results stay in the same order while a replay is open. */
   const all = said ? [...said.answer.matches, ...said.answer.possible] : found;
-  const visible = all && all.filter((m) => marks.get(markId(m))?.mark !== "bad");
+  const visible = all;
   const page = visible && visible.slice(0, limit);
   const possibleFrom = said && said.answer.possible.length ? page!.findIndex((m) => said.answer.possible.includes(m)) : -1;
   const index = open && visible ? visible.indexOf(open) : -1;
@@ -115,68 +117,17 @@ export function SearchPage() {
       if (innerWidth <= 900) document.querySelector(".stage")?.scrollIntoView();
     });
   };
-  const go = (on: boolean) => {
-    setFull(on);
-    if (on && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); // it still fills the window
-    if (!on && document.fullscreenElement) document.exitFullscreen();
-  };
+  // The viewer fills this page while keeping the browser window and its controls intact.
+  const go = (at?: Playback) => { setViewerStart(at ?? (part ? { t: part.from, playing: true } : null)); setFull(true); };
   function close() {
     setOpen(null);
-    if (full) go(false);
+    setFull(false);
   }
-  useEffect(() => {
-    const left = () => { if (!document.fullscreenElement) setFull(false); };
-    document.addEventListener("fullscreenchange", left);
-    return () => document.removeEventListener("fullscreenchange", left);
-  }, []);
   const goTo = (by: number) => {
     const next = visible?.[index + by];
     if (!next) return;
     if (index + by >= limit) setLimit(limit + PAGE);
     watch(next);
-  };
-
-  /** Make a moment the drawing. With nobody drawn, or anybody meant, it takes whoever was seen close by. */
-  const like = () => {
-    if (!open || !clip || !part) return;
-    const anyone = !scene.players.length || scene.players.some((p) => p.role === null);
-    const laid = lay(scene, open.view);
-    const slots = anyone ? new Set(around(clip, laid, part.to)) : slotsOf(laid.scene);
-    const next = likeMoment(clip, part.from, part.to, slots.size ? slots : new Set(clip.players.keys()));
-    if (!next.players.length) return setNote({ text: "Nobody was seen here, so there is nothing to compare" });
-    change({ scene: next, said: null, step: 0 });
-  };
-
-  /* Marks are only kept as data. Nothing learns from them by itself. */
-  const setMark = (m: Moment, mark: Mark | null) => setMarks((old) => {
-    const next = new Map(old);
-    if (mark) next.set(markId(m), mark);
-    else next.delete(markId(m));
-    return next;
-  });
-  const takeBack = (m: Moment, was: Mark) => {
-    setMark(m, null);
-    was.saved.then(({ id }) => api.unmark(id)).catch(onProblem);
-  };
-  const mark = (m: Moment, kind: "good" | "bad") => {
-    const was = marks.get(markId(m));
-    if (was) takeBack(m, was);
-    if (was?.mark === kind) return;
-    const saved = api.mark({
-      mark: kind, game_id: m.game.id, view: m.view, start: m.play_start, end: m.play_end, rank: m.rank,
-      method: said ? "sentence" : health?.methods[0] ?? "simple", scene: said ? null : wanted, sentence: said?.text ?? null,
-    });
-    const now: Mark = { mark: kind, saved };
-    setMark(m, now);
-    saved.catch((e) => { setMark(m, null); onProblem(e); });
-    if (kind === "good") return;
-    const wasOpen = open === m;
-    if (wasOpen) { // on to the one that takes its place
-      const next = visible?.[index + 1] ?? visible?.[index - 1];
-      if (next) watch(next);
-      else close();
-    }
-    setNote({ text: "Bad match hidden", undo: () => { takeBack(m, now); setNote(null); if (wasOpen) watch(m); } });
   };
 
   const canUndo = history.past.length > 0;
@@ -196,7 +147,7 @@ export function SearchPage() {
   return (
     <ArtProvider value={art}>
       <Shapes />
-      <div className={`app ${full ? "full" : ""} ${open ? "watching" : ""}`}>
+      <div className={`app ${full ? "viewer-open" : ""} ${open ? "watching" : ""}`}>
         <header>
           <h1>Ghostline</h1>
           <form id="ask" onSubmit={(e) => { e.preventDefault(); ask(); }}>
@@ -211,23 +162,25 @@ export function SearchPage() {
         </header>
         <main>
           <Stage
-            buildings={buildings} scene={scene} said={said} step={step} full={full} onFull={go}
+            buildings={buildings} scene={scene} said={said} step={step} active={!full} resume={resume} onViewer={go}
             change={(next) => change({ scene: next, said: null, step: 0 })} canUndo={canUndo} onUndo={back}
             onClear={() => { setText(""); change({ scene: { ...scene, players: [], origin: null }, said: null, step: 0 }); }}
             watching={open && part ? {
-              moment: open, clip, part, index, total: visible?.length ?? 0, mark: marks.get(markId(open))?.mark ?? null,
-              onBack: close, onStep: goTo, onMark: (kind) => mark(open, kind), onLike: like,
+              moment: open, clip, part, index, total: visible?.length ?? 0,
+              onBack: close, onStep: goTo,
             } : null}
           />
           <Results
             scene={scene} said={said} step={step} moments={page} possibleFrom={possibleFrom} busy={busy} open={open} more={(visible?.length ?? 0) > limit}
-            good={new Set((visible ?? []).filter((m) => marks.get(markId(m))?.mark === "good").map(momentId))}
-            onOpen={(m) => { if (m !== open) watch(m); }} onFull={() => go(true)} onMark={mark} onMore={() => setLimit(limit + PAGE)}
+            onOpen={(m) => { if (m !== open) watch(m); }} onFull={() => go()} onMore={() => setLimit(limit + PAGE)}
             onPlay={(play) => change({ scene: { ...play, clock: scene.clock, contains: scene.contains }, said: null, step: 0 })}
             onStep={(i) => setHistory((h) => amend(h, { ...h.now, step: i, scene: sceneOf(said?.answer.steps?.[i]) }))}
             onAny={() => change({ scene: { ...scene, clock: null, contains: [] }, said: null, step: 0 })}
           />
         </main>
+        {full && open && viewerStart && <ReplayViewer key={momentId(open)} moment={open} initial={viewerStart} art={health?.art ?? false}
+          cleared={clears[open.game.id]} onCamp={(clip, t, camp) => setClears((old) => ({ ...old, [clip.game.id]: toggleCamp(clip, t, old[clip.game.id] ?? {}, camp) }))}
+          close={(at) => { setResume(at); setFull(false); }} />}
       </div>
       {note && <Toast note={note} onGone={() => setNote(null)} />}
       <Tips />

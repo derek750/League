@@ -38,7 +38,7 @@ export function projection(size: number, camera: Camera): Projection {
 
 type Pen = { c: CanvasRenderingContext2D; at: Projection["toScreen"]; scale: number; r: number };
 
-export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera, shown: Picture, art: boolean, redraw: () => void): void {
+export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera, shown: Picture, art: boolean, redraw: () => void, detailedMap = false): void {
   const { toScreen: at, scale } = projection(size, camera);
   const pen: Pen = { c, at, scale, r: bodySize(size) };
   c.clearRect(0, 0, size, size);
@@ -46,13 +46,18 @@ export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera,
   c.textAlign = "center";
   c.textBaseline = "middle";
   const image = art ? picture("/art/map.png", redraw) : null;
+  const detailed = art && detailedMap ? picture("/art/rift.webp", redraw) : null;
   c.save();
   if (shown.mirrored) {
     // Reflecting across the river line swaps the map's own x and y.
     const [x, y] = at({ u: 0, v: 1 });
     c.transform(0, 1, 1, 0, x - y, y - x);
   }
-  ground(pen, image);
+  if (detailed) {
+    // The detailed render already covers the whole map frame. Keep the minimap
+    // image for the existing wall mask so vision does not depend on the artwork.
+    c.drawImage(detailed, ...at({ u: 0, v: 1 }), scale, scale);
+  } else ground(pen, image);
   c.restore();
   const walls = wallsOf(image, shown.mirrored);
   if (shown.vision) fog(pen, shown, walls);

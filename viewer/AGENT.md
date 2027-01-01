@@ -9,7 +9,7 @@ It has two pages, built from the same code:
 | `/` (`index.html`, `src/search/`) | **Search.** Draw a play or describe it, look through the results, watch one. This is where a coach starts |
 | `/games.html` (`src/App.tsx`) | **Replay viewer.** Browse whole games, Analyze, scenes, camps, stats |
 
-The search page opens a moment in the replay viewer with `games.html#game=…&from=…&to=…`. It opens in its own tab, so the drawing is never lost.
+The search page's **Open viewer** button shows the shared replay HUD in the current browser window, with compact navy and gold panels. Returning to results keeps the drawing and playback position. **Analyze** opens `games.html#game=…&from=…&to=…&analyze=1` in its own tab for editing. Good/Bad match and Find similar controls are deferred in issue #24.
 
 Read the root `AGENT.md` first. Its data rules apply here too. This file is both the plan and the guide to what is built.
 
@@ -44,7 +44,8 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 | `src/ghostline/api/library.py` | Games and clips: positions with their source, the running score, buildings, timers |
 | `src/ghostline/api/finder.py` | Search from a scene. Adds the encoder when a trained one is here |
 | `src/ghostline/api/feedback.py` | Good and bad marks on results, one file each in `artifacts/viewer/feedback`. Kept as data only: nothing trains on them by itself |
-| `viewer/src/search/SearchPage.tsx` | The search page: the drawing, its undo history, searching, marks |
+| `viewer/src/search/SearchPage.tsx` | The search page: the drawing, its undo history and searching |
+| `viewer/src/search/ReplayViewer.tsx` | The shared game viewer with the search page's compact HUD styling |
 | `viewer/src/search/Board.tsx`, `Results.tsx`, `Stage.tsx` | The map to draw on, the results, and watching one |
 | `viewer/src/search/figures.tsx`, `scenery.tsx` | Players and trails, and the map with its buildings, as SVG |
 | `viewer/src/search/play.ts`, `clips.ts`, `happened.ts` | The drawing, a result's movement and its events, as plain functions |
@@ -131,6 +132,8 @@ Modelled on pro broadcast and in-game spectate. Confirm the layout against 2026 
 | Bottom edge | Timeline with event markers and striped recording gaps. Hover or play through a gap to see its full duration. Play, pause, speed, previous and next event (step one second in scenes) |
 
 A field with no data is left out. It is never shown as zero.
+
+The kill and objective feed starts with recent events. **Show history** expands it into a scrollable list from game start through the current playback time, newest first. It never shows future events. Selecting an event before the selected moment switches to whole-game playback and seeks to it.
 
 ## Layers and toggles
 
