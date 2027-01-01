@@ -526,3 +526,7 @@ live translation checks skipped.
 ## Commit exact camp position fixes separately
 
 - Replaced rounded camp centres and incorrect Krug placements with Riot Map11 primary monster spawn locators. Rendering and clear inference share these points. Position regression checks cover the game-to-map transform and mirroring. Timer detection and dot visibility changes are excluded from this commit.
+
+## Centre the full Raptor groups
+
+- The coach's screenshot showed the large Raptor's locator lying on the edge of the camp. Changed both Raptor coordinates to the centroid of Riot's six Vultures spawn locators, rather than Vultures1 alone. Added independent group-centre regression checks. Timer changes remain excluded from the position commits.
