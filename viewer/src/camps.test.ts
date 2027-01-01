@@ -28,18 +28,17 @@ function recordedCamp(view: 0 | 1 = 0) {
 }
 
 describe("camp timers", () => {
-  test("Krug markers sit in their clearings on the detailed map", () => {
+  test("projects Riot's monster spawn locators into the viewer map frame", () => {
     const project = projection(1000, { zoom: 1, x: 0, y: 0 }).toScreen;
-    // Clearing bounds checked against the 1000px Rift render, not the old marker coordinates.
-    for (const [id, left, top, right, bottom] of [
-      ["blue-krugs", 460, 835, 490, 865],
-      ["red-krugs", 520, 165, 545, 185],
+    for (const [id, x, y] of [
+      ["blue-krugs", 8482.471, 2705.948], ["red-krugs", 6317.092, 12146.458],
+      ["blue-blue", 3821.489, 7901.054], ["red-blue", 11031.729, 6990.844],
     ] as const) {
-      const [x, y] = project(CAMPS.find((c) => c.id === id)!.spot);
-      expect(x).toBeGreaterThan(left);
-      expect(x).toBeLessThan(right);
-      expect(y).toBeGreaterThan(top);
-      expect(y).toBeLessThan(bottom);
+      const camp = CAMPS.find((c) => c.id === id)!;
+      expect(project(camp.spot)[0]).toBeCloseTo((x + 250) / 15350 * 1000);
+      expect(project(camp.spot)[1]).toBeCloseTo((1 - (y + 250) / 15350) * 1000);
+      expect(mirrorSpot(mirrorSpot(camp.spot)).u).toBeCloseTo(camp.spot.u);
+      expect(mirrorSpot(mirrorSpot(camp.spot)).v).toBeCloseTo(camp.spot.v);
     }
   });
 

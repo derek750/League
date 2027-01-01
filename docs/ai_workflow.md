@@ -522,3 +522,7 @@ live translation checks skipped.
 - Resolved conflicts with main while preserving the compact HUD, feed history and front-page map styling. Retained main's inferred Blue/Red Buff and Gromp timers, recorded scuttle timers, recording-gap checks and live objective lifecycle. Removed the search wrapper's obsolete manual camp state. Both front-page and focused objective renderers now use main's shared pit state selection.
 - Checked every camp with a labelled overlay on the public Rift artwork. Moved both Krug markers from the adjoining paths into their rendered clearings and added a placement regression test. The existing inference and rewind tests are retained. Updated the front-page objective fixture to represent Herald's recorded end and main's countdown behavior.
 - Production build, 75 viewer tests and 523 backend tests passed (49 skipped). Browser checks on invented games confirmed camp first-spawn countdowns in the redesigned viewer and no console errors. The calibration page was temporary and contains no match data.
+
+## Commit exact camp position fixes separately
+
+- Replaced rounded camp centres and incorrect Krug placements with Riot Map11 primary monster spawn locators. Rendering and clear inference share these points. Position regression checks cover the game-to-map transform and mirroring. Timer detection and dot visibility changes are excluded from this commit.

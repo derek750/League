@@ -11,24 +11,24 @@ export const mirrorSpot = ({ u, v }: Spot): Spot => ({ u: 1 - v, v: 1 - u });
 export type CampKind = "blue" | "red" | "gromp" | "wolves" | "raptors" | "krugs" | "scuttle";
 export type Camp = { id: string; kind: CampKind; spot: Spot };
 
-// The middle of each camp's clearing on the map picture, and the scuttles in the river.
-// Krug centres are aligned to the detailed Rift render, inside the alcoves rather than on the adjoining path.
+// Primary monster spawn locators from Riot's Map11 MapLocator data (CommunityDragon 16.9 map11.bin).
+// OwlBear = Gromp, Vultures = Raptors, Golems = Krugs. Both rendering and inference use these points.
 // In map units, turned into shares of our square frame: (units + 250) / 15350.
 const camp = (id: string, kind: CampKind, x: number, y: number): Camp => ({ id, kind, spot: spot((x + 250) / 15350, (y + 250) / 15350) });
 
 export const CAMPS: Camp[] = [
-  camp("blue-blue", "blue", 3670, 7980),
-  camp("blue-gromp", "gromp", 2150, 8480),
-  camp("blue-wolves", "wolves", 3670, 6460),
-  camp("blue-raptors", "raptors", 7020, 5200),
-  camp("blue-red", "red", 7730, 3820),
-  camp("blue-krugs", "krugs", 7050, 2100),
-  camp("red-blue", "blue", 11090, 6830),
-  camp("red-gromp", "gromp", 12630, 6370),
-  camp("red-wolves", "wolves", 11120, 8400),
-  camp("red-raptors", "raptors", 7760, 9660),
-  camp("red-red", "red", 7070, 11040),
-  camp("red-krugs", "krugs", 7950, 12400),
-  camp("scuttle-top", "scuttle", 4400, 9600),
-  camp("scuttle-bot", "scuttle", 10500, 5170),
+  camp("blue-blue", "blue", 3821.489, 7901.054), // OrderBlueBuff1
+  camp("blue-gromp", "gromp", 2110.628, 8450.984), // OrderOwlBear
+  camp("blue-wolves", "wolves", 3780.628, 6443.984), // OrderWolves1
+  camp("blue-raptors", "raptors", 6706.678, 5521.044), // OrderVultures1
+  camp("blue-red", "red", 7765.244, 4020.187), // OrderRedBuff1
+  camp("blue-krugs", "krugs", 8482.471, 2705.948), // OrderGolems1
+  camp("red-blue", "blue", 11031.729, 6990.844), // ChaosBlueBuff1
+  camp("red-gromp", "gromp", 12703.629, 6443.984), // ChaosOwlBear
+  camp("red-wolves", "wolves", 11008.152, 8387.408), // ChaosWolves1
+  camp("red-raptors", "raptors", 7986.997, 9471.389), // ChaosVultures1
+  camp("red-red", "red", 7101.869, 10900.547), // ChaosRedBuff1
+  camp("red-krugs", "krugs", 6317.092, 12146.458), // ChaosGolems1
+  camp("scuttle-top", "scuttle", 4400.000, 9600.000), // BaronEelCamp
+  camp("scuttle-bot", "scuttle", 10500.000, 5170.000), // DragonEelCamp
 ];
