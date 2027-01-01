@@ -587,3 +587,7 @@ live translation checks skipped.
 ## Simplify the replay map frame
 
 - Removed the two decorative corner diamonds from the full game viewer. Kept the gold border and timeline event markers.
+
+## Remove map corner decorations across views
+
+- Removed the shared board corner diamonds from the start page and other search views. Kept selection indicators and timeline markers.
