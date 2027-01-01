@@ -69,6 +69,14 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 
 The user is a busy pro coach. Draw, search and watch must be fast and obvious. Everything else can be switched off.
 
+## UI design preferences
+
+- Use the `frontend-design` skill when available for future interface work, while following these project preferences.
+- Keep visible copy minimal. Add text only when it helps the coach make a decision or understand a state; avoid explanatory captions that repeat what controls already communicate.
+- Keep secondary layer controls in **Show and hide**. Do not duplicate Jungle timers or other layer switches on the playback bar.
+- Preserve the existing navy and gold visual style. Prefer compact controls, clear hierarchy and accessible names over extra visible instructions.
+- Front-page and focused-viewer maps share team colours, structure icons and sizes, objective state selection, and map shading. Keep these consistent through `map/appearance.ts` and `map/objectives.ts`.
+
 Not in scope: hosting, accounts, draft analysis, live-game features, and a real game simulation (no combat, damage or pathfinding).
 
 ## Rule one: never pass off invented data as real

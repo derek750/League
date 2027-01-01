@@ -7,6 +7,8 @@ import { inGap, marksAt, positionAt, stretches } from "../scene";
 import type { Layers } from "./layers";
 import { CAMPS, mirrorSpot } from "./terrain";
 import { SIGHT, type Source } from "./vision";
+import { pitAt, type Pit } from "./objectives";
+import { PIT_SPOTS } from "./appearance";
 
 export type Body = { id: string; team: Team; role: Role | null; champion: string; name: string; seen: Seen; trail: TrailLine[]; casting?: boolean };
 export type Route = { team: Team; points: Spot[] };
@@ -16,6 +18,7 @@ export type Picture = {
   routes: Route[];
   buildings: { id: string; kind: Building["kind"]; team: Team; spot: Spot; down: boolean }[];
   timers: Timer[];
+  pits?: (Pit & { spot: Spot })[];
   waves: Wave[];
   wards: Ward[];
   marks: Mark[];
@@ -74,6 +77,10 @@ export function clipPicture(
     routes: layers.sketch && compare ? routesOf(compare.scene, t - compare.start) : [],
     buildings: layers.buildings ? towers : [],
     timers: layers.objectives ? timersAt(clip, t) : [],
+    pits: layers.objectives ? (["dragon", "baron"] as const).flatMap((name) => {
+      const pit = pitAt(clip, name, t);
+      return pit ? [{ ...pit, spot: mirrored ? mirrorSpot(PIT_SPOTS[name]) : PIT_SPOTS[name] }] : [];
+    }) : [],
     waves: layers.minions && clip.minions ? wavesAt(clip.minions, t) : [],
     wards: [],
     marks: [],

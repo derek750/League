@@ -18,6 +18,7 @@ export type Range = { start: number; end: number } | null;
 
 type Props = CampControls & {
   detailedMap?: boolean;
+  searchStyle?: boolean;
   splitFeed?: boolean; initialTime?: number; autoplay?: boolean; onPlayback?: (t: number, playing: boolean) => void;
   clip: Clip; range: Range; layers: Layers; art: boolean; active: boolean; onAnalyze: (t: number, range: Range) => void;
   /** The scene that found this moment, to draw over it. */
@@ -27,7 +28,7 @@ type Props = CampControls & {
   controls: ReactNode;
 };
 
-export function ClipView({ detailedMap = false, splitFeed = false, initialTime, autoplay = false, onPlayback, clip, range, layers, art, compare, vision, controls, active, onAnalyze, cleared, onCamp }: Props) {
+export function ClipView({ searchStyle = false, detailedMap = false, splitFeed = false, initialTime, autoplay = false, onPlayback, clip, range, layers, art, compare, vision, controls, active, onAnalyze, cleared, onCamp }: Props) {
   const [whole, setWhole] = useState(false);
   const [feedSeek, setFeedSeek] = useState<number | null>(null);
   const part = whole || !range ? clip : range;
@@ -87,7 +88,7 @@ export function ClipView({ detailedMap = false, splitFeed = false, initialTime, 
           <ClipTeam {...team} team="us" />
           {splitFeed && layers.feed && <Feed clip={clip} second={second} art={art} onSeek={seekFeed} />}
         </aside>
-        <MapView picture={picture} art={art} detailedMap={detailedMap} panning={false} cursor="default" onTap={onTap} />
+        <MapView picture={picture} art={art} detailedMap={detailedMap} searchStyle={searchStyle} panning={false} cursor="default" onTap={onTap} />
         <aside>
           <ClipTeam {...team} team="them" />
           {layers.objectives && <Timers clip={clip} second={second} />}

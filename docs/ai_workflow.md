@@ -500,3 +500,13 @@ live translation checks skipped.
 
 - Added Show history / Recent only to the shared kill and objective feed. History is scrollable, newest first, and includes every recorded feed event from game start through the current playback second. Seeking backward removes later events; future events are never included in the feed. Clicking an older event outside the selected moment switches to whole-game playback and seeks to it.
 - Production build and all 72 viewer tests passed. Browser checks on invented games verified history at 10:43 includes events back to 5:10, excludes the upcoming 10:48 dragon, and shrinks to only the 5:10 event after jumping backward. The temporary demo server was stopped; the main local server stays on port 8000.
+
+## Reduce viewer copy and duplicate controls
+
+- Removed the expanded feed's game-start/order caption and the playback bar's duplicate Jungle timers button. The timer switch remains in Show and hide. Recorded the coach's preference for minimal visible copy and secondary controls in the layer menu in the viewer guide.
+- Installed Anthropic's frontend-design skill locally for future UI work. Production build passed.
+
+## Match focused-viewer map visuals to the front page
+
+- Applied the frontend-design skill within the existing navy and gold design. The focused game viewer now uses the front page's structure assets, team colours, champion rings, fading movement trails with estimated segments, objective icons/countdown pills, map shade and diamond frame corners. Shared the visual constants and objective state selection between both renderers; kept vision and layer controls functional.
+- Production build and all 72 viewer tests passed. Visually checked the focused map on invented games, exercised vision and the buildings toggle, and found no browser console errors. Stopped the temporary demo server and left the real local server on port 8000.

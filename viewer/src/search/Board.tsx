@@ -1,6 +1,7 @@
 /** The map: drawing on it, and watching a result on it. The wheel zooms, towards the pointer. */
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Pointer } from "react";
 import type { Building, Clip, Role, Scene, Team } from "../api";
+import { MAP_SHADE } from "../map/appearance";
 import { clock, type Spot } from "../playback";
 import { I, Label, tip } from "./bits";
 import { corner, Dot, Drawing, Figures, pointedAt } from "./figures";
@@ -178,7 +179,7 @@ export const Board = memo(function Board({ buildings, draw, watch, pointed }: Pr
 });
 
 const Scenery = memo((props: { clip: Clip | null; buildings: Building[]; t: number }) => (
-  <><Ground big shade={0.3} /><Standing {...props} timers /></>
+  <><Ground big shade={MAP_SHADE} /><Standing {...props} timers /></>
 ));
 
 function within(e: { clientX: number; clientY: number }, el: Element): [number, number] {

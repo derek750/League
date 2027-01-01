@@ -1,15 +1,18 @@
 /** The map itself, and what stands on it. */
 import { memo } from "react";
-import type { Building, Clip, Team } from "../api";
+import type { Building, Clip } from "../api";
 import { icon } from "../map/art";
+import { PIT_SPOTS, STRUCTURE_SIZE, TEAM_COLOURS, structureIcon } from "../map/appearance";
 import { ART } from "../map/paint";
-import { clock, hudAt, isDown, type Spot } from "../playback";
+import { pitAt } from "../map/objectives";
+export { pitAt } from "../map/objectives";
+import { clock, isDown, type Spot } from "../playback";
 import { ROLES } from "../scene";
 import { RENDER, useArt } from "./art";
 import { roleIcon } from "./bits";
 import { px, type Box } from "./play";
 
-export const HUE: Record<Team, string> = { us: "#2fc4f0", them: "#ff5458" };
+export const HUE = TEAM_COLOURS;
 
 // The middle of each building on the map picture, in game units, so the icons sit where the buildings stood.
 // Towers go lane by lane (top, mid, bot) from the outside in, then the two at the nexus.
@@ -22,8 +25,8 @@ const STOOD: Record<string, [number, number][]> = {
 };
 const share = (units: number): number => (units + 250) / 15350;
 const SPOTS = new Map(Object.entries(STOOD).flatMap(([side, all]) => all.map(([x, y], i): [string, Spot] => [`${side}-${NAMES[i]}`, { u: share(x), v: share(y) }])));
-const SIZE: Record<Building["kind"], number> = { tower: 38, inhibitor: 36, nexus: 54 };
-const PITS = { dragon: { u: 0.659, v: 0.304 }, baron: { u: 0.342, v: 0.698 } };
+const SIZE = STRUCTURE_SIZE;
+const PITS = PIT_SPOTS;
 
 /** Shapes the whole page shares, so each picture is loaded and decoded once. */
 export const Shapes = memo(function Shapes() {
@@ -55,8 +58,8 @@ export const Shapes = memo(function Shapes() {
         {ROLES.map((role) => shape(`role-${role}`, roleIcon(role), letters(role[0].toUpperCase(), 26)))}
         <symbol id="role-any" viewBox="0 0 34 34"><circle cx="17" cy="11" r="6.2" fill="#f0e6d2" /><path d="M5.5 29a11.5 10.5 0 0 1 23 0z" fill="#f0e6d2" /></symbol>
         {["dragon", "grubs", "herald", "baron"].map((n) => shape(`pit-${n}`, icon(`pit-${n}`), <><circle cx="17" cy="17" r="16" fill="#24475a" />{letters(n[0].toUpperCase() + n.slice(1), 9)}</>))}
-        {(["us", "them"] as const).flatMap((team, i) => (["tower", "inhibitor", "nexus"] as const).map((kind) => (
-          shape(`${kind}-${team}`, icon(kind === "tower" ? `tower-${i + 1}00` : `${kind}_building_${["blue", "red"][i]}`), <circle cx="17" cy="17" r="9" fill="#1d2a24" stroke={HUE[team]} strokeWidth="4" />)
+        {(["us", "them"] as const).flatMap((team) => (["tower", "inhibitor", "nexus"] as const).map((kind) => (
+          shape(`${kind}-${team}`, icon(structureIcon(kind, team)), <circle cx="17" cy="17" r="9" fill="#1d2a24" stroke={HUE[team]} strokeWidth="4" />)
         )))}
       </defs>
     </svg>
@@ -75,22 +78,6 @@ const Put = ({ id, at, size, opacity }: { id: string; at: Spot; size: number; op
   const [x, y] = px(at);
   return <use href={`#${id}`} x={x - size / 2} y={y - size / 2} width={size} height={size} opacity={opacity} />;
 };
-
-export type Pit = { kind: "dragon" | "grubs" | "herald" | "baron"; left: number };
-
-/** What a pit holds, and how long until it is there. Null if this patch's timers aren't known. */
-export function pitAt(clip: Clip, pit: keyof typeof PITS, t: number): Pit | null {
-  const of = (...kinds: string[]) => clip.countdowns.filter((c) => kinds.includes(c.kind));
-  const next = (all: Clip["countdowns"]): number => Math.max(0, ...all.filter((c) => c.start <= t && t < c.spawns).map((c) => c.spawns - t));
-  if (pit === "dragon") return of("dragon", "elder").length ? { kind: "dragon", left: next(of("dragon", "elder")) } : null;
-  const [first, herald, baron] = ["grub", "herald", "baron"].map((kind) => of(kind));
-  const hud = hudAt(clip.hud, t);
-  const came = (all: Clip["countdowns"]) => all.some((c) => c.spawns <= t);
-  const taken = (count: "grubs" | "heralds") => hud.us[count] + hud.them[count];
-  if (first.length && !came(herald) && !(came(first) && taken("grubs") >= 3)) return { kind: "grubs", left: next(first) };
-  if (herald.length && !came(baron) && !(came(herald) && taken("heralds") >= 1)) return { kind: "herald", left: next(herald) };
-  return baron.length ? { kind: "baron", left: next(baron) } : null;
-}
 
 type Standing = { clip: Clip | null; buildings: Building[]; t: number; timers?: boolean; box?: Box };
 

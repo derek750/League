@@ -47,7 +47,7 @@ export function ReplayViewer({ art, cleared, onCamp, moment, initial, close }: P
       <LayerMenu layers={layers} toggle={toggleLayer} art={art} />
     </header>
     {problem ? <p role="alert">{problem}</p> : !clip ? <p role="status">Loading replay…</p> : <ClipView
-      splitFeed detailedMap={pictures.map === "render"} clip={clip} range={range} layers={layers} art={art} active compare={null} vision={vision}
+      searchStyle splitFeed detailedMap={pictures.map === "render"} clip={clip} range={range} layers={layers} art={art} active compare={null} vision={vision}
       initialTime={initial.t} autoplay={initial.playing} onPlayback={remember}
       cleared={cleared} onCamp={onCamp}
       onAnalyze={(t, selected) => {
@@ -57,10 +57,7 @@ export function ReplayViewer({ art, cleared, onCamp, moment, initial, close }: P
         const query = new URLSearchParams({ game: clip.game.id, from: String(from), to: String(to), analyze: "1" });
         window.open(`/games.html#${query}`, "ghostline-games");
       }}
-      controls={<>
-        <button aria-pressed={layers.campTimers} disabled={!layers.camps} onClick={() => toggleLayer("campTimers")}>Jungle timers</button>
-        <VisionToggle vision={vision} onChange={setVision} />
-      </>}
+      controls={<VisionToggle vision={vision} onChange={setVision} />}
     />}
   </section>;
 }

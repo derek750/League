@@ -47,7 +47,6 @@ export const Feed = memo(function Feed({ clip, second, art, from = clip.start, o
         <strong>Kill & objective feed</strong>
         <button aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>{expanded ? "Recent only" : "Show history"}</button>
       </div>
-      {expanded && <p className="feed-scope">Game start to {clock(second)} · newest first</p>}
       <ol id={id} className="feed" aria-label="Kill feed">
         {recent.map((e, i) => (
           <li key={`${e.t}-${i}`} className={e.team ?? ""}>

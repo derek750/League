@@ -63,14 +63,17 @@
 .replay-viewer .player.dead .face { filter: grayscale(1) brightness(.45); }
 .replay-viewer .player.hidden { opacity: .35; }
 .replay-viewer .team button.name[aria-pressed=false] { opacity: .4; }
-.replay-viewer .map { display: grid; place-items: center; min-height: 0; overflow: hidden; }
+.replay-viewer .map { display: grid; place-items: center; min-height: 0; overflow: hidden; padding: 8px; }
+.replay-viewer .map-frame { position: relative; border: 1px solid var(--gold2); }
+.replay-viewer .map-frame::before, .replay-viewer .map-frame::after { content: ""; position: absolute; width: 11px; height: 11px; background: var(--black); border: 2px solid var(--gold); transform: rotate(45deg); z-index: 1; pointer-events: none; }
+.replay-viewer .map-frame::before { left: -7px; top: -7px; }
+.replay-viewer .map-frame::after { right: -7px; bottom: -7px; }
 .replay-viewer .map canvas { display: block; touch-action: none; border: 1px solid var(--gold2); }
 .replay-viewer .feed { display: grid; align-content: start; gap: 3px; padding: 7px; margin: 0; border: 1px solid var(--gold3); background: #06111d; list-style: none; overflow: auto; min-height: 90px; }
 .replay-viewer .feed-panel { display: flex; flex-direction: column; flex: 1; min-height: 100px; gap: 5px; padding: 7px; border: 1px solid var(--gold3); background: #06111d; }
 .replay-viewer .feed-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .replay-viewer .feed-heading strong { color: var(--gold); font: 11px var(--head); }
 .replay-viewer .feed-heading button { flex: none; min-height: 22px; padding: 2px 4px; font-size: 10px; }
-.replay-viewer .feed-scope { color: var(--soft); font-size: 10px; margin: 0; }
 .replay-viewer .feed-panel .feed { flex: 1; min-height: 30px; padding: 0; border: 0; overflow-y: auto; }
 .replay-viewer .feed:empty::after { content: "No recent recorded events"; color: var(--soft); font-size: 11px; }
 .replay-viewer .feed button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 3px 5px; border-color: #1c2c39; background: #07121d; font-size: 11px; }

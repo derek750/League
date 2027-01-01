@@ -2,7 +2,8 @@
 import type { Mark, Role, Team } from "../api";
 import { clock, TIMER_NAME, type Spot } from "../playback";
 import type { CampState } from "../camps";
-import { picture, portrait } from "./art";
+import { icon, picture, portrait } from "./art";
+import { MAP_SHADE, STRUCTURE_SIZE, TEAM_COLOURS, structureIcon } from "./appearance";
 import type { Body, Picture } from "./picture";
 import { mirrorSpot } from "./terrain";
 import { sees, sight, type Walls } from "./vision";
@@ -36,11 +37,11 @@ export function projection(size: number, camera: Camera): Projection {
   };
 }
 
-type Pen = { c: CanvasRenderingContext2D; at: Projection["toScreen"]; scale: number; r: number };
+type Pen = { c: CanvasRenderingContext2D; at: Projection["toScreen"]; scale: number; r: number; search: boolean; art: boolean; redraw: () => void };
 
-export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera, shown: Picture, art: boolean, redraw: () => void, detailedMap = false): void {
+export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera, shown: Picture, art: boolean, redraw: () => void, detailedMap = false, searchStyle = false): void {
   const { toScreen: at, scale } = projection(size, camera);
-  const pen: Pen = { c, at, scale, r: bodySize(size) };
+  const pen: Pen = { c, at, scale, r: searchStyle ? size * .023 : bodySize(size), search: searchStyle, art, redraw };
   c.clearRect(0, 0, size, size);
   c.lineJoin = c.lineCap = "round";
   c.textAlign = "center";
@@ -58,6 +59,10 @@ export function paint(c: CanvasRenderingContext2D, size: number, camera: Camera,
     // image for the existing wall mask so vision does not depend on the artwork.
     c.drawImage(detailed, ...at({ u: 0, v: 1 }), scale, scale);
   } else ground(pen, image);
+  if (searchStyle) {
+    c.fillStyle = `rgba(1,10,19,${MAP_SHADE})`;
+    c.fillRect(...at({ u: 0, v: 1 }), scale, scale);
+  }
   c.restore();
   const walls = wallsOf(image, shown.mirrored);
   if (shown.vision) fog(pen, shown, walls);
@@ -259,8 +264,18 @@ const METAL: Record<Team | "down", [string, string, string]> = {
 };
 const RIM = "#08090b";
 
-function building({ c, at, r: body }: Pen, { kind, team, spot, down }: Picture["buildings"][number]): void {
+function building(pen: Pen, { kind, team, spot, down }: Picture["buildings"][number]): void {
+  const { c, at, r: body } = pen;
   const [x, y] = at(spot);
+  if (pen.search) {
+    if (down) return;
+    const image = pen.art ? picture(icon(structureIcon(kind, team)), pen.redraw) : null;
+    if (image) {
+      const size = STRUCTURE_SIZE[kind] * pen.scale / 1000;
+      c.drawImage(image, x - size / 2, y - size / 2, size, size);
+      return;
+    }
+  }
   const r = body * (kind === "nexus" ? 0.75 : kind === "tower" ? 0.52 : 0.55);
   const [high, middle, low] = METAL[down ? "down" : team];
   const shade = c.createLinearGradient(0, y - 1.4 * r, 0, y + 1.3 * r);
@@ -325,6 +340,31 @@ function pill({ c }: Pick<Pen, "c">, text: string, x: number, y: number, colour 
 }
 
 function timers(pen: Pen, shown: Picture): void {
+  if (pen.search && shown.pits) {
+    const { c, scale } = pen;
+    const k = scale / 1000;
+    for (const pit of shown.pits) {
+      const [x, y] = pen.at(pit.spot);
+      const image = pen.art ? picture(icon(`pit-${pit.kind}`), pen.redraw) : null;
+      c.save();
+      c.globalAlpha = pit.left > 0 ? .5 : 1;
+      if (image) c.drawImage(image, x - 29 * k, y - 29 * k, 58 * k, 58 * k);
+      else label(pen, pit.kind, x, y);
+      c.restore();
+      if (pit.left <= 0) continue;
+      c.beginPath();
+      c.roundRect(x - 34 * k, y + 24 * k, 68 * k, 28 * k, 14 * k);
+      c.fillStyle = "#010a13";
+      c.fill();
+      c.strokeStyle = "#785a28";
+      c.lineWidth = 1.5 * k;
+      c.stroke();
+      c.font = `${19 * k}px system-ui, sans-serif`;
+      c.fillStyle = "#f0e6d2";
+      c.fillText(clock(Math.ceil(pit.left)), x, y + 38.5 * k);
+    }
+    return;
+  }
   const rows = { dragon: 0, baron: 0 };
   for (const t of shown.timers) {
     const pit = PIT_OF[t.kind];
@@ -363,8 +403,35 @@ function route(pen: Pen, points: Spot[], colour: string): void {
   c.restore();
 }
 
-function trail({ c, at }: Pen, { team, trail }: Body): void {
+function trail(pen: Pen, { team, trail }: Body): void {
+  const { c, at } = pen;
   if (!trail.length) return;
+  if (pen.search) {
+    c.save();
+    const width = 7 * pen.scale / 1000;
+    for (const [i, segment] of trail.entries()) {
+      const blend = (s: number): Spot => ({ u: segment.from.u + (segment.to.u - segment.from.u) * s, v: segment.from.v + (segment.to.v - segment.from.v) * s });
+      c.globalAlpha = ((i + 1) / trail.length) ** 1.25;
+      const points = segment.observed ? [segment.from, segment.to] : [blend(.22), blend(.62)];
+      line(pen, points);
+      c.strokeStyle = "#010a13";
+      c.lineWidth = width * 1.8;
+      c.stroke();
+      c.strokeStyle = TEAM_COLOURS[team];
+      c.lineWidth = width;
+      c.stroke();
+      if (i % 5 === 0) {
+        c.beginPath();
+        c.arc(...at(segment.from), width * .85, 0, Math.PI * 2);
+        c.fillStyle = "#010a13";
+        c.fill();
+        c.lineWidth = width * .42;
+        c.stroke();
+      }
+    }
+    c.restore();
+    return;
+  }
   c.save();
   c.strokeStyle = COLOURS[team];
   c.lineWidth = 2;
@@ -391,6 +458,13 @@ function lastSeen(pen: Pen, b: Body): void {
   if (b.seen.kind !== "lost" || !b.seen.lastSeen) return;
   const { c, at, r } = pen;
   const [x, y] = at(b.seen.lastSeen);
+  if (pen.search) {
+    c.save();
+    c.globalAlpha = .5;
+    body(pen, b, b.seen.lastSeen, false, pen.art, pen.redraw);
+    c.restore();
+    return;
+  }
   c.globalAlpha = Math.max(0.2, 0.55 - b.seen.lastSeen.ago / 120); // fainter the older it is
   c.setLineDash([3, 3]);
   c.beginPath();
@@ -407,6 +481,43 @@ function body(pen: Pen, b: Body, spot: Spot, observed: boolean, art: boolean, re
   const { c, at, r } = pen;
   const [x, y] = at(spot);
   const face = art && b.champion ? picture(portrait(b.champion), redraw) : null;
+  if (pen.search) {
+    c.save();
+    c.beginPath();
+    c.arc(x, y, r * 1.14, 0, 2 * Math.PI);
+    c.fillStyle = "#010a13";
+    c.fill();
+    c.beginPath();
+    c.arc(x, y, r * .92, 0, 2 * Math.PI);
+    c.fillStyle = DARK[b.team];
+    c.fill();
+    if (face) {
+      c.save();
+      c.clip();
+      c.drawImage(face, x - r * 1.05, y - r * 1.05, r * 2.1, r * 2.1);
+      c.restore();
+    } else {
+      c.font = `700 ${r * .8}px system-ui, sans-serif`;
+      c.fillStyle = "#f0e6d2";
+      c.fillText(initials(b), x, y);
+    }
+    c.beginPath();
+    c.arc(x, y, r, 0, 2 * Math.PI);
+    c.strokeStyle = TEAM_COLOURS[b.team];
+    c.lineWidth = r * .17;
+    c.setLineDash(observed ? [] : [r * .3, r * .22]);
+    c.stroke();
+    c.setLineDash([]);
+    if (b.casting) {
+      c.beginPath();
+      c.arc(x, y, r * 1.32, 0, 2 * Math.PI);
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    c.restore();
+    return;
+  }
   c.beginPath();
   c.arc(x, y, r, 0, 2 * Math.PI);
   c.fillStyle = DARK[b.team];
