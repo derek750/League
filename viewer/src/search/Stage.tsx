@@ -150,7 +150,7 @@ export function Stage({ buildings, scene, said, step, watching, active, resume, 
             <button id="full" className="icon" {...tip("Open viewer", "F")} onClick={openViewer}>{I.full}</button>
             <span className="br" />
             <span className="how">
-              <a className="button icon toggle" href={gameLink(watching.moment, range)} target="ghostline-games" {...tip("Watch the whole game")}>{I.out}</a>
+              <a className="button icon toggle" href={gameLink(watching.moment, range)} {...tip("Watch the whole game")}>{I.out}</a>
               <button className="icon toggle" aria-pressed={mine} {...tip("Your drawing", "D")} onClick={() => setMine(!mine)}>{I.pencil}</button>
               <span className="seg" role="group" aria-label="Speed">{SPEEDS.map((x) => <button key={x} aria-pressed={run.speed === x} onClick={() => run.setSpeed(x)}>{x}×</button>)}</span>
             </span>

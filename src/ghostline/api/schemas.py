@@ -23,6 +23,17 @@ class GameSummary(BaseModel):
     winner_side: Side | None
 
 
+class Pick(BaseModel):
+    player: str
+    champion: str
+    role: Role
+
+
+class LibraryGame(GameSummary):
+    blue_picks: list[Pick]
+    red_picks: list[Pick]
+
+
 class TeamInfo(BaseModel):
     name: str
     side: Side

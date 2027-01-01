@@ -591,3 +591,38 @@ live translation checks skipped.
 ## Remove map corner decorations across views
 
 - Removed the shared board corner diamonds from the start page and other search views. Kept selection indicators and timeline markers.
+
+## Games dashboard
+
+- Used the library search and filter pattern in [Hudl](https://www.hudl.com/support/club-volleyball/guides/navigate-your-video) and the date and duration columns in [Games of Legends](https://gol.gg/tournament/list/). Compared a full-width draft list with a split lineup preview using invented games. Implemented the list for direct replay access.
+- Added a local catalog endpoint with role-ordered picks. The dashboard filters the complete index and renders 40 rows at a time. Whole games reuse the focused replay viewer. Play, result ranges and analysis links retain their existing behavior.
+- Verified the browser flow on demo games, including responsive widths from 320 to 1440 pixels, winner visibility, filtering, returning from a full replay and opening Analyze. Viewer tests passed (116), Python tests passed (524, 49 skipped) and production build succeeded.
+
+## Refine the Games match list
+
+- Chose the full-width draft list. Fixed each role to its own column with sticky role icons, moved team names outside the two drafts, and highlighted matching players and champions. Kept Play and replay styling unchanged.
+- Checked alignment and horizontal overflow on all 45 local games at 13 viewport widths from 320 to 1680 pixels. Demo browser checks covered matching picks, spoiler controls, replay navigation and Analyze. All 116 viewer tests and the production build passed.
+
+## Shared Search and Games navigation
+
+- Kept the Games header across both views. Search and Games switch in the current document with browser history and direct URLs. The query sits above the results on desktop and before the map on mobile.
+- Checked both entry points with demo games, including query and filter retention, Back and Forward, a single connected header and a single tab.
+
+## Custom Games dropdowns
+
+- Reused the Search time picker for league, patch and sort. Long menus scroll, highlight the selected option and support keyboard navigation. The time picker keeps its range indicators.
+- Exercised all three menus with invented options across five browser widths, including 320 px. Verified Home, End, Escape, outside dismissal, filtering and the Search time picker. All 116 viewer tests and the production build passed.
+
+## Games first
+
+- Games is the first navigation item and default view. Search remains directly available at `/?search`. Verified both landing URLs, tab order, filter retention, Back and Forward with demo games. All 116 viewer tests and the production build passed.
+
+## Scenes and analysis
+
+- Combined the single-map plan and side-by-side comparison designs. Selecting a similar play links the two maps by elapsed time and camera. Both layouts use one Notes drawer that opens over the workspace and saves with the scene.
+- Checked demo search, linked stepping and zoom, team visibility, undo and redo, and saving and reopening notes in Chromium. Fixed narrow screens retaining the previous canvas width. Checked layouts down to 320 px. All 116 viewer tests and the production build passed.
+
+## Replay links and timeline cuts
+
+- Removed the old analysis sidebar and its duplicate game and sentence searches. Game links and replays opened from Analysis now use the shared game viewer. Games and Search remain in the header.
+- Added synchronized Scene and Match tracks with separate events and recording gaps. A gap crossing the visible window keeps its full duration label. Tested clipped and trailing gaps, previous and next events, whole-game switching, replay return and linked seeking with synthetic demo data. All 118 viewer tests and the production build passed.

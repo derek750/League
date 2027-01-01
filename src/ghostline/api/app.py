@@ -14,7 +14,7 @@ from ghostline.api.feedback import FeedbackStore, UnknownFeedback
 from ghostline.api.finder import Finder, Method
 from ghostline.api.library import Library, UnknownGame, empty_map
 from ghostline.api.scenes import SceneStore, UnknownScene
-from ghostline.api.schemas import Answer, Building, Clip, Feedback, FeedbackDraft, GameSummary, Moment, Scene, SceneDraft, SceneSummary
+from ghostline.api.schemas import Answer, Building, Clip, Feedback, FeedbackDraft, GameSummary, LibraryGame, Moment, Scene, SceneDraft, SceneSummary
 from ghostline.ask import AskError
 from ghostline.windows import folder
 
@@ -67,6 +67,10 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore, feedback: F
         return Health(
             demo=library.n == demo.NAME, games=library.games.height, methods=finder.methods, sentences=finder.reads_sentences, art=pictures.exists()
         )
+
+    @app.get("/api/catalog")
+    def catalog() -> list[LibraryGame]:
+        return library.catalog()
 
     @app.get("/api/games")
     def games(text: str = "", limit: int = 100) -> list[GameSummary]:
