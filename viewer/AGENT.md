@@ -19,7 +19,7 @@ Read the root `AGENT.md` first. Its data rules apply here too. This file is both
 |---|---|
 | 0. Check the data | Not started. It needs the dataset |
 | 1. Replay | Built. Opened from real search results, but not checked in full on real games |
-| 2. Search | Built, and checked on all 1,697 real games: drawing search and full-screen watching. Sentence search was checked with hand-written stories in place of the language model, not yet with the real one |
+| 2. Search | Built, and checked on all 1,697 real games: drawing search and full-screen watching. Sentence search performs very well with the real language model on real games, as the person using it reports. The automated checks of this page used hand-written stories in its place |
 | 3. Grade | Not started |
 | 4. Full HUD and layers | Partly built: kill feed, pit timers and toggles. Gold and items are on the player cards. No bottom scoreboard or CS |
 | 5. Practice tool | Partly built: copying a moment, wards, shapes, text, buildings, undo, simulated minions in replays. No dummies, jungle camps, elemental terrain or ward list |

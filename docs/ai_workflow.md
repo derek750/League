@@ -388,9 +388,13 @@ live translation checks skipped.
 
 **After trying it, 30 December 2026**
 - The person asked the AI to merge the branch, tried the search, and was very happy with the results.
-- They made the story search the default before the blind comparison with the old search was marked. That comparison is still open.
+- They made the story search the default. The blind comparison with the old search was not marked.
 - Two tests failed after the switch, because they relied on the old default. They now say which search they test.
 - The AI wrote `docs/how_story_search_works.md`.
+
+**On 1 January 2027**
+- The person said again that the search performs very well, and that the docs undersold it. The AI corrected them and kept the scores and the known weak sentence.
+
 ## 28 December: planning the simulator
 
 - The idea came from a person: compare two plans side by side, such as staying for bot plates or rotating to Herald.

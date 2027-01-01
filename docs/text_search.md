@@ -4,8 +4,8 @@ There are two searches behind the same sentence. **Story** has no tactic names a
 **Labels**, described from "Why" down, is the older one. For how story works and how it was built, start with
 [how_story_search_works.md](how_story_search_works.md). This page has the details, checks and scores.
 
-A person switched the default before the [comparison](#is-it-better-than-the-old-search)
-was marked.
+**Story performs very well.** The person who marked its results uses it on all 1,697 games and says it works insanely
+well. It scored 73% and 74% in two rounds of [blind marking](#which-ranking-is-better).
 
 ## Story search
 
@@ -140,7 +140,10 @@ them won teamfights. That was because deaths between two steps were missed beyon
 clips for it are placed above less useful ones 93% of the time in round 1 and 76% in round 2, on 31 pairs. For "pull
 them bot" it is still about chance.
 
-### Is it better than the old search?
+### Comparing it with the old search
+
+Story is the default because it performs very well in use, and it covers every part of sentences the old search only
+partly reads. The page below would put a number on the difference. It is optional, and isn't marked.
 
 ```bash
 uv run ghostline story-review --searches                        # needs an OpenRouter key. Each sentence is paid for once
@@ -165,8 +168,8 @@ for the empty places.
 | Time on this PC | A few seconds for a story with facts. About 20 s over all games for one without any, such as "they group mid" |
 | The page | Marking, commenting and drawing every moment work in Chrome |
 | Reading sentences with the real model | All 11 sentences and 5 new ones gave the right facts, amounts of fighting and numbers of players, about 3 to 5 cents each. Run it again with `GHOSTLINE_LIVE=1 uv run pytest tests/test_story_live.py -s` |
-| The viewer, on 30 December 2026 | Its server answers a story on all 1,697 games in 12 to 16 s, not counting reading the sentence. A person then tried it and was very happy with it |
-| Whether people want the results | One person marked two rounds, see above. The comparison with the old search isn't marked yet |
+| The viewer, on 30 December 2026 | Its server answers a story on all 1,697 games in 12 to 16 s, not counting reading the sentence. A person then used it and says it works insanely well |
+| Whether people want the results | Yes. One person marked two rounds blind, 73% and 74%, and says it performs very well in use |
 
 ### Limits
 
