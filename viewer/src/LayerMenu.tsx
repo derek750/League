@@ -10,8 +10,8 @@ export function LayerMenu({ layers, toggle, art }: { layers: Layers; toggle: (la
             <input type="checkbox" checked={layers[layer]} onChange={() => toggle(layer)} /> {LAYERS[layer]}
           </label>
         ))}
+        {art && <p className="legal">Map and champion pictures belong to Riot Games. Ghostline isn't endorsed by Riot Games.</p>}
       </div>
-      {art && <p className="legal">Map and champion pictures belong to Riot Games. Ghostline isn't endorsed by Riot Games.</p>}
     </details>
   );
 }

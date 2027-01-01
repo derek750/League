@@ -11,6 +11,14 @@ const line = (d: string) => (
 const solid = (d: string) => <svg className="i" viewBox="0 0 20 20" aria-hidden><path d={d} fill="currentColor" /></svg>;
 
 export const I = {
+  redo: line("M12.5 4L17 7.5 12.5 11M15.5 7.5H8a4.2 4.2 0 0 0 0 8.4h3"),
+  notes: line("M4 2h12v16H4zM7 6h6M7 10h6M7 14h4"),
+  folder: line("M2 4h6l2 2h8v11H2zM2 9h16"),
+  filter: line("M2 6h4m3 0h9M2 14h9m3 0h4M6 4h3v4H6zM11 12h3v4h-3z"),
+  eye: line("M1 10Q10-2 19 10Q10 22 1 10zM13 10a3 3 0 11-6 0 3 3 0 016 0"),
+  people: line("M12 7a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0M2 17q0-5 6-5t6 5M15 4q5 4 0 6M16 12q3 1 3 5"),
+  layers: line("M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"),
+  hand: line("M6 10V4a1.2 1.2 0 012.4 0v5-6a1.2 1.2 0 012.4 0v6-5a1.2 1.2 0 012.4 0v6-3a1.2 1.2 0 012.4 0v5q0 6-5 6H9q-3 0-5-4l-2-4q1-2 4 1z"),
   back: line("M12 4.5L6.5 10l5.5 5.5"), on: line("M8 4.5l5.5 5.5L8 15.5"), down: line("M5.5 8l4.5 4.5L14.5 8"),
   undo: line("M7.5 4L4 7.5 7.5 11M4.5 7.5H12a4.2 4.2 0 0 1 0 8.4H8"), bin: line("M4 6h12M8 6V3.8h4V6M5.6 6l.8 10.2h7.2L14.4 6"),
   tick: line("M4 10.5l4 4L16 6"), nope: line("M5 5l10 10M15 5L5 15"), find: line("M8.8 3.8a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12.6 12.6l4 4"),

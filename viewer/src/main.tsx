@@ -8,8 +8,6 @@ if (!new URLSearchParams(location.search).has("search")) {
   history.replaceState(history.state, "", "/games.html" + location.search + location.hash);
 }
 
-window.name = "ghostline-search"; // so the games page can come back to this tab
-
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Workspace />
