@@ -13,7 +13,7 @@ import "./replayViewer.css";
 
 export type Playback = { t: number; playing: boolean };
 
-type Props = { art: boolean; initial: Playback; close: (playback: Playback) => void } &
+type Props = { wholeGame?: boolean; art: boolean; initial: Playback; close: (playback: Playback) => void } &
   ({ moment: Moment; gameId?: never } | { gameId: string; moment?: never });
 
 export function ReplayViewer(props: Props) {
@@ -42,7 +42,7 @@ export function ReplayViewer(props: Props) {
   return <ReplayFrame back={back} leave={leave} game={game} menu={<LayerMenu layers={layers} toggle={toggleLayer} art={art} />}>
     {problem ? <p role="alert">{problem}</p> : !clip ? <p role="status">Loading replay…</p> : <ClipView
       searchStyle splitFeed detailedMap={pictures.map === "render"} clip={clip} range={range} layers={layers} art={art} active compare={null} vision={vision}
-      initialTime={initial.t} autoplay={initial.playing} onPlayback={remember}
+      initialWhole={props.wholeGame} initialTime={initial.t} autoplay={initial.playing} onPlayback={remember}
       onAnalyze={(t, selected) => {
         const end = selected?.end ?? clip.end;
         const from = Math.floor(Math.min(t, end - 1));

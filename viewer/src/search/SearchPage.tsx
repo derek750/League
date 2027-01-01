@@ -35,6 +35,7 @@ export function SearchPage() {
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<Moment | null>(null);
   const [full, setFull] = useState(false);
+  const [whole, setWhole] = useState(false);
   const [viewerStart, setViewerStart] = useState<Playback | null>(null);
   const [resume, setResume] = useState<Playback | null>(null);
   const [note, setNote] = useState<Note | null>(null);
@@ -61,8 +62,10 @@ export function SearchPage() {
   /* Searching. The drawing is searched whenever it changes; a sentence only when it is sent. */
   const wanted = said || !scene.players.length ? null : forSearch({ ...scene, name: "Drawing", notes: "" });
   const key = wanted && JSON.stringify(wanted);
+  const previousKey = useRef(key);
   useEffect(() => {
-    setLimit(PAGE);
+    if (previousKey.current !== key) setLimit(PAGE);
+    previousKey.current = key;
     if (!key) return setFound(null);
     const again = kept.get(key);
     if (again) return setFound(again);
@@ -122,7 +125,38 @@ export function SearchPage() {
     });
   };
   // The viewer fills this page while keeping the browser window and its controls intact.
-  const go = (at?: Playback) => { setViewerStart(at ?? (part ? { t: part.from, playing: true } : null)); setFull(true); };
+  const go = (at?: Playback, wholeGame = false) => {
+    if (!open || !part) return;
+    const start = at ?? { t: part.from, playing: true };
+    setViewerStart(start);
+    setWhole(wholeGame);
+    setFull(true);
+    if (wholeGame) window.history.pushState({ wholeGame: momentId(open) }, "");
+  };
+
+  // Keep the workspace mounted so Back restores the drawing and selected result.
+  useEffect(() => {
+    if (!open) return;
+    const restore = (event: PopStateEvent) => {
+      if (event.state?.wholeGame === momentId(open)) {
+        setWhole(true);
+        setFull(true);
+      } else if (whole) {
+        setFull(false);
+      }
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [open, whole]);
+
+  const leaveViewer = (at: Playback) => {
+    if (whole) {
+      window.history.back();
+      return;
+    }
+    setResume(at);
+    setFull(false);
+  };
   function close() {
     setOpen(null);
     setFull(false);
@@ -180,7 +214,7 @@ export function SearchPage() {
           />
         </main>
         {full && open && viewerStart && <ReplayViewer key={momentId(open)} moment={open} initial={viewerStart} art={health?.art ?? false}
-          close={(at) => { setResume(at); setFull(false); }} />}
+          wholeGame={whole} close={leaveViewer} />}
       </div>
       {note && <Toast note={note} onGone={() => setNote(null)} />}
       <Tips />

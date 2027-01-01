@@ -626,3 +626,9 @@ live translation checks skipped.
 
 - Removed the old analysis sidebar and its duplicate game and sentence searches. Game links and replays opened from Analysis now use the shared game viewer. Games and Search remain in the header.
 - Added synchronized Scene and Match tracks with separate events and recording gaps. A gap crossing the visible window keeps its full duration label. Tested clipped and trailing gaps, previous and next events, whole-game switching, replay return and linked seeking with synthetic demo data. All 118 viewer tests and the production build passed.
+
+## UI review fixes
+
+- Verified with a mocked scene API that a delayed save cannot overwrite a different scene or clear subsequent edits. Opened, edited and reloaded a synthetic roster with duplicate and unassigned roles.
+- Checked stale and valid dashboard filters against the demo catalog. Kept the drawing, all 24 expanded results, selected card and paused timestamp through Games, whole-game replay, Results and browser Back/Forward in Chromium.
+- Production build passed. All 119 viewer tests passed. Python had 524 passes and 49 skips.
