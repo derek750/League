@@ -583,3 +583,7 @@ live translation checks skipped.
 - Compared the previous and updated detector across 45 local replays. Selected 125 jungler windows with an observation within 800 units of Wolves, about 30 net gold followed by a patch-compatible large wolf payout within 20 seconds, and a matching total. The detector started a Wolves timer on the last payment in 32 windows before and 104 after. All 32 previous matches were retained. This checks a specific reward pattern, not accuracy against recorded kills.
 - Prefer close Wolves payouts over speculative sparse amounts. A delayed final payment can finish an older sequence even if the same amount could start a shorter one. Equally long partial interpretations still block confirmation. Opposing team payouts no longer interrupt the sequence.
 - Added invented regressions for both views, an enemy plate, missing small wolf and ambiguous large wolf gold. All 114 viewer tests and the production build passed.
+
+## Simplify the replay map frame
+
+- Removed the two decorative corner diamonds from the full game viewer. Kept the gold border and timeline event markers.
