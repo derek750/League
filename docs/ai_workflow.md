@@ -616,3 +616,13 @@ live translation checks skipped.
 ## Games first
 
 - Games is the first navigation item and default view. Search remains directly available at `/?search`. Verified both landing URLs, tab order, filter retention, Back and Forward with demo games. All 116 viewer tests and the production build passed.
+
+## Scenes and analysis
+
+- Combined the single-map plan and side-by-side comparison designs. Selecting a similar play links the two maps by elapsed time and camera. Both layouts use one Notes drawer that opens over the workspace and saves with the scene.
+- Checked demo search, linked stepping and zoom, team visibility, undo and redo, and saving and reopening notes in Chromium. Fixed narrow screens retaining the previous canvas width. Checked layouts down to 320 px. All 116 viewer tests and the production build passed.
+
+## Replay links and timeline cuts
+
+- Removed the old analysis sidebar and its duplicate game and sentence searches. Game links and replays opened from Analysis now use the shared game viewer. Games and Search remain in the header.
+- Added synchronized Scene and Match tracks with separate events and recording gaps. A gap crossing the visible window keeps its full duration label. Tested clipped and trailing gaps, previous and next events, whole-game switching, replay return and linked seeking with synthetic demo data. All 118 viewer tests and the production build passed.

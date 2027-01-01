@@ -7,6 +7,7 @@ export type Gesture = { spot: Spot; reach: number; start: boolean; end: boolean 
 
 type Props = {
   picture: Picture;
+  linkedCamera?: [Camera, React.Dispatch<React.SetStateAction<Camera>>];
   art: boolean;
   detailedMap?: boolean;
   searchStyle?: boolean;
@@ -26,11 +27,12 @@ function inBounds(camera: Camera, size: number): Camera {
   return { ...camera, x: Math.min(0, Math.max(spare, camera.x)), y: Math.min(0, Math.max(spare, camera.y)) };
 }
 
-export function MapView({ picture, art, detailedMap = false, searchStyle = false, panning, cursor, onGesture, onTap }: Props) {
+export function MapView({ picture, linkedCamera, art, detailedMap = false, searchStyle = false, panning, cursor, onGesture, onTap }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState(600);
-  const [camera, setCamera] = useState(WHOLE);
+  const local = useState(WHOLE);
+  const [camera, setCamera] = linkedCamera ?? local;
   const [, setLoads] = useState(0);
   const press = useRef<"pan" | "tool" | null>(null);
   const dragged = useRef(0);
@@ -43,7 +45,7 @@ export function MapView({ picture, art, detailedMap = false, searchStyle = false
     });
     watcher.observe(box.current!);
     return () => watcher.disconnect();
-  }, []);
+  }, [setCamera]);
 
   useLayoutEffect(() => {
     const sharp = window.devicePixelRatio || 1;
@@ -74,7 +76,7 @@ export function MapView({ picture, art, detailedMap = false, searchStyle = false
     };
     target.addEventListener("wheel", zoom, { passive: false });
     return () => target.removeEventListener("wheel", zoom);
-  }, [size]);
+  }, [size, setCamera]);
 
   const gesture = (e: Pointer, start: boolean, end: boolean) => {
     const at = projection(size, camera);

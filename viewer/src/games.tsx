@@ -5,7 +5,7 @@ import "@fontsource/marcellus/400.css";
 const params = new URLSearchParams(location.search);
 const watch = params.get("watch");
 const workspace = () => params.has("viewer") || new URLSearchParams(location.hash.slice(1)).has("game");
-// A named Games tab can also receive a moment from the search page.
+// A hash-only replay link needs the viewer entry point.
 if (!workspace()) window.addEventListener("hashchange", () => {
   if (workspace()) location.reload();
 });
