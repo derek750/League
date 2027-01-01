@@ -51,7 +51,13 @@ export function Dashboard({ onLocation }: { onLocation: (href: string) => void }
   useEffect(() => {
     let live = true;
     Promise.all([api.catalog(), api.health()]).then(([all, health]) => {
-      if (live) { setGames(all); setDemo(health.demo); setStatus("ready"); }
+      if (!live) return;
+      setGames(all);
+      setDemo(health.demo);
+      // A bookmarked filter may belong to another local game library.
+      setLeague((value) => all.some((game) => game.league === value) ? value : "");
+      setPatch((value) => all.some((game) => game.patch && patchName(game.patch) === value) ? value : "");
+      setStatus("ready");
     }, () => { if (live) setStatus("error"); });
     return () => { live = false; };
   }, []);
