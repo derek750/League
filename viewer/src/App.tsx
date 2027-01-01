@@ -37,6 +37,8 @@ export function App() {
   const [history, setHistory] = useState(() => begin(emptyScene()));
   const [saved, setSaved] = useState<Saved>(() => ({ id: null, scene: history.now }));
   const [opened, setOpened] = useState(0); // counts scenes opened, so each starts with a fresh clock
+  const pendingSave = useRef<symbol | null>(null);
+  const [saving, setSaving] = useState(false);
   const [scenes, setScenes] = useState<SceneSummary[]>([]);
   const [sceneResults, setResults] = useState<Results | null>(null);
   const [method, setMethod] = useState<Method | null>(null);
@@ -112,6 +114,8 @@ export function App() {
   const edit = (next: Scene, id: string | null, clip?: Clip) => {
     if (id && id === saved.id) return setMode("analyze");
     if (unsaved && !window.confirm("This scene has changes that aren't saved. Leave them?")) return;
+    pendingSave.current = null;
+    setSaving(false);
     setSource(clip ?? null);
     if (clip !== watching?.clip || watching?.compare) setWatching(null);
     setHistory(begin(next));
@@ -125,11 +129,25 @@ export function App() {
     setMode("analyze");
   };
 
-  const save = () =>
-    api.saveScene(scene, saved.id).then((s) => {
-      setSaved({ id: s.id, scene });
+  const save = async () => {
+    if (pendingSave.current) return;
+    const request = Symbol();
+    pendingSave.current = request;
+    setSaving(true);
+    try {
+      const result = await api.saveScene(scene, saved.id);
+      // A different scene may have opened while the server was writing this one.
+      if (pendingSave.current === request) setSaved({ id: result.id, scene });
       listScenes();
-    }, onProblem);
+    } catch (error) {
+      onProblem(error);
+    } finally {
+      if (pendingSave.current === request) {
+        pendingSave.current = null;
+        setSaving(false);
+      }
+    }
+  };
 
   const remove = (s: SceneSummary) => {
     if (!window.confirm(`Delete "${s.name}"?`)) return;
@@ -205,7 +223,7 @@ export function App() {
           <span className="gap" />
           {health?.demo && <span className="sub">Demo</span>}
           {currentSource && <div className="origin"><span>{currentSource.game.event} · Game {currentSource.game.game_number}</span><Patch clip={currentSource} /></div>}
-          <button className="main" onClick={save} disabled={!unsaved && saved.id !== null}>{!unsaved && saved.id ? "Saved" : "Save scene"}</button>
+          <button className="main" onClick={save} disabled={saving || (!unsaved && saved.id !== null)}>{saving ? "Saving…" : !unsaved && saved.id ? "Saved" : "Save scene"}</button>
         </div>
         <SceneView key={opened} scene={scene} buildings={buildings} layers={layers} art={art} vision={vision}
           source={currentSource} change={change} controls={controls}
