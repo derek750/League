@@ -1,5 +1,5 @@
 /** Small parts used all over the search screen. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { icon } from "../map/art";
 import type { Role, Team } from "../api";
 import { useArt } from "./art";
@@ -11,6 +11,14 @@ const line = (d: string) => (
 const solid = (d: string) => <svg className="i" viewBox="0 0 20 20" aria-hidden><path d={d} fill="currentColor" /></svg>;
 
 export const I = {
+  redo: line("M12.5 4L17 7.5 12.5 11M15.5 7.5H8a4.2 4.2 0 0 0 0 8.4h3"),
+  notes: line("M4 2h12v16H4zM7 6h6M7 10h6M7 14h4"),
+  folder: line("M2 4h6l2 2h8v11H2zM2 9h16"),
+  filter: line("M2 6h4m3 0h9M2 14h9m3 0h4M6 4h3v4H6zM11 12h3v4h-3z"),
+  eye: line("M1 10Q10-2 19 10Q10 22 1 10zM13 10a3 3 0 11-6 0 3 3 0 016 0"),
+  people: line("M12 7a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0M2 17q0-5 6-5t6 5M15 4q5 4 0 6M16 12q3 1 3 5"),
+  layers: line("M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"),
+  hand: line("M6 10V4a1.2 1.2 0 012.4 0v5-6a1.2 1.2 0 012.4 0v6-5a1.2 1.2 0 012.4 0v6-3a1.2 1.2 0 012.4 0v5q0 6-5 6H9q-3 0-5-4l-2-4q1-2 4 1z"),
   back: line("M12 4.5L6.5 10l5.5 5.5"), on: line("M8 4.5l5.5 5.5L8 15.5"), down: line("M5.5 8l4.5 4.5L14.5 8"),
   undo: line("M7.5 4L4 7.5 7.5 11M4.5 7.5H12a4.2 4.2 0 0 1 0 8.4H8"), bin: line("M4 6h12M8 6V3.8h4V6M5.6 6l.8 10.2h7.2L14.4 6"),
   tick: line("M4 10.5l4 4L16 6"), nope: line("M5 5l10 10M15 5L5 15"), find: line("M8.8 3.8a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12.6 12.6l4 4"),
@@ -95,14 +103,24 @@ export function Toast({ note, onGone }: { note: Note; onGone: () => void }) {
   return <div id="toast" role="status">{note.text}{note.undo && <button onClick={note.undo}>{I.undo}Undo</button>}</div>;
 }
 
-type Option<T> = { value: T; name: string; range: [number, number] };
+type Option<T> = { value: T; name: string; range?: [number, number] };
 const LONG_GAME_S = 2400;
 
 /** A list to choose from, in the page's own look. Works with the keyboard like an ordinary one. */
-export function Picker<T>({ label, lead, options, chosen, onChoose }: { label: string; lead: ReactNode; options: Option<T>[]; chosen: number; onChoose: (value: T) => void }) {
+export function Picker<T>({ label, lead, options, chosen, onChoose }: { label: string; lead?: ReactNode; options: Option<T>[]; chosen: number; onChoose: (value: T) => void }) {
   const [at, setAt] = useState<number | null>(null); // null when closed
   const box = useRef<HTMLDivElement>(null);
+  const id = useId();
   const open = at !== null;
+  useLayoutEffect(() => {
+    if (at === null) return;
+    const list = box.current?.querySelector("ul");
+    const item = list?.children[at] as HTMLElement | undefined;
+    if (!list || !item) return;
+    if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
+    else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight)
+      list.scrollTop = item.offsetTop + item.offsetHeight - list.clientHeight;
+  }, [at]);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setAt(null); };
@@ -113,6 +131,7 @@ export function Picker<T>({ label, lead, options, chosen, onChoose }: { label: s
   const press = (e: React.KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step) setAt(open ? (at + step + options.length) % options.length : chosen);
+    else if (open && (e.key === "Home" || e.key === "End")) setAt(e.key === "Home" ? 0 : options.length - 1);
     else if (open && (e.key === "Enter" || e.key === " ")) choose(at);
     else if (open && e.key === "Escape") setAt(null);
     else { if (e.key === "Tab") setAt(null); return; }
@@ -121,16 +140,16 @@ export function Picker<T>({ label, lead, options, chosen, onChoose }: { label: s
   };
   return (
     <div className="pick" ref={box}>
-      <button aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${options[chosen].name}`} aria-activedescendant={open ? `pick${at}` : undefined}
+      <button type="button" role="combobox" aria-controls={open ? id : undefined} aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${options[chosen].name}`} aria-activedescendant={open ? `${id}-${at}` : undefined}
         onClick={() => setAt(open ? null : chosen)} onKeyDown={press}>
         {lead}<span>{options[chosen].name}</span>{I.down}
       </button>
       {open && (
-        <ul role="listbox" aria-label={label}>
+        <ul id={id} role="listbox" aria-label={label}>
           {options.map((o, i) => (
-            <li key={o.name} id={`pick${i}`} role="option" aria-selected={i === chosen} className={i === at ? "at" : ""} onPointerEnter={() => setAt(i)} onClick={() => choose(i)}>
+            <li key={o.name} id={`${id}-${i}`} role="option" aria-selected={i === chosen} className={i === at ? "at" : ""} onMouseDown={(e) => e.preventDefault()} onPointerMove={(e) => { if (e.pointerType === "mouse") setAt(i); }} onClick={() => choose(i)}>
               {o.name}
-              <span className="range"><i style={{ left: `${(o.range[0] / LONG_GAME_S) * 100}%`, right: `${100 - (Math.min(o.range[1], LONG_GAME_S) / LONG_GAME_S) * 100}%` }} /></span>
+              {o.range && <span className="range"><i style={{ left: `${(o.range[0] / LONG_GAME_S) * 100}%`, right: `${100 - (Math.min(o.range[1], LONG_GAME_S) / LONG_GAME_S) * 100}%` }} /></span>}
             </li>
           ))}
         </ul>

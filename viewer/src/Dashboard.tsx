@@ -1,5 +1,3 @@
-import "@fontsource-variable/geist";
-import "./style.css";
 import "./dashboard.css";
 import { useEffect, useMemo, useState } from "react";
 import { api, type LibraryGame } from "./api";
@@ -7,12 +5,17 @@ import { filterGames } from "./catalog";
 import { patchName } from "./economy";
 import { portrait } from "./map/art";
 import { clock } from "./playback";
-import { I } from "./search/bits";
+import { I, Picker } from "./search/bits";
 
 const pageSize = 40;
 const dateFormat = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 const roles = ["top", "jungle", "mid", "bot", "support"];
+
+const orders = [
+  { value: "newest", name: "Newest first" }, { value: "oldest", name: "Oldest first" },
+  { value: "longest", name: "Longest first" }, { value: "shortest", name: "Shortest first" },
+];
 
 function Roles() {
   return <span className="picks">{roles.map((role) =>
@@ -33,7 +36,7 @@ function Team({ game, side, results, terms }: { game: LibraryGame; side: "blue" 
   </span>;
 }
 
-export function Dashboard() {
+export function Dashboard({ onLocation }: { onLocation: (href: string) => void }) {
   const [games, setGames] = useState<LibraryGame[]>([]);
   const [status, setStatus] = useState<"loading" | "error" | "ready">("loading");
   const [params] = useState(() => new URLSearchParams(location.search));
@@ -62,11 +65,12 @@ export function Dashboard() {
     return url;
   }, [query, league, patch, order, results]);
   useEffect(() => {
+    onLocation(url.href);
     if (url.href !== location.href) {
       window.history.replaceState(null, "", url);
       setLimit(pageSize);
     }
-  }, [url]);
+  }, [url, onLocation]);
 
   useEffect(() => {
     if (status === "ready" && history.state?.scroll != null) window.scrollTo(0, history.state.scroll);
@@ -81,10 +85,6 @@ export function Dashboard() {
   const watchParams = Object.fromEntries(url.searchParams);
   const remember = () => history.replaceState({ scroll: window.scrollY, limit }, "", location.href);
   return <div className="catalog">
-    <header>
-      <a href="/" target="ghostline-search">Ghostline</a>
-      <nav><a href="/" target="ghostline-search">Search</a><span aria-current="page">Games</span><a href="?viewer">Scenes &amp; analysis</a></nav>
-    </header>
     <main>
       <div className="catalog-title">
         <h1>Games</h1>
@@ -94,16 +94,11 @@ export function Dashboard() {
       </div>
       <div className="filters">
         <label>{I.find}<input type="search" aria-label="Find a game" placeholder="Team, player, champion or event" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-        <span className="filter-choice"><select aria-label="League" value={league} onChange={(e) => setLeague(e.target.value)}>
-          <option value="">All leagues</option>{leagues.map((l) => <option key={l}>{l}</option>)}
-        </select>{I.down}</span>
-        <span className="filter-choice"><select aria-label="Patch" value={patch} onChange={(e) => setPatch(e.target.value)}>
-          <option value="">All patches</option>{patches.map((p) => <option key={p} value={p}>Patch {p}</option>)}
-        </select>{I.down}</span>
-        <span className="filter-choice"><select aria-label="Sort games" value={order} onChange={(e) => setOrder(e.target.value)}>
-          <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
-          <option value="longest">Longest first</option><option value="shortest">Shortest first</option>
-        </select>{I.down}</span>
+        <Picker label="League" chosen={leagues.indexOf(league) + 1} onChoose={setLeague}
+          options={[{ value: "", name: "All leagues" }, ...leagues.map((value) => ({ value, name: value }))]} />
+        <Picker label="Patch" chosen={patches.indexOf(patch) + 1} onChoose={setPatch}
+          options={[{ value: "", name: "All patches" }, ...patches.map((value) => ({ value, name: `Patch ${value}` }))]} />
+        <Picker label="Sort games" chosen={Math.max(0, orders.findIndex((o) => o.value === order))} options={orders} onChoose={setOrder} />
       </div>
       {status === "error" && <button onClick={() => location.reload()}>Retry</button>}
       {status === "ready" && !found.length && <div className="no-games">{games.length ? <>No matching games.

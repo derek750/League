@@ -6,11 +6,11 @@ It has two pages, built from the same code:
 
 | Page | For |
 |---|---|
-| `/` (`index.html`, `src/search/`) | **Search.** Draw a play or describe it, look through the results, watch one. This is where a coach starts |
-| `/games.html` (`src/Dashboard.tsx`) | **Games dashboard.** Search the full catalog and open a replay with `?watch=ID` |
+| `/?search` (`index.html`, `src/search/`) | **Search.** Draw a play or describe it, look through the results, watch one. |
+| `/` and `/games.html` (`src/Dashboard.tsx`) | **Games dashboard.** Search the full catalog and open a replay with `?watch=ID` |
 | `/games.html?viewer` (`src/App.tsx`) | **Analysis workspace.** Scenes, analysis and replay deep links |
 
-The search page's **Open viewer** button shows the shared replay HUD in the current browser window, with compact navy and gold panels. Returning to results keeps the drawing and playback position. **Analyze** opens `games.html#game=…&from=…&to=…&analyze=1` in its own tab for editing. Good/Bad match and Find similar controls are deferred in issue #24.
+The search page's **Open viewer** button shows the shared replay HUD in the current browser window, with compact navy and gold panels. Returning to results keeps the drawing and playback position. **Analyze** opens `games.html#game=…&from=…&to=…&analyze=1` in the current tab for editing. Keep all app navigation in the same tab. Good/Bad match and Find similar controls are deferred in issue #24.
 
 Read the root `AGENT.md` first. Its data rules apply here too. This file is both the plan and the guide to what is built.
 
@@ -51,7 +51,7 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 | `viewer/src/search/figures.tsx`, `scenery.tsx` | Players and trails, and the map with its buildings, as SVG |
 | `viewer/src/search/play.ts`, `clips.ts`, `happened.ts` | The drawing, a result's movement and its events, as plain functions |
 | `viewer/src/search/plays.ts` | The six starter plays, drawn by hand |
-| `viewer/src/AskBox.tsx`, `MomentList.tsx` | Sentence search inside the replay viewer. See `docs/how_story_search_works.md` |
+| `viewer/src/search/SearchPage.tsx`, `MomentList.tsx` | Sentence search on Search and similar moments in Analysis. See `docs/how_story_search_works.md` |
 | `src/ghostline/api/scenes.py` | Saved scenes, and turning one into a sketch |
 | `src/ghostline/api/rules.toml` | Spawn times and minion waves by patch |
 | `viewer/src/playback.ts` | What a clip shows at one moment. The honesty rules live here |
@@ -71,6 +71,8 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 The user is a busy pro coach. Draw, search and watch must be fast and obvious. Everything else can be switched off.
 
 ## UI design preferences
+
+- Search and Games share the header in `src/Workspace.tsx`. Keep navigation in the same document. Use the custom `Picker` from `src/search/bits.tsx` for dropdowns in these views.
 
 - Use the `frontend-design` skill when available for future interface work, while following these project preferences.
 - Keep visible copy minimal. Add text only when it helps the coach make a decision or understand a state; avoid explanatory captions that repeat what controls already communicate.
@@ -148,7 +150,7 @@ The kill and objective feed starts with recent events. **Show history** expands 
 
 Each can be switched on or off, and the choice is remembered: champions, names, trails, last-seen markers, structures, objectives, minions (SIM), jungle camps (SIM), timers, ranges, grid, wards (user-placed), coaching marks, HUD panels, and each player or team.
 
-Choose **Analyze** at the right end of the replay bar to edit the next 30 seconds or the selected search window. **Macro plan** lets a coach draw yellow notes over dotted player paths. **Search games** compares visible players across matches and can exclude the source game. Open a result to watch it with the plan overlaid, then choose **Resume analysis** to keep editing.
+Choose **Analyze** at the right end of the replay bar to edit the next 30 seconds or the selected search window. **Plan** shows the editable roster, map and original replay events. **Similar plays** searches visible players across matches and can exclude the source game. Selecting a result places the matched replay beside the scene with a shared clock offset and camera. The roster moves behind **Players**. Open the matched replay for the full HUD and choose **Analysis** to return. Each timeline marks its own recording gaps and events. Scrubbing either one seeks both maps. **Notes** opens the same overlay in both views. Save scene persists its text with the plan.
 
 ## Editing
 

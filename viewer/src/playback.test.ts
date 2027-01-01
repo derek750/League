@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Clip, HudState, Track } from "./api";
-import { clock, hudAt, jumpTo, noData, pitsAt, recordingGaps, seenAt, timersAt, trailAt, ultLeft } from "./playback";
+import { clock, hudAt, jumpTo, noData, pitsAt, recordingGaps, timelineGaps, seenAt, timersAt, trailAt, ultLeft } from "./playback";
 
 // Seen at 0 and 1, filled in at 2, unknown at 3 and 4, seen again far away at 5, dead at 6, then unknown.
 const track: Track = {
@@ -101,6 +101,16 @@ describe("recording gaps on the timeline", () => {
   test("measures missing seconds on the game clock and closes a cut at the clip boundary", () => {
     expect(recordingGaps(sample)).toEqual([{ start: 103, end: 105 }]);
     expect(recordingGaps({ ...sample, end: 104 })).toEqual([{ start: 103, end: 104 }]);
+  });
+
+  test("a scene clips the stripe but reports the entire recording gap", () => {
+    expect(timelineGaps(sample, 104, 106)).toEqual([{ left: 104, right: 105, duration: 2 }]);
+    expect(timelineGaps(sample, 101, 104)).toEqual([{ left: 103, right: 104, duration: 2 }]);
+    expect(timelineGaps(sample, 105, 107)).toEqual([]);
+  });
+
+  test("a longer comparison marks the time beyond the shorter game", () => {
+    expect(timelineGaps(sample, 105, 110)).toEqual([{ left: 107, right: 110, duration: 3 }]);
   });
 
   test("one visible champion or a walkable gap keeps playback covered", () => {

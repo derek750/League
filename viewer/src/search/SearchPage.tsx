@@ -50,7 +50,13 @@ export function SearchPage() {
     api.map().then(setBuildings, onProblem);
   }, [onProblem]);
 
-  useEffect(() => setText(said?.text ?? ""), [said]); // the box shows the sentence on screen, and nothing once a drawing takes over
+  // React reconnects effects when returning from Games. Only a different
+  // answer or a new drawing should replace a query that is still being typed.
+  const previousAnswer = useRef(said);
+  useEffect(() => {
+    if (previousAnswer.current !== said) setText(said?.text ?? "");
+    previousAnswer.current = said;
+  }, [said]);
 
   /* Searching. The drawing is searched whenever it changes; a sentence only when it is sent. */
   const wanted = said || !scene.players.length ? null : forSearch({ ...scene, name: "Drawing", notes: "" });
@@ -146,9 +152,9 @@ export function SearchPage() {
     <ArtProvider value={art}>
       <Shapes />
       <div className={`app ${full ? "viewer-open" : ""} ${open ? "watching" : ""}`}>
-        <header>
-          <h1>Ghostline</h1>
-          <form id="ask" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+        <main>
+          <form id="ask" role="search" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+            {health?.demo && <span className="tag">Demo</span>}
             <input
               ref={words} id="words" type="search" aria-label="Describe a play" autoComplete="off" maxLength={LONGEST} value={text}
               placeholder={health && !health.sentences ? "Describe a play (needs an OpenRouter key)" : "Describe a play"}
@@ -156,9 +162,6 @@ export function SearchPage() {
             />
             <button className="main" aria-label="Find" data-tip="Find. Only your words are sent, to Claude through OpenRouter" data-key="Enter" disabled={busy === "reading"}>{I.find}</button>
           </form>
-          <nav>{health?.demo && <span className="tag">Made-up games</span>}<a href="/games.html" target="ghostline-games">Games</a></nav>
-        </header>
-        <main>
           <Stage
             buildings={buildings} scene={scene} said={said} step={step} active={!full} resume={resume} onViewer={go}
             change={(next) => change({ scene: next, said: null, step: 0 })} canUndo={canUndo} onUndo={back}
