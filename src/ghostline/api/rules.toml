@@ -1,5 +1,9 @@
 # Game rules the feed doesn't record, by patch. Used for timers and simulated minions only.
-# Camp times come from third-party guides. The feed's scuttle spawns agree with them.
+# Standard Summoner's Rift camp times, not Swiftplay. The feed's scuttle spawns agree with them.
+# Checked against Riot's 26.1 notes (Game Start Time) and the camp wiki pages:
+# https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/
+# https://wiki.leagueoflegends.com/en-us/Monster
+# The 135 -> 120 small-camp respawn change in 26.1 belongs to Swiftplay only.
 # A game uses the last entry whose patch is not newer than its own. Times are game seconds.
 # Sources, read on 27 December 2026: the wiki's V25.09 page and Riot's 25.09 notes for grubs
 # and Herald; third-party guides for the rest. Check against Riot's notes before relying on them.

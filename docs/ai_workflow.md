@@ -523,6 +523,24 @@ live translation checks skipped.
 - Checked every camp with a labelled overlay on the public Rift artwork. Moved both Krug markers from the adjoining paths into their rendered clearings and added a placement regression test. The existing inference and rewind tests are retained. Updated the front-page objective fixture to represent Herald's recorded end and main's countdown behavior.
 - Production build, 75 viewer tests and 523 backend tests passed (49 skipped). Browser checks on invented games confirmed camp first-spawn countdowns in the redesigned viewer and no console errors. The calibration page was temporary and contains no match data.
 
+## Centre all camp markers and reveal only the final 15 seconds
+
+- Recalibrated all detailed-map camp markers to the centres of their rendered clearings, independently of the positions used to detect clears. Muted markers replace early countdown numbers; numeric timers appear only with 1–15 seconds left, for initial spawns and respawns alike.
+- Extended clear inference to Wolves, Raptors and Krugs by tracking complete monster-reward groups across covered gold updates. Handles batched rewards, split kills and pet gold; incomplete groups, ambiguous payouts, other payouts and recording gaps cannot create a clear. All camp countdowns still use the API's patch-specific rules; scuttle uses its recorded kill events.
+- Verified 2025/2026 first-spawn times against [Riot's 26.1 notes](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/). The 120-second small-camp respawn change there is Swiftplay-only; the standard rules remain 135 seconds for small camps, 300 for buffs and 150 for scuttle. Reward groups checked against the [Wolves](https://wiki.leagueoflegends.com/en-us/Greater_Murk_Wolf), [Raptors](https://wiki.leagueoflegends.com/en-us/Raptor) and [Krugs](https://wiki.leagueoflegends.com/en-us/Krug) references.
+- Production build, 91 viewer tests and all 21 library tests passed. Tests cover both sides and mirrored clips for all six inferred camp types, the 16/15-second boundary, incomplete clears, recording gaps and ambiguous pet rewards. Browser checks on invented games confirmed centred markers, no early numbers at 0:00 and the 0:15 reveal at 0:40. No match data was used in tests or screenshots.
+
+## Restore the original viewer's camp coordinates
+
+- The coach confirmed that the original viewer has the correct camp positions. Restored `map/terrain.ts` exactly from main, including both Krug locations, and removed the separate visual-marker offsets. All canvas views now draw camps from the same original `camp.spot`; mirrored views transform that point once. The earlier visual calibration was incorrect and is superseded by this restoration.
+- Retained the final-15-second countdown display and all-camp clear detection. Production build and all 91 viewer tests passed. Checked that the terrain file exactly matches main's original viewer implementation.
+
+## Hide cleared camp dots and replace rounded centres with spawn locators
+
+- The coach clarified that a taken camp's dot must disappear. Fixed the renderer so a detected clear hides the dot throughout the cooldown, displays a numeric countdown only at 15 seconds or less, and restores the dot at respawn. The underlying down state survives turning off numeric timers; rewinding restores the earlier state.
+- The original viewer's centres were rounded approximations. Replaced them with the primary monster MapLocator positions in the locally available public CommunityDragon 16.9 Map11 data (`/tmp/ghostline-map11-169.json`), including the exact Golem/Krug and Vulture/Raptor locators. Rendering and detection use the same normalized point; no image offsets. This supersedes the earlier by-eye calibration and restoration.
+- Checked timer calculation locally on the game identified by the coach. The available gold/position evidence supports few inferred clears before the shown time; the display fix does not make those missing clear events known. Only aggregate diagnostics were printed. Production build and all 92 viewer tests passed, including dot disappearance, the 15-second reveal, respawn, rewinding and timer-toggle behavior.
+
 ## Commit exact camp position fixes separately
 
 - Replaced rounded camp centres and incorrect Krug placements with Riot Map11 primary monster spawn locators. Rendering and clear inference share these points. Position regression checks cover the game-to-map transform and mirroring. Timer detection and dot visibility changes are excluded from this commit.
@@ -530,3 +548,38 @@ live translation checks skipped.
 ## Centre the full Raptor groups
 
 - The coach's screenshot showed the large Raptor's locator lying on the edge of the camp. Changed both Raptor coordinates to the centroid of Riot's six Vultures spawn locators, rather than Vultures1 alone. Added independent group-centre regression checks. Timer changes remain excluded from the position commits.
+
+## Prove detected clears disappear in the canvas renderer
+
+- Added canvas-call regression checks through the actual paint() function for all twelve regular camps, both viewer styles and numeric timers disabled. Tests assert that a detected clear draws neither a dot nor text, the final 15 seconds draw only the countdown, respawn draws the dot again, and rewinding restores earlier state.
+- Captured each second of an invented buff-clear fixture through campsAt() and paint(), then used Matplotlib to plot the resulting draw calls in artifacts/debug/camp-render-proof/. The captured trace has a dot at 99s, no drawing at 100–384s, countdown-only at 385–399s, and a dot again at 400s. This verifies rendering after detection; it does not verify that every real clear is detected. Production build and all 94 viewer tests passed.
+
+## Reproduce and fix the reported lingering Wolves dot
+
+- The prior renderer proof did not establish that the reported real clear was detected. Matched the coach's screenshot to the local replay using its two visible objective countdowns, then traced the Wolves reward sequence locally. The detector rejected sparse gold intervals over four seconds, erased group progress on passive-income updates with missing positions, and required the player to remain too close while kiting.
+- Bounded sparse reward windows at 20 seconds, required fresh reward-time camp sightings, retained partial groups through passive income, and allowed a 900-unit kiting radius. Sparse snapshots retain a bounded reward range for passive-income timing; a complete unambiguous group remains required. Added an invented sparse-update/kiting regression that runs through the actual canvas renderer.
+- The reported replay frame now produces an estimated Wolves clear and zero camp-dot draw calls. Only aggregate outcomes were printed; replay material stays local under artifacts/debug/. Build and all 95 viewer tests passed. Timer/detection edits remain uncommitted, separate from the committed position fixes.
+
+## Broaden camp-clear coverage across the loaded library
+
+- Compared the detector on all 45 loaded games using aggregate-only local diagnostics. Baseline: 826 inferred clears. Final: 995 (about 20% more): Gromp 188→189, Raptors 101→161, Wolves 91→134, Red Buff 167→167, Krugs 97→160 and Blue Buff 182→184. These are coverage counts, not measured recall or accuracy against a labelled answer key. Raw clips and diagnostic code remain local in artifacts/debug/camp-coverage/.
+- Accept bounded bridged position gaps only after the confirming observation becomes known, never backdating a clear with future evidence. Recognize a definitely killed large monster followed by a recorded departure and the leftover-monster despawn grace when no further fighting is observed. This follows the [monster despawn rule](https://wiki.leagueoflegends.com/en-us/Monster), with a guard before patch 25.19 where a relevant despawn bug existed. The unguarded experimental count of 1,295 was superseded by the patch-aware final count of 995.
+- Added invented regressions for delayed confirmation, long recording cuts, continued fighting, unseen departures, leftover despawn and the patch boundary. Production build and all 101 viewer tests passed. The detector remains an estimate where regular-camp kill events are absent.
+
+## Account for kited camps
+
+- Used [Riot’s leash distances](https://www.leagueoflegends.com/en-us/news/game-updates/patch-12-22-notes/) for regular camps in the supported seasons. Added an estimated 500 units for attack reach and 200 for sample timing. The extended area excludes positions within 700 units of the viewer’s wave paths. Reward evidence is still required.
+- Resolve overlapping camps by continuing a partial group first, then comparing closest observed approaches over the past four seconds. Use the expanded range for leftover combat checks too.
+- On 45 local games, inferred clears increased from 995 to 1,323. No labelled ground truth was available. All 106 viewer tests and the production build passed, including checks for mirrored pulls, overlap, mid lane farming and delayed despawn.
+
+## Check delayed jungle rewards against opening level-ups
+
+- Audited the local feed. Neutral kill counts appeared only in full snapshots. Used HUD level-ups as a cross-check independent of the detector. Across the loaded games, 45 jungler openings had a first buff-sized net reward (90 ± 4), level two at the preceding gold sample, and a buff within 1,350 units at that sample. The nearest buff was down at reward time in 4 of 45 before and 41 of 45 after. These selected cases are a diagnostic proxy, not measured accuracy.
+- Allow a complete, unambiguous reward within three gold at the prior observed position when both endpoints are alive and observed, with no intervening respawn. Confirm only on receipt of the reward. Prioritize precise payouts over broad sparse-window matches and exclude a player's already cleared camps until respawn. Exclude the [26.1 post-quest bonus](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) during the first minute after buff spawn. The cutoff is conservative because quest completion is not tracked.
+- Inferred clears rose from 1,323 to 1,883 across 45 games. The viewer build, 110 viewer tests and 21 library tests passed.
+
+## Diagnose split Wolves payouts
+
+- Compared the previous and updated detector across 45 local replays. Selected 125 jungler windows with an observation within 800 units of Wolves, about 30 net gold followed by a patch-compatible large wolf payout within 20 seconds, and a matching total. The detector started a Wolves timer on the last payment in 32 windows before and 104 after. All 32 previous matches were retained. This checks a specific reward pattern, not accuracy against recorded kills.
+- Prefer close Wolves payouts over speculative sparse amounts. A delayed final payment can finish an older sequence even if the same amount could start a shorter one. Equally long partial interpretations still block confirmation. Opposing team payouts no longer interrupt the sequence.
+- Added invented regressions for both views, an enemy plate, missing small wolf and ambiguous large wolf gold. All 114 viewer tests and the production build passed.

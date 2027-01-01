@@ -8,7 +8,7 @@ const FIGHT_S = 15; // how long two waves stay in the middle after they meet
 
 // Lanes from our base to theirs, as shares of the map. Bot is the mirror image of top.
 const TOP: Spot[] = [{ u: 0.11, v: 0.13 }, { u: 0.09, v: 0.3 }, { u: 0.09, v: 0.82 }, { u: 0.18, v: 0.91 }, { u: 0.7, v: 0.91 }, { u: 0.87, v: 0.89 }];
-const LANES: Spot[][] = [TOP, [{ u: 0.12, v: 0.12 }, { u: 0.88, v: 0.88 }], TOP.map(({ u, v }) => ({ u: v, v: u }))];
+export const LANES: Spot[][] = [TOP, [{ u: 0.12, v: 0.12 }, { u: 0.88, v: 0.88 }], TOP.map(({ u, v }) => ({ u: v, v: u }))];
 
 const lengthOf = (path: Spot[]) => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.u - path[i].u, p.v - path[i].v), 0);
 

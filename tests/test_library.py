@@ -103,6 +103,10 @@ def test_a_scuttle_kill_starts_its_respawn_and_stays_out_of_the_feed():
 def test_camp_times_depend_on_the_patch():
     assert rules.for_patch("15.3")["camps"]["first"]["blue"] == 90
     assert rules.for_patch("16.2")["camps"]["first"]["blue"] == 55
+    for patch, first, late, scuttle in [("25.1", 90, 102, 210), ("26.1", 55, 67, 175), ("26.17", 55, 67, 175)]:
+        camps = rules.for_patch(patch)["camps"]
+        assert camps["first"] == dict(blue=first, red=first, wolves=first, raptors=first, gromp=late, krugs=late, scuttle=scuttle)
+        assert camps["again"] == dict(blue=300, red=300, wolves=135, raptors=135, gromp=135, krugs=135, scuttle=150)
 
 
 def test_rules_depend_on_the_patch():
