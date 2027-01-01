@@ -1,4 +1,6 @@
-"""Fetch Riot's map, champion, item and ultimate pictures, and their stats for the viewer. Optional, and never committed.
+"""Fetch Riot's map, champion, item and ultimate pictures, and their stats for the viewer.
+
+The repo already has a copy in `artifacts/assets`. Run this to update it after a new patch.
 
 They belong to Riot Games. Check Riot's fan content policy and the hackathon's rules before
 showing them to anyone. Without them the viewer draws plain shapes.
@@ -25,6 +27,12 @@ ICONS |= {"gold": f"{_HISTORY}/icon_gold.png", "grubs": f"{_MINIMAP}/grub.png", 
 
 _STATS = {"ad": "attackdamage", "ap": "abilitypower", "armor": "armor", "mr": "magicres", "attack-speed": "attackspeed", "haste": "cdrscaling", "move-speed": "movementspeed", "hp": "healthscaling"}
 ICONS |= {f"stat-{name}": f"game/assets/perks/statmods/statmods{file}icon.png" for name, file in _STATS.items()}
+# The search screen's map and buttons.
+_ROLE = {"top": "top", "jungle": "jungle", "mid": "middle", "bot": "bottom", "support": "utility"}
+ICONS |= {f"role-{role}{tone}": f"plugins/rcp-fe-lol-static-assets/global/default/svg/position-{file}{tone}.svg" for role, file in _ROLE.items() for tone in ("", "-light")}
+ICONS |= {f"pit-{pit}": f"{_MINIMAP}/{file}.png" for pit, file in {"dragon": "dragon", "baron": "baron", "herald": "riftherald", "grubs": "grub"}.items()}
+ICONS |= {f"{kind}_building_{team}": f"{_HISTORY}/{kind}_building_{team}.png" for kind in ("inhibitor", "nexus") for team in ("blue", "red")}
+ICONS |= {"dragon-100": f"{_HISTORY}/dragon-100.png", "dragon-200": f"{_HISTORY}/dragon-200.png", "tower": f"{_MINIMAP}/tower.png"}
 
 
 def slug(champion: str) -> str:
@@ -37,7 +45,7 @@ def folder() -> Path:
 
 
 def _get(path: str, source: str = SOURCE) -> bytes:
-    with urlopen(Request(f"{source}/{path}", headers={"User-Agent": "ghostline"}), timeout=30) as response:
+    with urlopen(Request(f"{source}/{path}", headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as response:
         return response.read()
 
 
@@ -80,7 +88,7 @@ def run() -> None:
     for drake in DRAKES:
         (config.artifacts("assets", "drakes") / f"{drake}.png").write_bytes(_get(f"_{drake}drake.png", DRAKE_SOURCE))
     for name, path in ICONS.items():
-        (config.artifacts("assets", "icons") / f"{name}.png").write_bytes(_get(path, ICON_SOURCE))
+        (config.artifacts("assets", "icons") / f"{name}{Path(path).suffix}").write_bytes(_get(path, ICON_SOURCE))
     (folder() / "ults.json").write_text(json.dumps({slug(c["name"]): c["spells"][3]["cooldown"] for c in champions}))
     fetch_stats(versions)
     print(f"Fetched the map and {len(champions)} champions from patch {version}. They belong to Riot Games.")

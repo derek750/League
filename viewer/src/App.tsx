@@ -73,6 +73,24 @@ export function App() {
       setMode("watch");
     }, onProblem);
 
+  // The search screen links here with a moment to watch.
+  useEffect(() => {
+    const show = () => {
+      const asked = new URLSearchParams(location.hash.slice(1));
+      const id = asked.get("game");
+      if (!id) return;
+      const range = { start: Number(asked.get("from")), end: Number(asked.get("to")) };
+      if (asked.get("analyze") !== "1") { watch(id, range, null); return; }
+      api.game(id).then((clip) => {
+        setWatching({ clip, range, found: null });
+        edit(copyClip(clip, range.start, range.end), null);
+      }, onProblem);
+    };
+    show();
+    window.addEventListener("hashchange", show);
+    return () => window.removeEventListener("hashchange", show);
+  }, []);
+
   // Saved scenes carry the start time and game id. Reuse the open replay when possible.
   const gameId = scene.origin?.game_id;
   useEffect(() => {
@@ -182,6 +200,7 @@ export function App() {
     <div className={`app ${mode}`}>
       <nav className="sidebar">
         <h1>Ghostline</h1>
+        <a className="to-search" href="/#" target="ghostline-search">← Search by drawing</a>
         {health?.demo && <p className="notice">Made-up games, not real matches</p>}
         {mode === "analyze" ? (
           <>

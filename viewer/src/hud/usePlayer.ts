@@ -4,7 +4,7 @@ export const SPEEDS = [0.5, 1, 2, 4, 8, 16];
 
 export type Player = {
   t: number; from: number; to: number; playing: boolean; speed: number;
-  toggle: () => void; seek: (t: number) => void; step: (seconds: number) => void; setSpeed: (speed: number) => void;
+  toggle: () => void; play: (from: number) => void; seek: (t: number) => void; step: (seconds: number) => void; setSpeed: (speed: number) => void;
 };
 
 /** A clock that runs between two times. It stops at the end, and starts over if played again. */
@@ -35,6 +35,10 @@ export function usePlayer(from: number, to: number): Player {
     return {
       t: now, from, to, playing, speed, seek, setSpeed,
       step: (seconds: number) => seek(Math.round(now) + seconds),
+      play: (at: number) => {
+        seek(at);
+        setPlaying(true);
+      },
       toggle: () => {
         if (!playing && now >= to) setT(from);
         setPlaying(!playing);

@@ -1,0 +1,129 @@
+/* Shared game-viewer components, using the search screen's navy and gold frames. */
+.app.viewer-open { display: block; }
+.app.viewer-open > header, .app.viewer-open > main { display: none; }
+.replay-viewer { --ground: #010a13; --edge: #463714; --accent: #c8aa6e; display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; background: radial-gradient(100% 90% at 35% 0, #102536, #010a13); }
+.replay-viewer button { height: auto; min-height: 26px; font: 12px/1.3 system-ui, sans-serif; letter-spacing: 0; padding: 4px 8px; }
+.replay-viewer button.main { width: auto; min-width: 72px; }
+.replay-viewer .viewer-heading { flex: none; display: flex; gap: 12px; min-height: 38px; padding: 5px 12px; box-shadow: none; position: relative; z-index: 3; }
+.viewer-heading > button { display: flex; align-items: center; gap: 5px; }
+.viewer-game { color: var(--soft); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.replay-viewer .layers { margin-left: auto; font: 12px system-ui, sans-serif; z-index: 5; }
+.replay-viewer .layers summary { cursor: pointer; padding: 5px 8px; color: var(--gold); }
+.replay-viewer .layers[open] > div { position: absolute; top: 38px; right: 12px; width: 205px; display: grid; gap: 7px; padding: 12px; background: #07121d; border: 1px solid var(--gold2); box-shadow: 0 8px 24px #000b; }
+.replay-viewer .layers label { display: flex; align-items: center; gap: 7px; }
+.replay-viewer .layers .legal { display: none; }
+.replay-viewer > .stage { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 8px 12px 10px; gap: 8px; }
+.replay-viewer .topbar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr); padding: 0; gap: 0; min-height: 54px; background: linear-gradient(#0a1826cc, #050e18cc); border: 1px solid var(--gold3); box-shadow: none; }
+.replay-viewer .side { display: flex; gap: 12px; align-items: center; padding: 5px 12px; }
+.replay-viewer .side.them { flex-direction: row-reverse; text-align: right; }
+.replay-viewer .summary { flex: 1; display: grid; gap: 3px; }
+.replay-viewer .who { font: 17px/1.15 var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.replay-viewer .taken { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; color: var(--soft); }
+.replay-viewer .them .taken { flex-direction: row-reverse; }
+.replay-viewer .taken > span[title] { display: inline-flex; align-items: center; gap: 3px; }
+.replay-viewer .taken img { width: 14px; height: 14px; object-fit: contain; }
+.replay-viewer .taken img[src$="/gold.png"] { object-fit: cover; object-position: top; }
+.replay-viewer .drakes { display: inline-flex; gap: 3px; }
+.replay-viewer .drakes i { width: 10px; height: 10px; border-radius: 50%; }
+.replay-viewer .taken b { color: var(--ink); font-weight: 600; }
+.replay-viewer .kills { font: 600 26px/1 system-ui, sans-serif; color: var(--us); }
+.replay-viewer .them .kills { color: var(--them); }
+.replay-viewer .clock { display: grid; align-content: center; justify-items: center; border-inline: 1px solid var(--gold3); }
+.replay-viewer .clock > time { font: 24px/1.1 var(--head); }
+.replay-viewer .clock .patch-label { min-height: 0; padding: 2px 0; border: 0; background: none; font-size: 10px; color: var(--gold); }
+.replay-viewer .series { font-size: 10px; color: var(--soft); }
+.replay-viewer .arena { flex: 1; min-height: 0; display: grid; grid-template-columns: 224px minmax(0, 1fr) 224px; gap: 10px; }
+.replay-viewer .arena aside { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+.replay-viewer .team { flex: none; display: grid; gap: 3px; margin: 0; padding: 5px; border: 1px solid var(--gold3); background: linear-gradient(#091724, #06111d); container-type: inline-size; }
+.replay-viewer .team h2 { display: flex; margin: 0; font-size: 11px; }
+.replay-viewer .team button.name { width: auto; height: auto; min-height: 20px; padding: 0 3px; color: var(--c); border: 0; background: none; font: 12px var(--head); }
+.replay-viewer .team button.player { position: relative; width: 100%; height: auto; min-height: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) 18px; grid-template-areas: "portrait line ult" "purse bag bag"; grid-template-rows: 28px 22px; gap: 3px 6px; padding: 4px; border: 1px solid #1c2c39; border-left: 2px solid var(--c); background: color-mix(in srgb, var(--c) 5%, #07121d); text-align: left; }
+.replay-viewer .team .player[aria-pressed=true] { outline: none; }
+.replay-viewer .player .portrait { grid-area: portrait; position: relative; justify-self: center; }
+.replay-viewer .face { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--c); overflow: hidden; background: #06111d; border-radius: 0; font: 10px system-ui, sans-serif; }
+.replay-viewer .team img, .replay-viewer .face img { width: 100%; height: 100%; object-fit: cover; opacity: 1; }
+.replay-viewer .face img { position: absolute; inset: 0; }
+.replay-viewer .level { position: absolute; right: -3px; bottom: -3px; background: #010a13; border: 1px solid var(--gold2); padding: 0 2px; font: 9px/12px system-ui, sans-serif; }
+.replay-viewer .player .line { grid-area: line; display: grid; gap: 0; align-content: center; }
+.replay-viewer .player strong { font: 13px/1.1 var(--head); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.replay-viewer .player .score { display: block; color: var(--soft); font: 10px/1.15 system-ui, sans-serif; }
+.replay-viewer .player .ult { grid-area: ult; position: relative; display: grid; place-items: center; width: 18px; height: 18px; margin: 0; border: 1px solid var(--gold3); font-size: 10px; overflow: hidden; }
+.replay-viewer .ult img { position: absolute; inset: 0; }
+.replay-viewer .ult b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; font-size: 9px; }
+.replay-viewer .ult.waiting img { filter: brightness(.4); }
+.replay-viewer .ult.unused img { filter: grayscale(1) brightness(.4); }
+.replay-viewer .player .purse { grid-area: purse; display: grid; align-content: center; gap: 0; text-align: center; font: 10px/1.1 system-ui, sans-serif; }
+.replay-viewer .purse b { color: var(--pen); font-size: 10px; }
+.replay-viewer .purse small { color: var(--soft); font-size: 9px; }
+.replay-viewer .player .bag { grid-area: bag; display: grid; grid-template-columns: repeat(7, minmax(0, 22px)); gap: 2px; align-content: center; }
+.replay-viewer .slot { position: relative; display: grid; aspect-ratio: 1; background: #010a13; border: 1px solid #243543; overflow: hidden; }
+.replay-viewer .slot b { position: absolute; right: 0; bottom: 0; color: #fff; font-size: 8px; text-shadow: 0 0 2px #000; }
+.replay-viewer .slot.trinket { border-color: var(--gold2); }
+.replay-viewer .player.lost .face { opacity: .5; }
+.replay-viewer .player.dead .face { filter: grayscale(1) brightness(.45); }
+.replay-viewer .player.hidden { opacity: .35; }
+.replay-viewer .team button.name[aria-pressed=false] { opacity: .4; }
+.replay-viewer .map { display: grid; place-items: center; min-height: 0; overflow: hidden; padding: 8px; }
+.replay-viewer .map-frame { position: relative; border: 1px solid var(--gold2); }
+.replay-viewer .map-frame::before, .replay-viewer .map-frame::after { content: ""; position: absolute; width: 11px; height: 11px; background: var(--black); border: 2px solid var(--gold); transform: rotate(45deg); z-index: 1; pointer-events: none; }
+.replay-viewer .map-frame::before { left: -7px; top: -7px; }
+.replay-viewer .map-frame::after { right: -7px; bottom: -7px; }
+.replay-viewer .map canvas { display: block; touch-action: none; border: 1px solid var(--gold2); }
+.replay-viewer .feed { display: grid; align-content: start; gap: 3px; padding: 7px; margin: 0; border: 1px solid var(--gold3); background: #06111d; list-style: none; overflow: auto; min-height: 90px; }
+.replay-viewer .feed-panel { display: flex; flex-direction: column; flex: 1; min-height: 100px; gap: 5px; padding: 7px; border: 1px solid var(--gold3); background: #06111d; }
+.replay-viewer .feed-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.replay-viewer .feed-heading strong { color: var(--gold); font: 11px var(--head); }
+.replay-viewer .feed-heading button { flex: none; min-height: 22px; padding: 2px 4px; font-size: 10px; }
+.replay-viewer .feed-panel .feed { flex: 1; min-height: 30px; padding: 0; border: 0; overflow-y: auto; }
+.replay-viewer .feed:empty::after { content: "No recent recorded events"; color: var(--soft); font-size: 11px; }
+.replay-viewer .feed button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 3px 5px; border-color: #1c2c39; background: #07121d; font-size: 11px; }
+.replay-viewer .feed time { min-width: 31px; font-size: 10px; color: var(--soft); }
+.replay-viewer .feed .face { width: 21px; height: 21px; flex: none; }
+.replay-viewer .feed svg { width: 12px; flex: none; }
+.replay-viewer .feed .drake { width: 16px; height: 16px; }
+.replay-viewer .timers { display: grid; gap: 5px; padding: 8px; border: 1px solid var(--gold3); background: #06111d; font-size: 11px; }
+.replay-viewer .timers::before { content: "Objective timers"; color: var(--gold); font: 12px var(--head); }
+.replay-viewer .timers ul { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; }
+.replay-viewer .timers li { display: flex; justify-content: space-between; gap: 8px; }
+.replay-viewer .timeline { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; margin: 0; padding: 5px 9px 7px; background: linear-gradient(#0a1826cc, #050e18cc); border: 1px solid var(--gold3); color: var(--ink); }
+.replay-viewer .timeline time { margin-right: auto; font: 11px system-ui, sans-serif; }
+.replay-viewer .timeline time span { color: var(--soft); }
+.replay-viewer .track { position: relative; order: -1; flex-basis: 100%; height: 24px; }
+.replay-viewer .track input { position: absolute; appearance: none; bottom: 0; left: 0; width: 100%; height: 14px; margin: 0; background: none; cursor: pointer; }
+.replay-viewer .rail { position: absolute; inset: auto 6px 5px; height: 4px; pointer-events: none; background: linear-gradient(90deg, var(--gold) var(--done), #33404b var(--done)); }
+.replay-viewer .track input::-webkit-slider-runnable-track { height: 4px; background: transparent; }
+.replay-viewer .track input::-moz-range-track { height: 4px; background: transparent; }
+.replay-viewer .track input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; border: 2px solid var(--gold); background: #06111d; }
+.replay-viewer .track input::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--gold); background: #06111d; }
+.replay-viewer .event { position: absolute; top: 0; width: 8px; min-height: 8px; height: 8px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: var(--c); z-index: 1; }
+.replay-viewer .event:not(.kill) { border-radius: 0; transform: rotate(45deg); }
+.replay-viewer .event:hover { scale: 1.4; }
+.replay-viewer .data-gap { position: absolute; top: -1px; height: 6px; background: repeating-linear-gradient(115deg, #dbab60 0 2px, #70522d 2px 4px); }
+.replay-viewer .gap-label { position: absolute; bottom: 17px; transform: translateX(-50%); padding: 3px 7px; font-size: 10px; white-space: nowrap; background: #302615; color: #ffcf83; border: 1px solid #806332; z-index: 2; }
+.replay-viewer .tray { display: inline-flex; gap: 2px; }
+.replay-viewer .tray button { min-height: 25px; padding: 3px 6px; border-color: #263845; }
+.replay-viewer button[aria-pressed=true]:not(.player, .name) { border-color: var(--gold); background: #2a2413; color: var(--pen); }
+.replay-viewer .patch-info { width: min(315px, 90vw); padding: 16px; border: 1px solid var(--gold2); background: #06111d; color: var(--ink); box-shadow: 0 10px 32px #000c; }
+.replay-viewer .patch-info header { display: flex; justify-content: space-between; gap: 10px; padding: 0 0 10px; background: none; box-shadow: none; }
+.replay-viewer .patch-info h2 { font: 17px var(--head); }
+.replay-viewer .patch-info h3 { margin: 14px 0 6px; font-size: 12px; }
+.replay-viewer .patch-info ul { display: grid; gap: 6px; padding: 0; list-style: none; }
+.replay-viewer .patch-info li { display: flex; justify-content: space-between; }
+.replay-viewer .patch-info p { margin-top: 8px; font-size: 11px; }
+.replay-viewer .patch-info::backdrop { background: #0007; }
+.statpanel { position: fixed; z-index: 20; padding: 8px; background: linear-gradient(#16212e, #0b1017); border: 1px solid var(--gold2); color: var(--ink); box-shadow: 0 10px 30px #000a; }
+.statpanel header { display: flex; align-items: center; gap: 8px; padding: 0 0 7px; background: none; box-shadow: none; }
+.statpanel header > span:last-child { display: grid; }
+.statpanel header strong { font-size: 14px; }
+.statpanel header small { font-size: 11px; color: var(--soft); }
+.statpanel .face { position: relative; width: 32px; height: 32px; flex: none; overflow: hidden; }
+.statpanel .face img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.statpanel dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 7px 0; }
+.statpanel dl div { display: flex; align-items: center; gap: 7px; padding: 4px 6px; min-height: 28px; background: #0d141d; }
+.statpanel img { width: 16px; height: 16px; }
+.statpanel dt { font-size: 10px; }
+.statpanel dd { margin-left: auto; font-size: 12px; }
+.statpanel footer { margin: 0; font: 10px system-ui, sans-serif; text-align: center; }
+@media (min-width: 1800px) { .replay-viewer .arena { grid-template-columns: 250px minmax(0, 1fr) 250px; } }
+@media (max-width: 1050px) { .replay-viewer .arena { grid-template-columns: 190px minmax(0, 1fr) 190px; gap: 6px; } .replay-viewer .player .bag { grid-template-columns: repeat(7, minmax(0, 18px)); gap: 1px; } .replay-viewer .who { font-size: 14px; } }
+@media (max-width: 760px) { .replay-viewer { height: auto; min-height: 100dvh; overflow: auto; } .replay-viewer .arena { grid-template-columns: repeat(2, minmax(0, 1fr)); } .replay-viewer .map { grid-column: 1 / -1; grid-row: 1; height: min(80vw, 60dvh); } .replay-viewer .arena aside { overflow: visible; } .replay-viewer .viewer-game { display: none; } .replay-viewer .topbar { grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1fr); } .replay-viewer .side { padding: 5px; gap: 5px; } .replay-viewer .taken { gap: 2px 5px; } }

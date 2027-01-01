@@ -4,6 +4,7 @@ import torch
 from ghostline import config
 from ghostline.api.finder import Finder
 from ghostline.api.library import Library
+from ghostline.api.scenes import to_sketch
 from ghostline.api.schemas import SceneDraft
 from ghostline.encoder import Encoder
 from ghostline.trials import versions
@@ -29,6 +30,9 @@ def test_the_encoder_is_mixed_in_once_it_is_trained(encoder):
     assert first.methods == ["mixed", "simple"]
     found = first.find(SCENE, "mixed", 5)
     assert len(found) == 5
+    sketch = to_sketch(SCENE)
+    both, simple = first.searches["mixed"].match(sketch), first.searches["simple"].match(sketch)
+    assert (both.start == simple.start).all() and (both.cost == first.searches["mixed"].costs(sketch)).all()
     again = Finder(library)  # reads the vectors kept on disk
     assert again.find(SCENE, "mixed", 5) == found
 
@@ -42,3 +46,10 @@ def test_a_model_trained_on_every_game_also_searches_a_sample(demo_games):
         assert Finder(Library("demo")).methods == ["mixed", "simple"]
     finally:
         weights.unlink()
+
+
+def test_a_mark_can_name_the_exact_search_it_judged(demo_games):
+    finder, trials = Finder(Library("demo")), config.load()["trials"]
+    assert finder.version("simple") == "simple"
+    assert trials["chosen"] in finder.version("mixed") and str(trials["mix_weight"]) in finder.version("mixed")
+    assert config.load()["ask"]["model"] in finder.version("sentence")

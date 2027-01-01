@@ -1,0 +1,266 @@
+/** The left half: the map with its controls, for drawing a play and for watching a result. */
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { Building, Clip, Moment, Scene, Team } from "../api";
+import { teamGold, thousands } from "../economy";
+import { usePlayer } from "../hud/usePlayer";
+import { icon } from "../map/art";
+import { clock, hudAt } from "../playback";
+import { setSeconds } from "../scene";
+import { useArt } from "./art";
+import { I, Picker, roleIcon, Slider, Thing, tip } from "./bits";
+import { Board } from "./Board";
+import { gapsIn, momentId, shownPart } from "./clips";
+import { inWords, timeline } from "./happened";
+import { clamp, clubs, lay, LONGEST_S, nextSeat, PERSON, SEATS, SHORTEST_S, slotsOf } from "./play";
+import type { Playback } from "./ReplayViewer";
+import type { Said } from "./SearchPage";
+import { useHotkeys } from "./useHotkeys";
+
+const SPEEDS = [0.5, 1, 2, 4, 8, 16];
+const LEAD_S = 2; // playing starts this long before the part that matches
+const SEEK_S = 2;
+const EVENT_LEAD_S = 1.5;
+const TIMES: { value: Scene["clock"]; name: string; range: [number, number] }[] = [
+  { value: null, name: "Any time", range: [0, 9999] }, { value: [0, 839], name: "Before 14:00", range: [0, 840] },
+  { value: [840, 1500], name: "14:00 to 25:00", range: [840, 1500] }, { value: [1501, 9999], name: "After 25:00", range: [1500, 9999] },
+];
+const KINDS = { kill: "With a kill", tower: "With a tower taken", dragon: "With a dragon taken", herald: "With Herald taken", baron: "With Baron taken" };
+
+export type Watching = {
+  moment: Moment; clip: Clip | null; part: { from: number; to: number }; index: number; total: number;
+  onBack: () => void; onStep: (by: number) => void;
+};
+type Props = {
+  buildings: Building[]; scene: Scene; said: Said | null; step: number; watching: Watching | null; active: boolean; resume: Playback | null; onViewer: (at: Playback) => void;
+  change: (scene: Scene) => void; canUndo: boolean; onUndo: () => void; onClear: () => void;
+};
+
+export function Stage({ buildings, scene, said, step, watching, active, resume, onViewer, change, canUndo, onUndo, onClear }: Props) {
+  const [current, setCurrent] = useState("us-jungle");
+  const [fresh, setFresh] = useState<string | null>(null); // the pin just drawn, which Delete takes away again
+  const [mine, setMine] = useState(false);
+  const pointed = useRef<string | null>(null);
+
+  const { moment = null, clip = null } = watching ?? {};
+  const range = moment ? shownPart(moment) : { from: 0, to: 0 };
+  const run = usePlayer(range.from, range.to);
+  const first = watching ? clamp(watching.part.from - LEAD_S, range.from, range.to) : 0;
+  const asked = useMemo(() => lay(scene, moment?.view ?? 0).scene, [scene, moment?.view]);
+  const lit = useMemo(() => slotsOf(asked), [asked]);
+  const marks = useMemo(() => (clip ? timeline(clip, range.from, range.to) : []), [clip, range.from, range.to]);
+
+  // A result plays as soon as it is here, from just before the part that matches.
+  const shown = clip && moment && `${momentId(moment)}/${watching!.part.from}`;
+  useEffect(() => {
+    if (!shown) return;
+    run.play(first);
+  }, [shown]);
+
+  // A drawing that was replaced, by a starter play or undo, starts with a player who is in it.
+  const ids = scene.players.map((p) => p.id).join();
+  useEffect(() => {
+    if (!SEATS.some((s) => s.id === current) && !scene.players.some((p) => p.id === current)) setCurrent(scene.players[0]?.id ?? "us-jungle");
+  }, [ids]);
+
+  const pick = (id: string) => { setCurrent(id); setFresh(null); };
+  const remove = (id: string) => {
+    change({ ...scene, origin: null, players: scene.players.filter((p) => p.id !== id) });
+    pick(id);
+  };
+  const drawn = (next: Scene, id: string) => {
+    change(next);
+    const after = nextSeat(next, id); // on to the next player, so nobody has to go back to the buttons
+    setFresh(after ? id : null);
+    setCurrent(after ?? id);
+  };
+
+  const toggle = () => (run.t >= run.to ? run.play(first) : run.toggle());
+  const hop = (way: 1 | -1) => {
+    const stops = marks.map((m) => m.t - EVENT_LEAD_S);
+    const next = way > 0 ? stops.find((s) => s > run.t + 0.1) : stops.findLast((s) => s < run.t - 1);
+    if (next !== undefined || way < 0) run.seek(next ?? first);
+  };
+  const back = () => watching?.onBack();
+  const openViewer = () => onViewer({ t: run.t, playing: run.playing });
+  useEffect(() => { if (!active && run.playing) run.toggle(); }, [active, run.playing]);
+  useEffect(() => {
+    if (!resume) return;
+    if (resume.playing) run.play(resume.t);
+    else { run.seek(resume.t); if (run.playing) run.toggle(); }
+  }, [resume]);
+
+  useHotkeys((key) => {
+    if (!active) return;
+    if (watching) {
+      return {
+        Escape: back, ArrowUp: () => watching.onStep(-1), ArrowDown: () => watching.onStep(1), ArrowLeft: () => run.seek(run.t - SEEK_S), ArrowRight: () => run.seek(run.t + SEEK_S),
+        ",": () => hop(-1), ".": () => hop(1), " ": toggle, d: () => setMine(!mine), f: openViewer,
+      }[key];
+    }
+    if (key === "Delete" || key === "Backspace") {
+      const has = (id: string | null) => id !== null && scene.players.some((p) => p.id === id);
+      const id = [pointed.current, current, fresh].find(has);
+      return id ? () => remove(id) : undefined;
+    }
+    const seat = SEATS.find((s) => s.key === key);
+    return seat && (() => pick(seat.id));
+  });
+
+  const second = Math.floor(run.t);
+  return (
+    <section className="stage" aria-label="Map">
+      <div className="bar" id="top">
+        {watching ? (
+          <>
+            <button className="icon" {...tip("Back to your drawing", "Esc")} onClick={back}>{I.back}</button>
+            <Score moment={watching.moment} clip={clip} second={second} />
+            <span className="pager">
+              <button className="icon" {...tip("Previous result", "↑")} disabled={watching.index < 1} onClick={() => watching.onStep(-1)}>{I.back}</button>
+              <span>{watching.index + 1}<i>/{watching.total}</i></span>
+              <button className="icon" {...tip("Next result", "↓")} disabled={watching.index >= watching.total - 1} onClick={() => watching.onStep(1)}>{I.on}</button>
+            </span>
+          </>
+        ) : (
+          <>
+            <Seats team="us" whose="Our" scene={scene} current={current} onPick={pick} />
+            <Seats team="them" whose="Their" scene={scene} current={current} onPick={pick} />
+            <span className="push">
+              <button className="icon" {...tip("Undo", "⌘ Z")} disabled={!canUndo} onClick={onUndo}>{I.undo}</button>
+              <button className="icon" {...tip("Clear the map")} disabled={!scene.players.length} onClick={onClear}>{I.bin}</button>
+            </span>
+          </>
+        )}
+      </div>
+      <Board
+        buildings={buildings} pointed={pointed} draw={{ scene, current, hint: !said, onPick: pick, onDraw: drawn, onRemove: remove }}
+        watch={watching && {
+          clip, t: run.t, from: range.from, lit, life: clamp(scene.seconds, 12, 30), names: false, hot: null, ghost: mine ? asked : null, full: false,
+          onHot: () => {}, onPress: toggle, onFull: openViewer,
+        }}
+      />
+      <div className="bar" id="bottom">
+        {watching ? (
+          <>
+            <span className="run">
+              <button className="icon" {...tip("Play or pause", "Space")} onClick={toggle}>{run.playing ? I.pause : run.t >= run.to ? I.again : I.play}</button>
+              <button className="icon quiet" {...tip("Previous event", ",")} onClick={() => hop(-1)}>{I.before}</button>
+              <button className="icon quiet" {...tip("Next event", ".")} onClick={() => hop(1)}>{I.after}</button>
+            </span>
+            <Scrub run={run} part={watching.part} clip={clip} marks={marks} starts={said ? watching.moment.step_starts ?? [] : []} onSeek={(t) => run.seek(t)} />
+            <button id="full" className="icon" {...tip("Open viewer", "F")} onClick={openViewer}>{I.full}</button>
+            <span className="br" />
+            <span className="how">
+              <a className="button icon toggle" href={gameLink(watching.moment, range)} target="ghostline-games" {...tip("Watch the whole game")}>{I.out}</a>
+              <button className="icon toggle" aria-pressed={mine} {...tip("Your drawing", "D")} onClick={() => setMine(!mine)}>{I.pencil}</button>
+              <span className="seg" role="group" aria-label="Speed">{SPEEDS.map((x) => <button key={x} aria-pressed={run.speed === x} onClick={() => run.setSpeed(x)}>{x}×</button>)}</span>
+            </span>
+          </>
+        ) : said ? <Wants said={said} step={step} /> : (
+          <>
+            <label className="field" data-tip="How long the play takes">{I.watch}
+              <Slider label="How long the play takes, in seconds" min={SHORTEST_S} max={LONGEST_S} value={Math.round(scene.seconds)} onChange={(s) => change(setSeconds(scene, s))} />
+            </label>
+            <Picker label="Game time" lead={I.clock} options={TIMES} chosen={Math.max(0, TIMES.findIndex((o) => o.value?.join() === scene.clock?.join()))} onChoose={(value) => change({ ...scene, clock: value })} />
+            <span className="kinds" role="group" aria-label="Must include">
+              {Object.entries(KINDS).map(([kind, says]) => {
+                const on = scene.contains.includes(kind);
+                return <button key={kind} className="icon toggle" aria-pressed={on} {...tip(says)} onClick={() => change({ ...scene, contains: on ? scene.contains.filter((c) => c !== kind) : [...scene.contains, kind] })}><Kind kind={kind} /></button>;
+              })}
+            </span>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** The team's own replay viewer, at this moment. */
+const gameLink = (m: Moment, { from, to }: { from: number; to: number }): string => `/games.html#${new URLSearchParams({ game: m.game.id, from: String(from), to: String(to) })}`;
+
+/** An event without a side, for the filters. */
+function Kind({ kind }: { kind: string }) {
+  const { icons } = useArt();
+  if (kind === "kill" || !icons) return <Thing kind={kind} />;
+  return <img className="i" src={icon(kind === "tower" ? "tower" : `pit-${kind}`)} alt="" />;
+}
+
+function Seats({ team, whose, scene, current, onPick }: { team: Team; whose: string; scene: Scene; current: string; onPick: (id: string) => void }) {
+  const { icons } = useArt();
+  return (
+    <div className={`team ${team}`}>
+      {SEATS.filter((s) => s.team === team).map(({ id, role, key }) => (
+        <button key={id} className={scene.players.some((p) => p.id === id) ? "drawn" : ""} aria-pressed={current === id} {...tip(`${whose} ${PERSON[role]}`, key)} onClick={() => onPick(id)}>
+          {icons ? <img src={roleIcon(role)} alt="" /> : role[0].toUpperCase()}<kbd>{key}</kbd>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What a sentence asks for beyond the drawing, for the coach to check. */
+function Wants({ said, step }: { said: Said; step: number }) {
+  const read = said.answer.steps?.[step];
+  if (!read) return <p className="wants">{said.answer.understood}</p>;
+  const list = (name: string, all: string[]) => all.length > 0 && <p><b>{name}</b>{all.map((w) => <span key={w}>{w}</span>)}</p>;
+  return <div className="wants">{list("Must", read.must)}{list("Better if", read.better)}</div>;
+}
+
+const Score = memo(function Score({ moment, clip, second }: { moment: Moment; clip: Clip | null; second: number }) {
+  const { icons } = useArt();
+  const hud = clip && hudAt(clip.hud, second);
+  const club = (team: Team) => {
+    const gold = clip && teamGold(clip, team, second);
+    return (
+      <div className={`club ${team}`}>
+        <strong>{clubs(moment)[team]}</strong>
+        {hud && (
+          <span className="stock">
+            {gold !== null && <span>{icons ? <span className="coin" /> : "Gold"}<b>{thousands(gold)}</b></span>}
+            <span><Thing kind="tower" team={team} /><b>{hud[team].towers ?? 0}</b></span>
+            <span><Thing kind="dragon" team={team} /><b>{hud[team].dragons?.length ?? 0}</b></span>
+          </span>
+        )}
+      </div>
+    );
+  };
+  const kills = (team: Team) => <b className={`kills ${team}`}>{hud ? hud[team].kills ?? 0 : ""}</b>;
+  const { game } = moment;
+  return (
+    <div className="score">
+      {club("us")}{kills("us")}
+      <span className="when" data-tip={`${game.event}, game ${game.game_number}, ${game.date}`}><time>{clock(second)}</time><small>{game.league} · {game.date}</small></span>
+      {kills("them")}{club("them")}
+    </div>
+  );
+});
+
+type ScrubProps = {
+  run: ReturnType<typeof usePlayer>; part: { from: number; to: number }; clip: Clip | null; marks: ReturnType<typeof timeline>; starts: number[]; onSeek: (t: number) => void;
+};
+
+/** The timeline: what matched, what happened, and where nobody was seen. */
+function Scrub({ run, part, clip, marks, starts, onSeek }: ScrubProps) {
+  const [at, setAt] = useState<{ x: number; t: number } | null>(null);
+  const length = Math.max(1, run.to - run.from);
+  const place = (t: number) => `${(clamp((t - run.from) / length, 0, 1) * 100).toFixed(2)}%`;
+  const gaps = useMemo(() => (clip ? gapsIn(clip, run.from, run.to) : []), [clip, run.from, run.to]);
+  return (
+    <div className="scrub">
+      <i className="part" style={{ left: place(part.from), right: `calc(100% - ${place(part.to)})` }} />
+      {gaps.map((g) => <i key={g.start} className="gap" data-tip={`Nobody seen for ${g.end - g.start} s`} style={{ left: place(g.start), right: `calc(100% - ${place(g.end)})` }} />)}
+      {marks.map((m) => (
+        <button key={`${m.t}-${m.kind}-${m.team}`} className={m.team ?? ""} style={{ left: `${m.at * 100}%` }} {...tip(`${inWords(m)}, ${clock(m.t)}`)} onClick={() => onSeek(m.t - EVENT_LEAD_S)}>
+          <Thing kind={m.kind} team={m.team} />{m.count > 1 && <b>{m.count}</b>}
+        </button>
+      ))}
+      {starts.length > 1 && starts.map((s, i) => <span key={i} className="step" style={{ left: place(s) }}>{i + 1}</span>)}
+      <input
+        type="range" aria-label="Time" min={run.from} max={run.to} step={0.05} value={run.t} style={{ "--at": place(run.t) } as React.CSSProperties}
+        onChange={(e) => { if (run.playing) run.toggle(); onSeek(Number(e.target.value)); }}
+        onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAt({ x: e.clientX - b.left, t: run.from + clamp((e.clientX - b.left) / b.width, 0, 1) * length }); }}
+        onPointerLeave={() => setAt(null)}
+      />
+      {at && <span className="hover" style={{ left: at.x }}>{clock(at.t)}</span>}
+    </div>
+  );
+}

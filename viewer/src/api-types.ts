@@ -143,6 +143,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark */
+        post: operations["mark_api_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/{feedback_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unmark */
+        delete: operations["unmark_api_feedback__feedback_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -157,6 +191,12 @@ export interface components {
              * @description The sentence as it was searched, for the coach to check
              */
             understood: string;
+            /**
+             * Steps
+             * @description The same, step by step. Empty with [ask].search = labels
+             * @default []
+             */
+            steps: components["schemas"]["ReadStep"][];
             /**
              * Ignored
              * @description Parts of the sentence that can't be searched
@@ -360,6 +400,90 @@ export interface components {
              */
             ends?: number | null;
         };
+        /** Feedback */
+        Feedback: {
+            /**
+             * Mark
+             * @enum {string}
+             */
+            mark: "good" | "bad";
+            /** Game Id */
+            game_id: string;
+            /**
+             * View
+             * @enum {integer}
+             */
+            view: 0 | 1;
+            /**
+             * Start
+             * @description Game seconds of the part that matches
+             */
+            start: number;
+            /** End */
+            end: number;
+            /** Rank */
+            rank: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "simple" | "mixed" | "sentence";
+            /** @description The drawing that found it */
+            scene?: components["schemas"]["SceneDraft"] | null;
+            /**
+             * Sentence
+             * @description Or the sentence that did
+             */
+            sentence?: string | null;
+            /** Id */
+            id: string;
+            /** Saved At */
+            saved_at: string;
+            /**
+             * Version
+             * @description Exactly which search or trained model gave the result, so old marks still mean something later
+             */
+            version: string;
+        };
+        /**
+         * FeedbackDraft
+         * @description What a coach thinks of one result, with what was searched. Stored for later. Nothing learns from it by itself.
+         */
+        FeedbackDraft: {
+            /**
+             * Mark
+             * @enum {string}
+             */
+            mark: "good" | "bad";
+            /** Game Id */
+            game_id: string;
+            /**
+             * View
+             * @enum {integer}
+             */
+            view: 0 | 1;
+            /**
+             * Start
+             * @description Game seconds of the part that matches
+             */
+            start: number;
+            /** End */
+            end: number;
+            /** Rank */
+            rank: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "simple" | "mixed" | "sentence";
+            /** @description The drawing that found it */
+            scene?: components["schemas"]["SceneDraft"] | null;
+            /**
+             * Sentence
+             * @description Or the sentence that did
+             */
+            sentence?: string | null;
+        };
         /** GameSummary */
         GameSummary: {
             /** Id */
@@ -396,6 +520,11 @@ export interface components {
             games: number;
             /** Methods */
             methods: ("simple" | "mixed")[];
+            /**
+             * Sentences
+             * @description Whether a play can be described in words, which needs an OpenRouter key
+             */
+            sentences: boolean;
             /**
              * Art
              * @description Whether Riot's pictures were fetched with `ghostline art`
@@ -509,6 +638,13 @@ export interface components {
             start: number;
             /** End */
             end: number;
+            /**
+             * Play Start
+             * @description Game second at which the part that matches starts, inside start and end
+             */
+            play_start: number;
+            /** Play End */
+            play_end: number;
             /** Us */
             us: string;
             /** Them */
@@ -531,6 +667,12 @@ export interface components {
              * @default []
              */
             steps: string[];
+            /**
+             * Step Starts
+             * @description Game second at which each of the answer's steps starts here
+             * @default []
+             */
+            step_starts: number[];
         };
         /**
          * Origin
@@ -632,6 +774,31 @@ export interface components {
              * @description Gold not yet spent
              */
             money: number[];
+        };
+        /**
+         * ReadStep
+         * @description One step of a play as it was read from a sentence, for the coach to check on the map.
+         */
+        ReadStep: {
+            /** Says */
+            says: string;
+            /**
+             * Must
+             * @description What has to be true, in words
+             */
+            must: string[];
+            /**
+             * Better
+             * @description What only ranks a play higher
+             */
+            better: string[];
+            /** Seconds */
+            seconds: number;
+            /**
+             * Players
+             * @description The first way it was drawn. Empty if the step isn't about where players are
+             */
+            players: components["schemas"]["ScenePlayer"][];
         };
         /** Scene */
         Scene: {
@@ -788,6 +955,18 @@ export interface components {
              * @default false
              */
             other_games: boolean;
+            /**
+             * Every Event
+             * @description Only find moments with all of the scene's events, instead of any of them
+             * @default false
+             */
+            every_event: boolean;
+            /**
+             * Same Sides
+             * @description Only find moments where blue does what the scene's us does and red what them does, never the other way round
+             * @default false
+             */
+            same_sides: boolean;
             /**
              * Method
              * @description Leave out for the best one available
@@ -1253,6 +1432,68 @@ export interface operations {
             header?: never;
             path: {
                 scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_api_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unmark_api_feedback__feedback_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedback_id: string;
             };
             cookie?: never;
         };

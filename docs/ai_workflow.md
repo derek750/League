@@ -451,8 +451,74 @@ live translation checks skipped.
 - Kept sentence search and its confirmed and possible results in Watch, with scene search in Analyze. Both result lists show patch labels. Replays keep a fixed map orientation.
 - Ran the tactic and story tests with the rest of the backend suite. Updated one test to move its GPU result to the CPU before comparing it with NumPy.
 
+## 30 December: draft of the search screen
+
+- The coach asked for a look at similar tools and a quick frontend draft. AI read about Chalkboarding, SportSense, ggViz and STATS Edge, and built a clickable page, `docs/ui_draft.html`: draw or describe a play on the left, results as small maps on the right, and watch one with the drawing on top.
+- The coach asked for a realistic map, role icons and a League look. AI rendered the Rift from the game's own map files in our map frame. Riot's pictures stay in `artifacts/assets`, so without them the page draws a plain map with letters.
+- The games and the search in the draft are made up. AI checked drawing, zooming, watching, marking and typing in a browser.
+- The coach reviewed the draft: more visual and less text, paths that fade with time, the red nexus in its place, removing pins, number keys for the roles, "Bad match" instead of "Not this", lists that fit the theme, and a full-screen view like the team's replay viewer. AI rebuilt the page with all of these. The gold, items and scores in the full-screen view are made up, and a script checked that they agree with each other in all 84 games.
+
+## 31 December: the search screen, for real
+
+- The coach asked to turn the draft into the real screen, joined to the sentence search and the drawing search. AI built it as the viewer's first page and moved the team's replay viewer to its own page, one click away.
+- Results are turned to line up with the drawing, with a button to show the real sides. The replay viewer still never turns its map.
+- The server now says when each play starts and ends, which steps it read in a sentence, and keeps "Good match" and "Bad match" as data. Nothing is retrained by them.
+- AI checked it in a browser on a sample and then on all 1,697 games. The first drawing search took about 2 s and later ones under 1 s.
+- There was no OpenRouter key on this machine, so AI tested sentences with the team's hand-written stories in place of the language model. The real model still needs a try.
+- `docs/ui_draft.html` stays as a record of the draft. Its games are made up.
+
+## 31 December: the map is never flipped
+
+- The coach said the map doesn't look right when results are flipped to match the drawing. AI removed it. Every result now shows the real map, and the drawing is turned instead when red side made the play, as in the replay viewer.
+- "Find similar" keeps the real sides too, so a play by red side becomes a drawing for red side.
+
+## 31 December: results keep the drawn sides
+
+- The coach drew blue diving red and also got red diving blue. AI made a drawing find only moments with the same sides. Sentences still find both, because "we" doesn't say which side.
+
+## 31 December: the pictures come with the repo
+
+- The coach asked for Riot's pictures to be in the repo, so everyone gets the same look without a download. Only `artifacts/assets/` is shared. AI checked that it holds no match data; everything else in `artifacts/` stays ignored.
+
+
+## Viewer inside the browser window
+
+- The coach asked for the search result's expand button to open the game viewer without putting the browser into fullscreen. Kept the focused replay layout with player cards, scoreboard, feed and playback controls; removed native fullscreen requests and renamed the control to Open viewer. Escape and Back to results restore the search layout.
+- All 72 viewer tests and the production build passed. Browser checks on invented games confirmed that clicking Open viewer or pressing F shows the replay layout, and Back to results or Escape restores the search without resetting playback. No browser console errors were recorded.
+
+## Compact search replay with the full game HUD
+
+- The coach asked for smaller panels and the game viewer's features in the navy and gold redesign. Search now opens the shared ClipView with all ten player cards, items, gold, ultimates, stats, kill/objective feed, objective and jungle timers, vision, layer switches, event markers, playback speeds and whole-game playback. The detailed map keeps the original minimap wall mask for vision. Analyze opens the selected moment in the scene editor.
+- Removed Good match, Bad match and Find similar from search cards, playback controls and shortcuts. Follow-up work is recorded in GitHub issue #24; existing feedback data and API endpoints are retained.
+- Verified the compact HUD at 1280×720 on invented games: cards do not overflow, both kills appear in the feed, timers fit, feed visibility toggles, whole-game playback reaches the full 1,500-second fixture, and returning preserves the paused clock. Checked the Analyze route at the end of a moment. Production build, 72 viewer tests and 522 Python tests passed (49 skipped). The real local server remains at port 8000; the temporary demo server was stopped.
+
+## Viewer layer menu above the scoreboard
+
+- Raised the viewer heading's stacking order so the Show and hide dropdown covers the scoreboard instead of having team names drawn over its first options. Production build passed; visually verified the open menu on invented games.
+
+## Expandable feed through the current replay time
+
+- Added Show history / Recent only to the shared kill and objective feed. History is scrollable, newest first, and includes every recorded feed event from game start through the current playback second. Seeking backward removes later events; future events are never included in the feed. Clicking an older event outside the selected moment switches to whole-game playback and seeks to it.
+- Production build and all 72 viewer tests passed. Browser checks on invented games verified history at 10:43 includes events back to 5:10, excludes the upcoming 10:48 dragon, and shrinks to only the 5:10 event after jumping backward. The temporary demo server was stopped; the main local server stays on port 8000.
+
+## Reduce viewer copy and duplicate controls
+
+- Removed the expanded feed's game-start/order caption and the playback bar's duplicate Jungle timers button. The timer switch remains in Show and hide. Recorded the coach's preference for minimal visible copy and secondary controls in the layer menu in the viewer guide.
+- Installed Anthropic's frontend-design skill locally for future UI work. Production build passed.
+
+## Match focused-viewer map visuals to the front page
+
+- Applied the frontend-design skill within the existing navy and gold design. The focused game viewer now uses the front page's structure assets, team colours, champion rings, fading movement trails with estimated segments, objective icons/countdown pills, map shade and diamond frame corners. Shared the visual constants and objective state selection between both renderers; kept vision and layer controls functional.
+- Production build and all 72 viewer tests passed. Visually checked the focused map on invented games, exercised vision and the buildings toggle, and found no browser console errors. Stopped the temporary demo server and left the real local server on port 8000.
+
 ## Replay objective and camp timers
 
 - The coach wanted pit markers to show live objectives. Added Dragon, Herald and Baron icons while they are up and countdowns on the recorded kill second. The shared top pit switches to Baron's first countdown after Herald is taken.
 
 - Replaced manual camp marks with estimated Blue Buff, Red Buff and Gromp timers. A nearby gold increase is checked against the camp bounty, passive income, position coverage and other recorded payouts. Recording gaps preserve existing countdowns and never start a new estimate. [Riot’s jungle quest rewards](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) · [Blue Sentinel](https://wiki.leagueoflegends.com/en-us/Blue_Sentinel) · [Red Brambleback](https://wiki.leagueoflegends.com/en-us/Red_Brambleback) · [Gromp](https://wiki.leagueoflegends.com/en-us/Gromp)
+
+## Merge main's objective and camp timers into the redesigned viewer
+
+- Resolved conflicts with main while preserving the compact HUD, feed history and front-page map styling. Retained main's inferred Blue/Red Buff and Gromp timers, recorded scuttle timers, recording-gap checks and live objective lifecycle. Removed the search wrapper's obsolete manual camp state. Both front-page and focused objective renderers now use main's shared pit state selection.
+- Checked every camp with a labelled overlay on the public Rift artwork. Moved both Krug markers from the adjoining paths into their rendered clearings and added a placement regression test. The existing inference and rewind tests are retained. Updated the front-page objective fixture to represent Herald's recorded end and main's countdown behavior.
+- Production build, 75 viewer tests and 523 backend tests passed (49 skipped). Browser checks on invented games confirmed camp first-spawn countdowns in the redesigned viewer and no console errors. The calibration page was temporary and contains no match data.

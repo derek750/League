@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghostline UI draft</title>
+<!-- A clickable draft of the search screen. Every game, team, player and number is made up here. No match data. -->
+<style>
+@font-face { font-family:Marcellus; src:url(data:font/woff2;base64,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) format("woff2"); }
+/* The League client's look: near-black blue, thin gold frames, one teal button. The heading font is Marcellus (open licence), not Riot's. */
+:root { --black:#010a13; --panel:#06111d; --raised:#1e2328; --gold:#c8aa6e; --gold2:#785a28; --gold3:#463714; --ink:#f0e6d2; --soft:#a09b8c; --teal:#0ac8b9; --us:#2fc4f0; --them:#ff5458; --pen:#ffe08a;
+  --head:Marcellus,"Friz Quadrata",Georgia,serif; color-scheme:dark; font:14px/1.4 system-ui,sans-serif; -webkit-font-smoothing:antialiased; color:var(--ink); background:var(--black); }
+* { box-sizing:border-box; min-width:0; }
+html, body { height:100%; }
+body { margin:0; display:grid; grid-template-rows:auto minmax(0,1fr); background:radial-gradient(120% 90% at 28% 0,#0c2036,#051019 55%,var(--black)) fixed; scrollbar-color:var(--gold2) transparent; }
+h1, h2, p, ul { margin:0; padding:0; list-style:none; }
+h1, h2, strong { font-family:var(--head); font-weight:400; }
+h1 { font-size:23px; letter-spacing:.09em; text-transform:uppercase; color:var(--gold); }
+h2 { font-size:19px; letter-spacing:.03em; margin-bottom:14px; }
+button, input { font:inherit; color:inherit; }
+button { cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:7px; font-family:var(--head); font-size:14px; letter-spacing:.04em; white-space:nowrap; color:#cdbe91; background:var(--raised); border:1px solid var(--gold2); height:38px; padding:0 13px; transition:background .12s,color .12s,border-color .12s,opacity .12s; }
+button:hover:not(:disabled) { color:var(--ink); background:#2b3036; border-color:var(--gold); }
+button:active:not(:disabled) { background:#12171c; }
+button:disabled { opacity:.3; cursor:default; }
+button.main { color:#cdfafa; background:linear-gradient(#0d2a36,#0a3d4a); border-color:var(--teal); width:52px; padding:0; }
+button.main:hover { color:#fff; background:linear-gradient(#0f3a48,#0b5362); border-color:#cdfafa; box-shadow:0 0 18px #0ac8b955; }
+button.icon { width:38px; padding:0; flex:none; }
+button.quiet { background:none; border-color:transparent; }
+.toggle { background:#0a1521; border-color:#2c3a45; color:#8d8a80; }
+.toggle .i { opacity:.85; filter:grayscale(1); transition:opacity .12s; } .toggle:hover .i, .toggle[aria-pressed=true] .i { opacity:1; filter:none; }
+.toggle[aria-pressed=true] { color:var(--pen); background:#2a2413; border-color:var(--gold); }
+.good[aria-pressed=true] { color:#cdfafa; background:#0a3d4a; border-color:var(--teal); }
+.i { width:20px; height:20px; flex:none; display:block; object-fit:contain; }
+:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+[hidden] { display:none !important; }
+time { font-variant-numeric:tabular-nums; }
+.us { --c:var(--us); } .them { --c:var(--them); }
+kbd { font:600 11px/1 system-ui,sans-serif; }
+
+header { display:grid; grid-template-columns:1fr minmax(0,640px) 1fr; align-items:center; gap:16px; padding:10px 20px; background:linear-gradient(#0a1826,#050e18); border-bottom:1px solid var(--gold2); box-shadow:0 1px 0 #000,0 6px 24px #0008; z-index:1; }
+header h1 { grid-area:1/1; } .tag { grid-area:1/3; justify-self:end; font-size:12px; color:var(--soft); white-space:nowrap; }
+#ask { grid-area:1/2; display:flex; }
+#ask input { flex:1; height:42px; padding:0 14px; font-size:15px; background:#000a12; border:1px solid var(--gold2); border-right:0; outline-offset:0; border-radius:0; appearance:none; }
+#ask input::placeholder { color:#7c786c; }
+#ask input:focus { border-color:var(--gold); outline:1px solid var(--gold); }
+#ask button { height:42px; }
+
+main { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); min-height:0; }
+.stage { display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:12px; padding:14px 20px; min-height:0; }
+.squad { display:none; }
+.bar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+#top { min-height:46px; flex-wrap:nowrap; } #bottom { min-height:96px; align-content:center; }
+.push { margin-left:auto; display:flex; gap:6px; }
+.team { display:flex; gap:6px; } .team + .team { margin-left:12px; }
+.team button { position:relative; width:46px; height:46px; padding:0; background:color-mix(in srgb,var(--c) 8%,#071019); border-color:color-mix(in srgb,var(--c) 38%,#0a1521); font-size:15px; }
+.team button:hover { background:color-mix(in srgb,var(--c) 22%,#071019) !important; border-color:var(--c) !important; }
+.team img { width:27px; height:27px; opacity:.6; transition:opacity .12s; pointer-events:none; }
+.team button:hover img, .team .drawn img, .team [aria-pressed=true] img { opacity:1; }
+.team .drawn { background:color-mix(in srgb,var(--c) 34%,#071019); border-color:var(--c); }
+.team [aria-pressed=true] { outline:2px solid var(--ink); outline-offset:2px; }
+.team kbd { position:absolute; right:3px; bottom:3px; color:var(--ink); opacity:.75; text-shadow:0 0 3px #000,0 1px 2px #000; }
+
+.board { container-type:size; display:grid; place-items:center; min-height:0; }
+.frame { position:relative; width:min(100cqw,100cqh); aspect-ratio:1; border:2px solid; border-image:linear-gradient(var(--gold),var(--gold2) 45%,var(--gold3)) 1; box-shadow:0 0 0 1px #000,0 14px 50px #000c; }
+.frame::before, .frame::after { content:""; position:absolute; width:11px; height:11px; background:var(--black); border:2px solid var(--gold); transform:rotate(45deg); z-index:1; }
+.frame::before { left:-8px; top:-8px; } .frame::after { right:-8px; bottom:-8px; }
+.frame > svg { position:absolute; inset:0; width:100%; height:100%; touch-action:pan-y; user-select:none; -webkit-user-select:none; display:block; cursor:pointer; }
+#ground { background:var(--black); will-change:transform; pointer-events:none; }
+.board.draw > .frame > svg { touch-action:none; cursor:crosshair; }
+.board.close:not(.draw) #pic { touch-action:none; cursor:grab; }
+#whole { position:absolute; right:12px; top:12px; background:#010a13d0; }
+svg text { font-family:var(--head); text-anchor:middle; dominant-baseline:central; } svg text.n { font-family:system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.hint path { stroke-dasharray:1; animation:draw 3.2s infinite ease-in-out; } .hint circle { offset-path:path("M300 610C380 560 430 610 500 560S610 500 660 520"); animation:move 3.2s infinite ease-in-out; }
+@keyframes draw { 0% { stroke-dashoffset:1; } 55%, 80% { stroke-dashoffset:0; opacity:1; } 100% { stroke-dashoffset:0; opacity:0; } }
+@keyframes move { 0% { offset-distance:0%; opacity:1; } 55%, 80% { offset-distance:100%; opacity:1; } 100% { offset-distance:100%; opacity:0; } }
+
+.field { display:flex; align-items:center; gap:9px; height:38px; color:var(--gold); } .field input { width:120px; } .field output { width:32px; color:var(--ink); font-variant-numeric:tabular-nums; }
+input[type=range] { appearance:none; background:none; height:18px; margin:0; cursor:pointer; }
+input[type=range]::-webkit-slider-runnable-track { height:3px; background:linear-gradient(90deg,var(--gold2),var(--gold)); }
+input[type=range]::-moz-range-track { height:3px; background:linear-gradient(90deg,var(--gold2),var(--gold)); }
+input[type=range]::-webkit-slider-thumb { appearance:none; width:17px; height:17px; margin-top:-7px; border-radius:50%; border:2px solid var(--gold); background:radial-gradient(#f0e6d2 22%,#1e2328 30%); }
+input[type=range]::-moz-range-thumb { width:13px; height:13px; border-radius:50%; border:2px solid var(--gold); background:radial-gradient(#f0e6d2 22%,#1e2328 30%); }
+.kinds { display:flex; gap:6px; margin-left:auto; } .kinds .i { width:24px; height:24px; }
+
+.pick { position:relative; }
+.pick button { background:#000a12; justify-content:flex-start; min-width:176px; } .pick button span { flex:1; text-align:left; } .pick button .i { width:17px; height:17px; color:var(--gold); }
+.pick button[aria-expanded=true] { border-color:var(--gold); color:var(--ink); } .pick button[aria-expanded=true] .i:last-child { transform:rotate(180deg); }
+.pick ul { position:absolute; left:0; right:0; bottom:calc(100% + 6px); z-index:3; background:#010a13; border:1px solid var(--gold2); box-shadow:0 14px 40px #000d,inset 0 0 0 1px #000; }
+.pick li { position:relative; padding:9px 13px 10px 28px; font-family:var(--head); font-size:14px; letter-spacing:.03em; color:#cdbe91; cursor:pointer; } .pick li + li { border-top:1px solid #1e2328; }
+.pick li.at { background:#1e2328; color:var(--ink); }
+.pick li[aria-selected=true] { color:var(--ink); } .pick li[aria-selected=true]::before { content:""; position:absolute; left:12px; top:16px; width:6px; height:6px; background:var(--gold); transform:rotate(45deg); }
+.range { position:relative; display:block; height:3px; margin-top:6px; background:#1e2d3a; } .range i { position:absolute; top:0; bottom:0; background:var(--gold); }
+
+/* Watching */
+.score { flex:1; display:grid; grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr); align-items:center; gap:4px 14px; }
+.club { overflow:hidden; } .club strong { display:block; font-size:18px; color:var(--c); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .club:first-child { text-align:right; } .stock { display:none; }
+.score > time { font-family:var(--head); font-size:21px; min-width:58px; text-align:center; } .kills { font:600 23px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums; color:var(--c); }
+.pager { display:flex; align-items:center; gap:4px; } .pager > span { min-width:38px; text-align:center; font-variant-numeric:tabular-nums; } .pager i { font-style:normal; color:var(--soft); } .pager button { width:30px; background:none; border-color:transparent; }
+.run { display:flex; } .run button.quiet { width:32px; }
+.scrub { flex:1 1 180px; position:relative; padding-top:22px; margin-top:-14px; --at:0%; }
+.scrub input { width:100%; display:block; position:relative; }
+.scrub input::-webkit-slider-runnable-track { background:linear-gradient(90deg,var(--gold) var(--at),#33404b var(--at)); } .scrub input::-moz-range-track { background:linear-gradient(90deg,var(--gold) var(--at),#33404b var(--at)); }
+.scrub > i { position:absolute; bottom:3px; height:12px; background:color-mix(in srgb,var(--pen) 26%,transparent); border:solid var(--pen); border-width:0 1.5px; }
+.scrub button { position:absolute; top:-4px; transform:translateX(-50%); width:26px; height:26px; padding:0; background:none; border:0; color:var(--c); z-index:1; } .scrub button:hover { background:#ffffff18; }
+.br { flex-basis:100%; height:0; } .marks, .how { display:flex; gap:6px; align-items:center; } .how { margin-left:auto; }
+.seg { display:flex; border:1px solid #2c3a45; } .seg button { height:36px; border:0; background:#0a1521; padding:0 9px; font:13px system-ui,sans-serif; letter-spacing:0; color:var(--soft); } .seg button[aria-pressed=true] { background:#2a2413; color:var(--pen); }
+
+.face { position:relative; display:block; } .face img { width:100%; height:100%; display:block; object-fit:cover; } .face i { display:grid; place-items:center; height:100%; font-style:normal; background:#0a1521; }
+
+/* Full screen */
+body.full { grid-template-rows:minmax(0,1fr); } body.full > header, body.full .results { display:none; } body.full main { display:block; }
+body.full .stage { height:100vh; height:100dvh; padding:12px 16px; gap:12px 16px; grid-template:"top top top" auto "left board right" minmax(0,1fr) "bottom bottom bottom" auto / minmax(0,1fr) minmax(0,calc(100dvh - 206px)) minmax(0,1fr); }
+.full #top { grid-area:top; padding:8px 10px; background:linear-gradient(#0a1826cc,#050e18cc); border:1px solid var(--gold3); } .full #left { grid-area:left; } .full .board { grid-area:board; } .full #right { grid-area:right; }
+.full #bottom { grid-area:bottom; min-height:0; padding:12px 14px 10px; background:linear-gradient(#0a1826cc,#050e18cc); border:1px solid var(--gold3); }
+.full .score { gap:4px 22px; } .full .club { display:flex; align-items:baseline; gap:18px; } .full .club:first-child { flex-direction:row; justify-content:space-between; } .full .club:last-child { flex-direction:row-reverse; justify-content:space-between; }
+.full .club strong { font-size:21px; } .full .kills { font-size:32px; } .full .score > time { font-size:27px; min-width:84px; } .full .stock { display:flex; gap:16px; } .stock > span { display:flex; align-items:center; gap:5px; } .stock b { font-weight:600; font-variant-numeric:tabular-nums; }
+.coin { width:21px; height:18px; background:url(../artifacts/assets/icons/gold.png) 0 0/21px auto no-repeat; }
+.full .scrub { order:-1; flex:1 0 100%; margin-top:0; } .full .br { display:none; } .full .marks { margin-inline:auto; } .full .how { margin-left:0; } .full #full { order:9; } .full .run { width:290px; } .full .how { width:246px; justify-content:flex-end; }
+.full .squad { display:flex; flex-direction:column; gap:8px; min-height:0; overflow:hidden; }
+.player { display:grid; grid-template-columns:54px minmax(0,1fr) auto; grid-template-rows:auto auto; gap:5px 11px; padding:8px 11px 8px 9px; background:linear-gradient(90deg,color-mix(in srgb,var(--c) 12%,#07121d),#07121d 60%); border:1px solid #1e2d3a; border-left:3px solid var(--c); transition:border-color .12s,background .12s; align-items:center; }
+.player.hot { border-color:var(--ink); background:color-mix(in srgb,var(--c) 20%,#07121d); }
+.player > .face { width:54px; height:54px; border:1px solid var(--c); } .player > .face b { position:absolute; right:-5px; bottom:-5px; min-width:20px; height:20px; display:grid; place-items:center; font:600 12px/1 system-ui,sans-serif; background:var(--black); border:1px solid var(--gold2); }
+.player strong { font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .kda { font-variant-numeric:tabular-nums; color:var(--ink); }
+.ult { display:none; } .purse { grid-column:1; text-align:center; line-height:1.15; font-size:12px; } .purse b { display:block; color:#f0c75e; font-weight:600; font-size:13px; font-variant-numeric:tabular-nums; } .purse i { font-style:normal; color:var(--soft); }
+.bag { grid-column:2/4; display:flex; gap:4px; } .bag > span, .ult { width:30px; height:30px; background:#020a12; border:1px solid #22303c; flex:0 1 30px; } .bag img, .ult img { width:100%; height:100%; display:block; } .bag .ward { margin-left:auto; } .ult.off img { filter:grayscale(1) brightness(.45); }
+.dead .face img { filter:grayscale(1) brightness(.5); } .dead > .face { border-color:#4b4f55; } .dead strong { color:#7d786c; text-decoration:line-through; } .dead .bag, .dead .purse { opacity:.5; }
+.feed { flex:1 1 0; min-height:0; display:flex; flex-flow:column wrap; overflow:hidden; } .feed > div { width:100%; height:42px; display:flex; align-items:center; gap:10px; padding:0 11px; border-bottom:1px solid #14202b; color:var(--soft); } .feed time { width:40px; } .feed .face { width:28px; height:28px; border:1px solid var(--c); } .feed i { font-style:normal; } .feed .new { color:var(--ink); animation:arrive .4s; }
+@keyframes arrive { from { background:#c8aa6e55; } }
+
+.results { border-left:1px solid var(--gold3); background:#040d17cc; overflow-y:auto; padding:16px 20px 24px; min-height:0; }
+.said { display:flex; gap:9px; align-items:center; margin-bottom:14px; color:var(--pen); } .said .i { width:17px; height:17px; color:var(--gold); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(178px,1fr)); gap:18px 14px; }
+.card { position:relative; }
+.card .open { display:block; width:100%; height:auto; padding:0; border:0; background:none !important; text-align:left; letter-spacing:0; color:inherit; }
+.shot { position:relative; display:block; border:1px solid var(--gold3); background:var(--black); transition:border-color .12s; } .shot svg:first-child { width:100%; aspect-ratio:1; display:block; } .shot::after { content:""; position:absolute; inset:auto 0 0; height:46px; background:linear-gradient(transparent,#010a13d9); }
+.shot time { position:absolute; right:8px; bottom:6px; z-index:1; font:600 13px system-ui,sans-serif; font-variant-numeric:tabular-nums; } .got { position:absolute; left:7px; bottom:5px; z-index:1; display:flex; gap:5px; } .got span { color:var(--c); }
+.card .open:hover .shot { border-color:var(--gold); }
+.card.now .shot { border-color:var(--ink); box-shadow:0 0 0 1px var(--ink),0 0 22px #c8aa6e88; }
+.card strong { display:block; font-size:14.5px; margin-top:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pips { display:flex; gap:9px; margin-top:5px; width:max-content; } .pips span { display:flex; gap:3px; } .pips i { width:8px; height:8px; border-radius:50%; background:var(--c); }
+.rank { position:absolute; top:0; left:0; min-width:27px; height:25px; padding:0 7px; background:#010a13e0; border:1px solid var(--gold3); display:grid; place-items:center; font-family:var(--head); font-size:15px; color:var(--gold); }
+.card .marks { position:absolute; top:7px; right:7px; }
+.card .marks button { width:32px; height:32px; padding:0; border-radius:50%; background:#010a13e0; opacity:0; } .card .marks .i { width:17px; height:17px; }
+.card:hover .marks button, .card:focus-within .marks button, .card .marks [aria-pressed=true] { opacity:1; }
+.card .marks .good[aria-pressed=true] { background:#0a3d4a; border-color:var(--teal); }
+@media (hover:none) { .card .marks button { opacity:1; width:38px; height:38px; } }
+.more { margin-top:20px; width:100%; }
+.empty { display:grid; justify-items:center; gap:16px; padding:90px 0; font-family:var(--head); font-size:19px; color:var(--soft); }
+footer { margin-top:32px; font-size:11.5px; color:#7d786c; }
+
+#toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); display:flex; align-items:center; gap:14px; background:#0a1521; border:1px solid var(--gold2); padding:8px 9px 8px 16px; min-height:46px; box-shadow:0 12px 42px #000c; max-width:calc(100vw - 32px); z-index:4; }
+#toast button { height:32px; }
+#tip { position:fixed; z-index:5; pointer-events:none; display:flex; align-items:center; gap:9px; width:max-content; max-width:280px; background:#010a13; border:1px solid var(--gold2); padding:5px 10px; font-size:13px; box-shadow:0 6px 22px #000c; } #tip kbd { color:var(--pen); border:1px solid var(--gold3); padding:3px 5px; }
+
+@media (min-width:1500px) { .full .player { grid-template-columns:54px minmax(0,1fr) auto auto; } .full .ult { display:block; grid-area:1/3; } .full .kda { grid-area:1/4; } .full .bag { grid-column:2/5; } }
+@media (max-height:770px) { .full .squad { gap:6px; } .full .player { grid-template-columns:42px minmax(0,1fr) auto; padding:5px 9px; gap:4px 11px; } .full .player > .face { width:42px; height:42px; } .full .ult { display:none; } .full .kda { grid-area:1/3; } .full .bag { grid-column:2/4; } .full .bag > span { width:27px; height:27px; } }
+@media (min-width:901px) and (max-width:1340px) { body:not(.full) .bar .marks button { padding:0 9px; } body:not(.full) #like { width:38px; padding:0; } body:not(.full) #like span { display:none; } .seg button { padding:0 7px; } }
+@media (max-width:1180px) { .full .bag > span:nth-child(n+5):not(.ward) { display:none; } .full .stock { display:none; } .full .run, .full .how { width:auto; } .full .player { grid-template-columns:40px minmax(0,1fr) auto; } .player > .face { width:40px; height:40px; } .full .purse i { display:none; } }
+@media (max-width:900px) {
+  body { display:block; } html, body { height:auto; }
+  header { grid-template-columns:1fr auto; } #ask { grid-area:2/1/3/3; } .tag { grid-area:1/2; }
+  main { display:block; } h1 { font-size:20px; }
+  .stage { grid-template-rows:none; padding:12px 16px; } #bottom { min-height:0; }
+  .board { container-type:inline-size; } .frame { width:100cqw; }
+  .results { border:0; padding:14px 16px 40px; } .grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+  body.full .stage { grid-template:"top" auto "board" minmax(0,1fr) "bottom" auto / minmax(0,1fr); } body.full .squad { display:none; } .full .board { container-type:size; } .full .frame { width:min(100cqw,100cqh); }
+}
+@media (max-width:640px) {
+  body:not(.watching) #top { display:grid; grid-template-columns:minmax(0,1fr) 46px; gap:8px; } .team + .team { margin-left:0; grid-area:2/1; } .team button { flex:1; } .team kbd { display:none; } .push { display:contents; } .push button.icon { width:46px; height:46px; }
+  .score { gap:2px 9px; } .club strong { font-size:14px; } .score > time { font-size:17px; min-width:46px; } .kills, .full .kills { font-size:18px; } .marks button { padding:0 9px; } .field { flex:1 0 100%; } .field input { flex:1; } .pick { flex:1 1 130px; } .pick button { min-width:0; width:100%; }
+}
+@media (prefers-reduced-motion:reduce) { .hint *, .feed .new { animation:none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+
+<header>
+  <h1>Ghostline</h1><span class="tag">Made-up games</span>
+  <form id="ask">
+    <input id="words" type="search" aria-label="Describe a play" placeholder="Describe a play" maxlength="300" autocomplete="off">
+    <button class="main" aria-label="Find" data-tip="Find" data-key="Enter"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.8 3.8a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12.6 12.6l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </form>
+</header>
+
+<main>
+  <section class="stage" aria-label="Map">
+    <div class="bar" id="top"></div>
+    <div class="squad" id="left"></div>
+    <div class="board" id="board"><div class="frame"><svg id="ground" aria-hidden="true"><use href="#bigmap" width="1000" height="1000"/><rect width="1000" height="1000" fill="#010a13" opacity=".3"/><g id="built"></g></svg><svg id="pic" role="img"><g id="live"></g></svg><button id="whole" class="icon" aria-label="Whole map" data-tip="Whole map" hidden><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3.5V8H3.5M16.5 8H12V3.5M12 16.5V12h4.5M3.5 12H8v4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+    <div class="squad" id="right"></div>
+    <div class="bar" id="bottom"></div>
+  </section>
+  <section class="results" aria-label="Results"><div id="head"></div><div id="list"></div>
+    <footer>Ghostline was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</footer></section>
+</main>
+<div id="toast" role="status" hidden></div>
+<div id="tip" role="tooltip" hidden></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const PERSON = ["top laner", "jungler", "mid laner", "bot laner", "support"];
+const LETTER = "TJMBS";
+const HUE = { us: "#2fc4f0", them: "#ff5458" }, DIM = { us: "#2b7f9c", them: "#a5444a" }, FILL = ["#0b3f59", "#5c171c"];
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const flip = ([u, v]) => [1 - v, 1 - u];
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const px = ([u, v]) => [u * 1000, (1 - v) * 1000];
+const side = (k) => k.slice(0, -1), role = (k) => +k.slice(-1);
+const other = (k) => (side(k) === "us" ? "them" : "us") + role(k);
+
+/* ---------- Made-up games ---------- */
+const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const rnd = dice(11);
+const near = (n) => (rnd() + rnd() - 1) * n;
+const IDLE = { us0:[[0.092,0.701],[0.096,0.768],[0.119,0.803],[0.119,0.861]], us1:[[0.252,0.439],[0.271,0.4],[0.322,0.404],[0.346,0.381],[0.361,0.381]], us2:[[0.4,0.4],[0.471,0.471]], us3:[[0.721,0.084],[0.764,0.1],[0.838,0.1]], us4:[[0.701,0.1],[0.768,0.1],[0.811,0.131],[0.85,0.131]], them0:[[0.299,0.92],[0.232,0.908],[0.201,0.889],[0.15,0.889]], them1:[[0.752,0.561],[0.729,0.6],[0.666,0.6],[0.639,0.631]], them2:[[0.619,0.619],[0.549,0.549]], them3:[[0.92,0.299],[0.9,0.279],[0.9,0.158]], them4:[[0.908,0.342],[0.908,0.205],[0.916,0.197]] };
+const PLAYS = {
+  dive: { name: "Four-man bot dive", secs: 15, clock: [300, 840], says: "four of us dive their bot lane under tower",
+    p: { us1:[[0.619,0.369],[0.678,0.373],[0.752,0.307],[0.826,0.307],[0.869,0.264]], us2:[[0.604,0.432],[0.639,0.396],[0.689,0.365],[0.752,0.307],[0.826,0.307],[0.846,0.287],[0.869,0.287],[0.877,0.311]], us3:[[0.779,0.092],[0.9,0.217]], us4:[[0.83,0.119],[0.83,0.15],[0.916,0.252]], them3:[[0.924,0.299]] }, extra: { them4:[[0.932,0.361],[0.916,0.346],[0.916,0.318]] },
+    won: [["Kill", 17, "them3"], ["Tower", 26]], lost: [["Kill", 16, "us4"], ["Kill", 21, "us3"]] },
+  dragon: { name: "Set up around dragon", secs: 20, clock: [480, 1500], says: "all five of us set up around dragon",
+    p: { us0:[[0.451,0.451],[0.545,0.373],[0.6,0.373]], us1:[[0.502,0.271],[0.494,0.256],[0.471,0.271],[0.471,0.307],[0.502,0.338],[0.529,0.338],[0.588,0.381],[0.643,0.381],[0.678,0.346],[0.678,0.33],[0.658,0.311]], us2:[[0.521,0.502],[0.615,0.408],[0.639,0.408]], us3:[[0.6,0.1],[0.619,0.119],[0.615,0.162],[0.627,0.174],[0.693,0.182],[0.678,0.213],[0.65,0.217],[0.619,0.24]], us4:[[0.74,0.119],[0.756,0.119],[0.795,0.158],[0.795,0.217],[0.771,0.244],[0.768,0.283],[0.721,0.33]] }, extra: { them1:[[0.752,0.518],[0.783,0.502],[0.783,0.471],[0.721,0.408]], them2:[[0.619,0.6],[0.619,0.533],[0.658,0.479],[0.658,0.451]] },
+    won: [["Dragon", 25]], lost: [["Kill", 18, "us4"], ["Dragon", 27]] },
+  top: { name: "Three-man top dive", secs: 15, clock: [240, 840], says: "our jungler and mid join top to dive",
+    p: { us0:[[0.1,0.799],[0.115,0.799],[0.24,0.916]], us1:[[0.205,0.631],[0.236,0.658],[0.236,0.717],[0.213,0.775],[0.213,0.865],[0.244,0.896],[0.271,0.896]], us2:[[0.419,0.643],[0.42,0.67],[0.4,0.736],[0.361,0.775],[0.299,0.811],[0.342,0.861],[0.342,0.881],[0.311,0.9]], them0:[[0.311,0.932]] }, extra: {},
+    won: [["Kill", 18, "them0"], ["Tower", 27]], lost: [["Kill", 19, "us0"]] },
+  herald: { name: "Herald to mid", secs: 30, clock: [905, 1160], says: "we take Herald, then walk it to mid",
+    p: { us1:[[0.342,0.701],[0.318,0.678],[0.318,0.654],[0.447,0.533],[0.537,0.533],[0.568,0.545]], us2:[[0.439,0.451],[0.584,0.568]], us4:[[0.307,0.717],[0.314,0.654],[0.447,0.533],[0.529,0.533],[0.557,0.561]], them2:[[0.6,0.6],[0.639,0.639],[0.639,0.65]] }, extra: {},
+    won: [["Herald", 3], ["Tower", 27]], lost: [["Herald", 3], ["Kill", 24, "us1"]] },
+  baron: { name: "Baron setup", secs: 20, clock: [1200, 2400], says: "four of us hold the area around Baron",
+    p: { us0:[[0.115,0.701],[0.111,0.654],[0.119,0.646],[0.143,0.646],[0.174,0.674],[0.193,0.674],[0.217,0.65],[0.311,0.65]], us1:[[0.229,0.549],[0.236,0.557],[0.229,0.639],[0.248,0.658],[0.299,0.658],[0.342,0.689]], us2:[[0.451,0.471],[0.451,0.529],[0.408,0.572],[0.408,0.619]], us4:[[0.393,0.545],[0.393,0.584],[0.361,0.615],[0.361,0.635]] }, extra: { them1:[[0.514,0.787],[0.486,0.771],[0.436,0.771],[0.408,0.744],[0.408,0.709],[0.42,0.697]] },
+    won: [["Baron", 26]], lost: [["Kill", 20, "us2"], ["Baron", 28]] },
+  gank: { name: "Mid gank from both sides", secs: 12, clock: [180, 720], says: "jungler and support gank mid from both sides",
+    p: { us1:[[0.299,0.619],[0.459,0.619],[0.533,0.561]], us2:[[0.439,0.439],[0.529,0.533]], us4:[[0.682,0.361],[0.564,0.471],[0.564,0.514]], them2:[[0.549,0.561],[0.564,0.561],[0.584,0.58]] }, extra: {},
+    won: [["Kill", 15, "them2"]], lost: [["Kill", 17, "us4"]] },
+};
+const along = (path, s) => { // steady speed along a drawn line
+  if (path.length < 2) return path[0];
+  const d = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1])), all = d.reduce((a, b) => a + b, 0);
+  let left = s * all;
+  for (let i = 0; i < d.length; i++) { if (left <= d[i] || i === d.length - 1) { const f = d[i] ? clamp(left / d[i], 0, 1) : 0; return path[i].map((x, j) => x + (path[i + 1][j] - x) * f); } left -= d[i]; }
+};
+const soft = (p, n = 3) => (n && p.length > 2 ? soft([p[0], ...p.slice(1).flatMap((b, i) => [[.75, .25], [.25, .75]].map(([f, g]) => [p[i][0] * f + b[0] * g, p[i][1] * f + b[1] * g])), p[p.length - 1]], n - 1) : p); // rounds the corners
+for (const set of [IDLE, ...Object.values(PLAYS).flatMap((x) => [x.p, x.extra])]) for (const k in set) set[k] = soft(set[k]);
+const TEAMS = ["Harbor Foxes", "Night Owls", "Iron Pines", "Salt City", "Copper Kites", "River Union", "North Lanterns", "Grey Herons"];
+const GAMES = Object.values(PLAYS).flatMap((play) => Array.from({ length: 14 }, (_, i) => {
+  const loose = .006 + i * .0016, shift = near(5), paths = {};
+  for (const k of Object.keys(IDLE)) {
+    const drawn = play.p[k] ?? play.extra[k], moves = drawn && !(i > 4 && rnd() < .22), road = moves ? drawn : IDLE[k];
+    const a = moves ? rnd() * .02 * i : rnd() * .3, b = moves ? 1 - rnd() * .02 * i : a + .15 + rnd() * .4; // how much of the route they walk
+    const jx = near(loose), jy = near(loose), from = 3 + shift + near(3), long = play.secs * (.75 + rnd() * .4);
+    const gap = rnd() < .35 ? [4 + Math.floor(rnd() * 16), 3 + Math.floor(rnd() * 6)] : null;
+    paths[k] = Array.from({ length: 31 }, (_, t) => {
+      if (gap && t >= gap[0] && t < gap[0] + gap[1]) return null; // not seen, so never filled in
+      const [u, v] = along(road, a + (b - a) * clamp((t - from) / long, 0, 1));
+      return [clamp(u + jx + Math.sin(t * .9 + jx * 900) * .003, .03, .97), clamp(v + jy + Math.cos(t * .7 + jy * 900) * .003, .03, .97)];
+    });
+  }
+  const won = rnd() < .68, events = (won ? play.won : play.lost).map(([what, t, who]) => ({ what, t: clamp(Math.round(t + shift), 1, 29), who, by: what === "Kill" ? (side(who) === "us" ? "them" : "us") : won || (what === "Herald") ? "us" : "them" }));
+  const dead = {};
+  for (const e of events) if (e.who) { dead[e.who] = e.t; paths[e.who] = paths[e.who].map((p, t) => (t > e.t ? null : p)); }
+  const us = Math.floor(rnd() * 8), them = (us + 1 + Math.floor(rnd() * 7)) % 8;
+  return { id: `${play.name}-${i}`, us: TEAMS[us], them: TEAMS[them], red: rnd() < .45, start: Math.round(play.clock[0] + rnd() * (play.clock[1] - play.clock[0])), game: 1 + Math.floor(rnd() * 4), week: 1 + Math.floor(rnd() * 8), paths, events, dead };
+}));
+
+/* ---------- Search. A stand-in for the real one, so the draft responds to what you draw ---------- */
+const at = (path, t) => { const a = path[Math.floor(t)], b = path[Math.ceil(t)]; return a && b ? a.map((x, j) => x + (b[j] - x) * (t % 1)) : null; };
+function match(m, keys) {
+  let best = null;
+  for (let off = 0; off <= 30 - S.secs; off += 2) {
+    const far = keys.map((k) => { let sum = 0; for (let j = 0; j < 8; j++) { const p = at(m.paths[k], off + S.secs * j / 7), q = along(S.routes[k], j / 7); sum += p ? Math.min(Math.hypot(p[0] - q[0], p[1] - q[1]), .25) : .15; } return sum / 8; });
+    const cost = far.reduce((a, b) => a + b, 0) / far.length;
+    if (!best || cost < best.cost) best = { cost, off };
+  }
+  return best;
+}
+function search() {
+  const keys = Object.keys(S.routes), [from, to] = JSON.parse(S.when);
+  S.found = !keys.length ? null : GAMES.filter((m) => m.id !== S.source && m.start >= from && m.start < to && [...S.with].every((w) => m.events.some((e) => e.what === w)))
+    .map((m) => ({ m, ...match(m, keys) })).sort((a, b) => a.cost - b.cost);
+}
+function headcount({ m, off }) { // who is near where the play ends
+  const end = off + S.secs, seen = Object.keys(m.paths).map((k) => { let t = Math.floor(end); while (t > 0 && !m.paths[k][t]) t--; return [k, m.paths[k][t]]; }).filter(([k, p]) => p && !(m.dead[k] < off));
+  const ours = seen.filter(([k]) => S.routes[k] && (side(k) === "us" || !Object.keys(S.routes).some((x) => side(x) === "us"))).map(([, p]) => p);
+  if (!ours.length) return [0, 0];
+  const mid = [0, 1].map((j) => ours.reduce((a, p) => a + p[j], 0) / ours.length), n = { us: 0, them: 0 };
+  for (const [k, p] of seen) if (Math.hypot(p[0] - mid[0], p[1] - mid[1]) < .14) n[side(k)]++;
+  return [n.us, n.them];
+}
+
+/* ---------- Made-up match details, for watching. The numbers add up: kills, deaths, gold and items agree with each other and with the clock ---------- */
+const CAST = [["Aatrox", "Gnar", "Jax", "Renekton", "Rumble", "Ornn"], ["Vi", "Sejuani", "Xin Zhao", "Maokai", "Nocturne", "Jarvan IV"], ["Ahri", "Azir", "Orianna", "Taliyah", "Viktor", "Sylas"], ["Jinx", "Kai'Sa", "Xayah", "Ezreal", "Varus", "Ashe"], ["Rell", "Nautilus", "Leona", "Braum", "Alistar", "Thresh"]];
+const SQUAD = { "Harbor Foxes": "Tallow Bracken Quillon Samphire Dorrick", "Night Owls": "Mothwing Hollis Vespry Tawny Pellet", "Iron Pines": "Barkley Resin Thicket Needler Coney", "Salt City": "Brine Halite Causey Flinty Drifter", "Copper Kites": "Rivet Solder Verdigris Tack Spool", "River Union": "Weir Eddow Shoal Oxbow Silt", "North Lanterns": "Wick Cinderly Tallis Glim Snuffer", "Grey Herons": "Reedy Stilt Marshall Plume Wader" };
+const COST = { boots:300, blastingwand:850, longsword:350, pickaxe:875, bfsword:1300, doransshield:450, doransblade:450, doransring:400, controlward:75, berserkersgreaves:1100, sorcerersshoes:1100, infinityedge:3500, phage:1100, phantomdancer:2650, platedsteelcaps:1200, zekesconvergence:2200, steraksgage:3200, kindlegem:800, sunfireaegis:2800, blackcleaver:3000, thornmail:2450, trinityforce:3333, runaanshurricane:2650, zeal:1200, rabadonsdeathcap:3500, redemption:2300, knightsvow:2300, mercurystreads:1250, zhonyashourglass:3250, ionianbootsoflucidity:900, locketoftheironsolari:2200, lostchapter:1200, worldatlas:400, shadowflame:3200, sunderedsky:3100, liandrystorment:3000, ludensecho:2750, bamiscinder:900, krakenslayer:3000 };
+const PARTS = { berserkersgreaves:["boots"], sorcerersshoes:["boots"], platedsteelcaps:["boots"], mercurystreads:["boots"], ionianbootsoflucidity:["boots"], infinityedge:["bfsword", "pickaxe"], krakenslayer:["pickaxe", "longsword"], phantomdancer:["zeal"], runaanshurricane:["zeal"], ludensecho:["lostchapter", "blastingwand"], liandrystorment:["blastingwand"], shadowflame:["blastingwand"], rabadonsdeathcap:["blastingwand", "blastingwand"], sunfireaegis:["bamiscinder", "kindlegem"], sunderedsky:["phage", "longsword"], blackcleaver:["phage", "kindlegem"], trinityforce:["phage", "longsword"], steraksgage:["pickaxe"], locketoftheironsolari:["kindlegem"], redemption:["kindlegem"], zekesconvergence:["kindlegem"], knightsvow:["kindlegem"] };
+const KIT = { fighter: ["doransblade", "platedsteelcaps", "trinityforce", "sunderedsky", "steraksgage", "blackcleaver"], tank: ["doransshield", "mercurystreads", "sunfireaegis", "thornmail", "locketoftheironsolari"], mage: ["doransring", "sorcerersshoes", "ludensecho", "shadowflame", "zhonyashourglass", "rabadonsdeathcap"], shooter: ["doransblade", "berserkersgreaves", "krakenslayer", "infinityedge", "phantomdancer", "runaanshurricane"], support: ["worldatlas", "controlward", "ionianbootsoflucidity", "locketoftheironsolari", "zekesconvergence", "knightsvow"] };
+const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, "");
+const kit = (name, r) => r === 4 ? "support" : r === 3 ? "shooter" : r === 2 || name === "Rumble" ? "mage" : ["Ornn", "Sejuani", "Maokai"].includes(name) ? "tank" : "fighter";
+const GUARD = { "Four-man bot dive": 6, "Three-man top dive": 0, "Herald to mid": 3 }; // the tower a play is about still stands when it starts
+const five = [0, 1, 2, 3, 4], foe = (w) => (w === "us" ? "them" : "us");
+function detail(m) {
+  if (m.more) return m.more;
+  const r = dice([...m.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)), min = m.start / 60, name = m.id.replace(/-\d+$/, ""), any = (a) => a[Math.floor(r() * a.length)];
+  const d = (m.more = { who: {}, log: [], towers: [] });
+  // before the clip: kills spread over the game so far, nobody still dead when it starts
+  for (const by of ["us", "them"]) {
+    const n = Math.round(min * (.18 + r() * .2));
+    for (let i = 0; i < n; i++) {
+      const killer = any([0, 1, 1, 2, 2, 3, 3, 4]);
+      d.log.push({ what: "Kill", t: -60 - (i + r() * .9) / n * Math.max(m.start - 220, 1), by, who: foe(by) + any([0, 1, 2, 3, 4, 4]), killer: by + killer, help: five.filter((x) => x !== killer && r() < .45).map((x) => by + x) });
+    }
+    const gone = min < 14 ? 0 : Math.round((min - 13) * .12 + r() * 1.4), next = [0, 3, 6]; // our side of the list: towers `by` has lost
+    for (let i = 0; i < gone; i++) {
+      const lanes = [0, 1, 2].filter((l) => next[l] < l * 3 + 2 && !(by === "them" && next[l] === GUARD[name])), l = any(lanes);
+      if (lanes.length) d.towers.push({ t: -90 - r() * 300, who: by, i: next[l]++ });
+    }
+  }
+  // in the clip: the closest opponent gets the kill, others close by helped
+  for (const e of m.events) {
+    const seen = (k) => { let s = e.t; while (s > 0 && !m.paths[k][s]) s--; return m.paths[k][s]; };
+    if (e.what === "Kill") {
+      const p = seen(e.who), dist = (k) => { const q = seen(k); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+      const alive = five.map((i) => e.by + i).filter((k) => !(m.dead[k] <= e.t)).sort((a, b) => dist(a) - dist(b));
+      d.log.push({ ...e, killer: alive[0], help: alive.slice(1).filter((k) => dist(k) < .13) });
+    } else { d.log.push(e); if (e.what === "Tower") d.towers.push({ t: e.t, who: foe(e.by), i: GUARD[name] }); }
+  }
+  d.log.sort((a, b) => a.t - b.t);
+  // dragons and the other pit, by the clock (patch 16.1: dragon 5:00, grubs 8:00, Herald 15:00, Baron 20:00)
+  const event = (w) => { const e = m.events.find((x) => x.what === w); return e && m.start + e.t; }, mine = event("Dragon"), busy = (t) => t > m.start - 60 && t < m.start + 31;
+  d.drakes = []; let up = 300; const has = { us: 0, them: 0 };
+  while (up < m.start - 60) {
+    const t = up + 25 + r() * 160; if (busy(t) || t > m.start || (mine && t + 300 > m.start + 5)) break;
+    const by = has.us > 2 ? "them" : has.them > 2 ? "us" : any(["us", "them"]); has[by]++; d.drakes.push({ t, by }); up = t + 300;
+  }
+  if (mine) d.drakes.push({ t: mine, by: m.events.find((x) => x.what === "Dragon").by });
+  const quiet = (t) => busy(t) ? m.start + 60 : t;
+  d.grubs = quiet(520 + r() * 150); d.herald = event("Herald") ?? quiet(930 + r() * 180); d.baron = event("Baron") ? [event("Baron")] : m.start > 1900 ? [m.start - 420 - r() * 200] : [];
+  if (event("Baron") && m.start > 2000) d.baron.unshift(m.start - 460 - r() * 100);
+  // champions, levels, gold and what they bought with it
+  for (const w of ["us", "them"]) for (const i of five) {
+    const key = w + i, champ = w === "us" ? any(CAST[i]) : any(CAST[i].filter((c) => c !== d.who["us" + i].champ)), steps = [[0, 1], [3, 4], [5, 6], [10, 9], [15, 12], [20, 14], [25, 16], [30, 17], [45, 18]];
+    const j = steps.findIndex(([x]) => x > min), [x0, y0] = steps[j - 1], [x1, y1] = steps[j], level = Math.max(2, Math.round(y0 + (y1 - y0) * (min - x0) / (x1 - x0)) - [0, 1, 0, 1, 3][i]);
+    const who = (d.who[key] = { name: SQUAD[m[w]].split(" ")[i], champ, level, rate: [365, 340, 380, 405, 230][i] * (.93 + r() * .14), ult: level > 5 && r() < .7, ward: i === 1 || (i === 4 && r() < .6) ? "oraclelens" : "stealthward" });
+    let left = tally(m, key, 0).gold * (.86 + r() * .1); const all = left; who.bag = [];
+    for (const item of KIT[kit(champ, i)].slice(i === 1 ? 1 : 0)) {
+      if (COST[item] <= left) { who.bag.push(item); left -= COST[item]; continue; }
+      for (const p of PARTS[item] ?? []) if (COST[p] <= left && who.bag.length < 6) { who.bag.push(p); left -= COST[p]; }
+      break;
+    }
+    who.spent = all - left;
+  }
+  return d;
+}
+/** One player's numbers at second t of the clip. */
+function tally(m, key, t) {
+  const d = m.more, seen = d.log.filter((e) => e.what === "Kill" && e.t <= t), n = (f) => seen.filter(f).length, k = n((e) => e.killer === key), a = n((e) => e.help.includes(key)), towers = d.towers.filter((x) => x.t <= t && x.who !== side(key)).length;
+  const gold = 500 + d.who[key].rate * Math.max(0, m.start + t - 65) / 60 + 300 * k + 90 * a + 120 * towers;
+  return { k, d: n((e) => e.who === key), a, gold, purse: Math.max(0, gold - (d.who[key].spent ?? 0)) };
+}
+const sum = (m, w, t) => five.map((i) => tally(m, w + i, t)).reduce((x, p) => ({ gold: x.gold + p.gold, kills: x.kills + p.k }), { gold: 0, kills: 0 });
+const fallen = (m, t, who) => detail(m).towers.filter((x) => x.who === who && x.t <= t).map((x) => x.i);
+const drakes = (m, w, t) => detail(m).drakes.filter((x) => x.by === w && x.t <= m.start + t).length;
+/** What a pit holds at a time on the game clock, and how long until it is there. */
+function pit(m, i, now) {
+  const d = detail(m);
+  if (i === 0) { const took = d.drakes.filter((x) => x.t <= now).pop(); return { what: "dragon", left: (took ? took.t + 300 : 300) - now }; }
+  if (now < Math.min(d.grubs, 900)) return { what: "grubs", left: 480 - now };
+  if (now < Math.min(d.herald, 1200)) return { what: "herald", left: 900 - now };
+  const took = d.baron.filter((x) => x <= now).pop(); return { what: "baron", left: (took ? took + 360 : 1200) - now };
+}
+
+/* ---------- The map ---------- */
+// Riot's art stays out of git, in artifacts/assets. Without it, the plain map and letters are drawn.
+const A = "../artifacts/assets/", ICON = ["top", "jungle", "mid", "bot", "support"];
+const world = ([x, z]) => [(x + 250) / 15350, (z + 250) / 15350]; // the same square frame as geometry.to_uv
+// Measured from the holes the buildings leave in the map. Towers go lane by lane (top, mid, bot), outside in, then the two at the nexus.
+const BUILT = {
+  tower: [38, [[981,10441],[1512,6699],[1169,4287],[5846,6396],[5048,4812],[3651,3696],[10504,1029],[6919,1483],[4281,1253],[1748,2270],[2177,1807]], [[4321,13878],[7951,13386],[10482,13654],[8961,8518],[9769,10111],[11131,11214],[13866,4505],[13328,8233],[13625,10577],[12611,13092],[13054,12620]]],
+  inhibitor: [36, [[1177,3588],[3202,3225],[3476,1243]], [[11257,13663],[11600,11656],[13616,11302]]],
+  nexus: [54, [[1550,1665]], [[13240,13237]]],
+};
+const PITS = [[.659,.304], [.342,.698]];
+const lane = (pts) => `<polyline points="${pts.map(px).join(" ")}" fill="none" stroke="#33463c" stroke-width="44" stroke-linejoin="round" stroke-linecap="round"/>`;
+const put_at = (id, at, size, more = "") => { const [x, y] = px(at); return `<use href="#${id}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" ${more}/>`; };
+let art = false;
+function drawMaps() {
+  const plain = `<rect width="1000" height="1000" fill="#1d2a24"/><path d="M100 100L900 900" stroke="#24475a" stroke-width="80"/>${lane([[.1,.1],[.9,.9]])}${lane([[.1,.1],[.08,.92],[.9,.92]])}${lane([[.1,.1],[.92,.08],[.9,.9]])}`;
+  const map = (id, file) => `<symbol id="${id}" viewBox="0 0 1000 1000">${art ? `<image href="${A}${file}" width="1000" height="1000"/>` : plain}</symbol>`;
+  const icon = (id, file, instead) => `<symbol id="${id}" viewBox="0 0 34 34">${art ? `<image href="${A}icons/${file}" width="34" height="34"/>` : instead}</symbol>`;
+  const letter = (t, size = 26, c = "#f0e6d2") => `<text text-anchor="middle" dominant-baseline="central" x="17" y="17" font-size="${size}" fill="${c}">${t}</text>`;
+  $("defs").innerHTML = `<clipPath id="round"><circle cx="50" cy="50" r="50"/></clipPath>` + map("map", "rift_small.webp") + map("bigmap", "rift.webp")
+    + ICON.map((n, i) => icon(`r${i}`, `role-${n}-light.svg`, letter(LETTER[i]))).join("")
+    + ["dragon", "grubs", "herald", "baron"].map((n) => icon(`pit-${n}`, `pit-${n}.png`, `<circle cx="17" cy="17" r="16" fill="#24475a"/>` + letter(n[0].toUpperCase() + n.slice(1), 10, "#9fc3d6"))).join("")
+    + ["us", "them"].map((w, i) => ["tower", "inhibitor", "nexus"].map((n) => icon(`${n}-${w}`, n === "tower" ? `tower-${i + 1}00.png` : `${n}_building_${["blue", "red"][i]}.png`, `<circle cx="17" cy="17" r="9" fill="#1d2a24" stroke="${HUE[w]}" stroke-width="4"/>`)).join("")).join("")
+    + (art ? CAST.flat().map(slug).map((c) => `<symbol id="c-${c}" viewBox="0 0 100 100"><image href="${A}champions/${c}.png" x="-7" y="-7" width="114" height="114" clip-path="url(#round)"/></symbol>`).join("") : "");
+}
+/** Everything standing on the map at time t: fallen towers are gone, and a pit that is empty is dim. */
+function built(m, t, { real = false, timers = false, box = [0, 0, 1000] } = {}) {
+  const turn = real && m?.red, near = (at) => { const [x, y] = px(at); return x > box[0] - 30 && x < box[0] + box[2] + 30 && y > box[1] - 30 && y < box[1] + box[2] + 30; };
+  let out = "";
+  for (const who of ["us", "them"]) {
+    const as = turn ? (who === "us" ? "them" : "us") : who, down = m ? fallen(m, t, who) : [];
+    for (const [kind, [size, ...spots]] of Object.entries(BUILT)) spots[as === "us" ? 0 : 1].forEach((s, i) => { if (near(world(s)) && !(kind === "tower" && down.includes(i))) out += put_at(`${kind}-${as}`, world(s), size); });
+  }
+  PITS.forEach((at, i) => {
+    if (!near(at)) return;
+    const { what, left } = m ? pit(m, i, m.start + t) : { what: ["dragon", "baron"][i], left: 0 }, [x, y] = px(at);
+    out += put_at(`pit-${what}`, at, 58, left > 0 ? `opacity=".5"` : "");
+    if (timers && left > 0) out += `<rect x="${x - 34}" y="${y + 24}" width="68" height="28" rx="14" fill="#010a13" stroke="#785a28" stroke-width="1.5"/><text class="n" x="${x}" y="${y + 38.5}" font-size="19" fill="#f0e6d2">${mmss(Math.ceil(left))}</text>`;
+  });
+  return out;
+}
+
+/* ---------- Drawing ---------- */
+const STEPS = 9, GLOW = { [HUE.us]: "#a5ecff", [HUE.them]: "#ffb3b0" };
+/** The part of a path between two times, broken where the player wasn't seen. */
+function pen(path, a, b) {
+  let d = "", up = true;
+  const to = (s) => { const p = at(path, s); if (!p) return (up = true); const [x, y] = px(p); d += `${up ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`; up = false; };
+  to(a); for (let s = Math.floor(a) + 1; s < b; s++) to(s); to(b);
+  return d;
+}
+/** Where a player has been: bright and thick where they are now, fading out over `life` seconds. Laid down in layers, so there are no seams. */
+function trail(path, from, t, life, c, w, low = 0, beads = false) {
+  let dark = "", lit = "", was = 0;
+  for (let n = 1; n <= STEPS; n++) {
+    const d = pen(path, Math.min(t, Math.max(from, t - life * (1 - (n - 1) / STEPS))), t), goal = low + (1 - low) * (n / STEPS) ** 1.25, a = 1 - (1 - goal) / (1 - was); was = goal;
+    if (!d.includes("L")) continue;
+    if (n % 3 === 1) dark += `<path d="${d}" stroke-width="${w * (1.1 + .9 * n / STEPS)}"/>`;
+    lit += `<path d="${d}" stroke-opacity="${a.toFixed(3)}" stroke-width="${(w * (.45 + .55 * n / STEPS)).toFixed(2)}" ${n > STEPS - 3 ? `stroke="${GLOW[c]}"` : ""}/>`;
+  }
+  let dots = ""; // a bead every 5 seconds of game time
+  if (beads) for (let s = Math.floor((t - .6) / 5) * 5; s > t - life && s >= from; s -= 5) if (path[s]) { const [x, y] = px(path[s]); dots += `<circle cx="${x}" cy="${y}" r="${w * .85}" fill="#010a13" stroke="${GLOW[c]}" stroke-width="${w * .42}" opacity="${(1 - (t - s) / life).toFixed(2)}"/>`; }
+  return `<g fill="none" stroke-linejoin="round" stroke-linecap="round"><g stroke="#010a13" stroke-opacity=".35">${dark}</g><g stroke="${c}">${lit}</g></g>${dots}`;
+}
+/** A player: their role icon, or their champion, in a ring of the team's colour. */
+function dot(p, k, team, r, { on = true, champ, dash, more = "" } = {}) {
+  const [x, y] = px(p), i = r * 1.38, face = champ && art;
+  return `<g ${more}><circle cx="${x}" cy="${y}" r="${r * 1.14}" fill="#010a13"/>${face ? `<use href="#c-${slug(champ)}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}"/>` : ""}<circle cx="${x}" cy="${y}" r="${r}" fill="${face ? "none" : (on ? FILL : ["#0a1c28", "#260f12"])[team === "us" ? 0 : 1]}" stroke="${(on || face ? HUE : DIM)[team]}" stroke-width="${r * .17}" ${dash ? `stroke-dasharray="${r * .3} ${r * .22}"` : ""}/>${face ? "" : `<use href="#r${role(k)}" x="${x - i / 2}" y="${y - i / 2}" width="${i}" height="${i}" ${on ? "" : `opacity=".55"`}/>`}</g>`;
+}
+/** Names under the pins, or above them, or left out: never on top of each other or on another pin. */
+let above = {};
+function tags(pins, k) {
+  const put = [], h = 17 * k;
+  return pins.map(({ x, y, r, name, key }) => {
+    const w = name.length * 9.4 * k, free = (up) => { const at = y + (up ? -1 : 1) * r * 1.62; return !pins.some((p) => p.key !== key && Math.abs(p.x - x) < w / 2 + p.r * .8 && Math.abs(p.y - at) < h / 2 + p.r * .8) && !put.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - at) < h) ? at : null; };
+    const first = !!above[key], a = free(first), at = a ?? free(!first); if (at === null) return "";
+    above[key] = a === null ? !first : first; put.push({ x, y: at, w });
+    return `<text class="n" x="${x}" y="${at}" font-size="${17 * k}" font-weight="600" fill="#f0e6d2" stroke="#010a13" stroke-width="${4.5 * k}" paint-order="stroke">${name}</text>`;
+  }).join("");
+}
+const cross = (p, c, r) => { const [x, y] = px(p), d = `M${x - r} ${y - r}l${2 * r} ${2 * r}M${x + r} ${y - r}l${-2 * r} ${2 * r}`; return `<path d="${d}" stroke="#010a13" stroke-width="${r}" stroke-linecap="round"/><path d="${d}" stroke="${c}" stroke-width="${r * .5}" stroke-linecap="round"/>`; };
+/** The square of map a play happens in, so the cards are easy to read. Every card in a list shows the same square. */
+function crop(routes) {
+  const all = Object.values(routes).flat().map(px), [lo, hi] = [Math.min, Math.max].map((f) => [0, 1].map((j) => f(...all.map((p) => p[j]))));
+  const w = clamp(Math.max(hi[0] - lo[0], hi[1] - lo[1]) + 190, 430, 1000);
+  return [0, 1].map((j) => clamp((lo[j] + hi[j]) / 2 - w / 2, 0, 1000 - w)).concat(w);
+}
+const tile = (box, live, r) => `<svg viewBox="${box[0]} ${box[1]} ${box[2]} ${box[2]}" aria-hidden="true"><use href="#map" width="1000" height="1000"/><rect width="1000" height="1000" fill="#010a13" opacity=".34"/>${built(r?.m, r ? stop(r) : 0, { box })}<g class="live">${live}</g></svg>`;
+
+const corner = (key, k) => { const [x, y] = px(S.routes[key].at(-1)); return [x + 21 * k, y - 21 * k]; };
+/** The coach's own drawing. It fades towards where each route starts, so the direction shows. `cur` is picked, `off` gets the remove button. */
+function sketch(routes, k = 1, cur = null, off = null) {
+  const all = Object.entries(routes).sort(([a], [b]) => (a === cur) - (b === cur));
+  return all.map(([key, path]) => path.length > 1 ? trail(path, 0, path.length - 1, path.length - 1, HUE[side(key)], 8 * k, .25) : "").join("") + all.map(([key, path]) => {
+    const end = path[path.length - 1], [x, y] = px(end);
+    return dot(end, key, side(key), 21 * k) + (key === cur ? `<circle cx="${x}" cy="${y}" r="${28 * k}" fill="none" stroke="#f0e6d2" stroke-width="${3 * k}"/>` : "");
+  }).join("") + (off && routes[off] ? (() => { const [x, y] = corner(off, k), a = 5 * k; return `<g class="off"><circle cx="${x}" cy="${y}" r="${13 * k}" fill="#1e2328" stroke="#f0e6d2" stroke-width="${2 * k}"/><path d="M${x - a} ${y - a}l${2 * a} ${2 * a}M${x + a} ${y - a}l${-2 * a} ${2 * a}" stroke="#f0e6d2" stroke-width="${2.6 * k}" stroke-linecap="round"/></g>`; })() : "");
+}
+/** A moment at time t. The players the coach drew are bright. Paths fade with age and break where a player wasn't seen. */
+function moment({ m, off }, t, k, { mine = false, real = false, watch = false, names = false, hot = null } = {}) {
+  const turn = real && m.red, spot = turn ? flip : (p) => p, team = (key) => side(turn ? other(key) : key), life = clamp(S.secs, 12, 30), d = watch ? detail(m) : null;
+  const drawn = (key) => key in S.routes, keys = Object.keys(m.paths).sort((a, b) => drawn(a) - drawn(b) || (a === hot) - (b === hot)), road = (key) => m.paths[key].map((p) => p && spot(p));
+  let out = ""; const pins = [];
+  if (mine) out += `<g opacity=".75">${Object.values(S.routes).map((path) => { const [x, y] = px(spot(path[0])); return path.length > 1 ? `<path d="${pen(path.map(spot), 0, path.length - 1)}" fill="none" stroke="#ffe08a" stroke-width="${4 * k}" stroke-linecap="round" stroke-dasharray="${.5 * k} ${11 * k}"/>` : `<circle cx="${x}" cy="${y}" r="${33 * k}" fill="none" stroke="#ffe08a" stroke-width="${4 * k}" stroke-dasharray="${.5 * k} ${10 * k}" stroke-linecap="round"/>`; }).join("")}</g>`;
+  for (const key of keys) if (watch || drawn(key)) out += `<g opacity="${hot ? (key === hot ? 1 : .25) : drawn(key) || names ? 1 : .6}">${trail(road(key), watch ? 0 : Math.floor(off), t, life, HUE[team(key)], (watch ? (drawn(key) ? 7 : 5) : 8.5) * k, 0, watch && (drawn(key) || names || key === hot))}</g>`;
+  for (const e of m.events) if (watch && e.what === "Kill" && t >= e.t && t < e.t + 1.4) { const p = m.paths[e.who][e.t] ?? m.paths[e.who].findLast(Boolean), [x, y] = px(spot(p)), f = (t - e.t) / 1.4; out += `<circle cx="${x}" cy="${y}" r="${(20 + 60 * f) * k}" fill="none" stroke="#f0e6d2" stroke-width="${5 * k * (1 - f)}" opacity="${1 - f}"/>`; }
+  for (const key of keys) {
+    const on = watch ? drawn(key) || names || key === hot : drawn(key), path = m.paths[key], p = at(path, t), r = (watch ? (drawn(key) || names ? 23 : 19) : on ? 21 : 17) * k, look = { on, champ: d?.who[key].champ };
+    if (names) { const seen = p ?? (m.dead[key] <= t ? null : path.slice(0, Math.floor(t) + 1).findLast(Boolean)); if (seen) { const [x, y] = px(spot(seen)); pins.unshift({ x, y, r, key, name: d.who[key].name }); } }
+    if (p) out += dot(spot(p), key, team(key), r, look) + (key === hot ? `<circle cx="${px(spot(p))[0]}" cy="${px(spot(p))[1]}" r="${r * 1.32}" fill="none" stroke="#f0e6d2" stroke-width="${3 * k}"/>` : "");
+    else { let s = Math.floor(t); while (s > 0 && !path[s]) s--; if (path[s]) out += m.dead[key] <= t ? (watch ? dot(spot(path[s]), key, team(key), r, { ...look, more: `opacity=".4"` }) : "") + cross(spot(path[s]), HUE[team(key)], 11 * k) : dot(spot(path[s]), key, team(key), r, { ...look, dash: true, more: `opacity=".5"` }); }
+  }
+  return out + tags(pins, k);
+}
+const stop = (r) => Math.min(r.off + S.secs, 30);
+const still = (r, box = crop(S.routes)) => moment(r, stop(r), box[2] / 480);
+
+/* ---------- State ---------- */
+const S = { routes: {}, secs: 15, when: "[0,9999]", with: new Set(), cur: "us1", auto: false, last: null, past: [], found: null, limit: 12, hidden: new Set(), good: new Set(), source: null, said: null, open: null, full: false, t: 0, playing: false, speed: 1, mine: false, real: false, hot: null };
+const remember = () => S.past.push(JSON.stringify([S.routes, S.secs, S.source, S.said]));
+const refresh = () => { $("toast").hidden = true; S.hidden = new Set(); S.limit = 12; if (S.full) fill(false); S.open = null; search(); draw(); };
+function load(play, said) {
+  remember();
+  S.routes = JSON.parse(JSON.stringify(play.p)); S.secs = play.secs; S.source = null; S.said = said ? play.says : null; V = [0, 0, 1000]; S.auto = false;
+  S.cur = Object.keys(S.routes)[0]; refresh();
+}
+const shown = () => (S.found ?? []).filter((r) => !S.hidden.has(r.m.id)), page = () => shown().slice(0, S.limit);
+
+/* ---------- The page ---------- */
+const ico = (d, solid) => `<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" ${solid ? `fill="currentColor"` : `fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"`}/></svg>`;
+const I = {
+  back: ico("M12 4.5L6.5 10l5.5 5.5"), on: ico("M8 4.5l5.5 5.5L8 15.5"), down: ico("M5.5 8l4.5 4.5L14.5 8"), undo: ico("M7.5 4L4 7.5 7.5 11M4.5 7.5H12a4.2 4.2 0 0 1 0 8.4H8"), bin: ico("M4 6h12M8 6V3.8h4V6M5.6 6l.8 10.2h7.2L14.4 6"),
+  tick: ico("M4 10.5l4 4L16 6"), nope: ico("M5 5l10 10M15 5L5 15"), find: ico("M8.8 3.8a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12.6 12.6l4 4"), pencil: ico("M4 16l.9-3.7 8.3-8.3 2.8 2.8L7.7 15.1z"), swap: ico("M4 7h11l-3-3M16 13H5l3 3"),
+  full: ico("M3.5 8V3.5H8M12 3.5h4.5V8M16.5 12v4.5H12M8 16.5H3.5V12"), small: ico("M8 3.5V8H3.5M16.5 8H12V3.5M12 16.5V12h4.5M3.5 12H8v4.5"), clock: ico("M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6v4.2l2.8 1.8"), watch: ico("M10 5.2a6 6 0 1 0 0 12 6 6 0 0 0 0-12M10 8.2v3M8 2.6h4"),
+  play: ico("M6 3.8l10.5 6.2L6 16.2z", 1), pause: ico("M5.2 4h3.4v12H5.2zM11.4 4h3.4v12h-3.4z", 1), again: ico("M15.6 10a5.6 5.6 0 1 1-1.9-4.2M14.2 2.6v3.6h-3.6"), before: ico("M4.5 4.5h2v11h-2zM15.5 4.5v11L7.5 10z", 1), after: ico("M13.5 4.5h2v11h-2zM4.5 4.5v11l8-5.5z", 1),
+  kill: ico("M3 3l9.2 9.2M17 3l-9.2 9.2M4 10.7l5.3 5.3M16 10.7l-5.3 5.3M6.2 13.8L3 17M13.8 13.8L17 17"),
+};
+const KIND = ["Kill", "Tower", "Dragon", "Herald", "Baron"], plain = (w) => w === "Kill" ? I.kill : art ? `<img class="i" src="${A}icons/${w === "Tower" ? "tower" : `pit-${w.toLowerCase()}`}.png" alt="">` : w[0];
+const thing = (w, by) => w === "Kill" ? I.kill : art ? `<img class="i" src="${A}icons/${w.toLowerCase()}-${by === "us" ? 100 : 200}.png" alt="">` : w;
+const tip = (text, key) => `aria-label="${text}" data-tip="${text}"${key ? ` data-key="${key}"` : ""}`;
+const turned = () => S.real && S.open?.m.red, hue = (w) => (turned() ? foe(w) : w); // the colour a team is shown in
+const face = (key) => { const w = detail(S.open.m).who[key]; return art ? `<img src="${A}champions/${slug(w.champ)}.png" alt="${w.champ}">` : `<i>${LETTER[role(key)]}</i>`; };
+/** Replace a part of the page without losing the keyboard's place in it. */
+function fillIn(el, html) {
+  const f = el.contains(document.activeElement) ? document.activeElement : null, at = f && (f.id ? `#${f.id}` : ["k", "with", "speed", "t"].map((n) => f.dataset[n] && `[data-${n}="${f.dataset[n]}"]`).find(Boolean));
+  el.innerHTML = html; if (at) el.querySelector(at)?.focus({ preventScroll: true });
+}
+
+function draw() { document.body.classList.toggle("full", S.full); document.body.classList.toggle("watching", !!S.open); r_top(); r_sides(); r_board(); r_bottom(); r_results(); hideTip(); if (S.open) paint(); }
+function r_top() {
+  if (S.open) {
+    const { m } = S.open, i = page().indexOf(S.open), who = turned() ? ["them", "us"] : ["us", "them"];
+    const team = (w) => `<div class="club ${hue(w)}"><strong>${m[w]}</strong><span class="stock"><span>${art ? `<span class="coin"></span>` : "Gold "}<b data-f="gold-${w}"></b></span><span>${thing("Tower", hue(w))}<b data-f="tower-${w}"></b></span><span>${thing("Dragon", hue(w))}<b data-f="dragon-${w}"></b></span></span></div>`;
+    fillIn($("top"), `<button id="back" class="icon" ${tip(S.full ? "Leave full screen" : "Back to your drawing", "Esc")}>${I.back}</button>
+      <div class="score">${team(who[0])}<b class="kills ${hue(who[0])}" data-f="kills-${who[0]}"></b><time data-f="clock"></time><b class="kills ${hue(who[1])}" data-f="kills-${who[1]}"></b>${team(who[1])}</div>
+      <span class="pager"><button id="prev" class="icon" ${tip("Previous result", "↑")} ${i < 1 ? "disabled" : ""}>${I.back}</button><span>${i + 1}<i>/${page().length}</i></span><button id="next" class="icon" ${tip("Next result", "↓")} ${i >= page().length - 1 ? "disabled" : ""}>${I.on}</button></span>`);
+    return;
+  }
+  const team = (w, whose) => `<div class="team ${w}">${PERSON.map((r, i) => { const k = w + i, n = w === "us" ? i + 1 : (i + 6) % 10; return `<button data-k="${k}" class="${S.routes[k] ? "drawn" : ""}" aria-pressed="${S.cur === k}" ${tip(`${whose} ${r}`, n)}>${art ? `<img src="${A}icons/role-${ICON[i]}-light.svg" alt="">` : LETTER[i]}<kbd>${n}</kbd></button>`; }).join("")}</div>`;
+  fillIn($("top"), `${team("us", "Our")}${team("them", "Their")}<span class="push"><button class="icon" id="undo" ${tip("Undo", "⌘ Z")} ${S.past.length ? "" : "disabled"}>${I.undo}</button><button class="icon" id="clear" ${tip("Clear the map")} ${Object.keys(S.routes).length ? "" : "disabled"}>${I.bin}</button></span>`);
+}
+/** Full screen: five player cards a side, and the latest kills. */
+function r_sides() {
+  $("right").dataset.feed = "";
+  for (const [id, w] of [["left", turned() ? "them" : "us"], ["right", turned() ? "us" : "them"]]) $(id).innerHTML = !S.full ? "" : five.map((i) => {
+    const key = w + i, p = detail(S.open.m).who[key], thing = (s) => (art ? `<img src="${A}items/${s}.png" alt="">` : "");
+    return `<div class="player ${hue(w)}" data-p="${key}"><span class="face">${face(key)}<b>${p.level}</b></span><strong>${p.name}</strong><span class="kda" data-f="kda-${key}"></span><span class="ult ${p.ult ? "" : "off"}" data-tip="${p.ult ? "Ultimate ready" : p.level < 6 ? "No ultimate yet" : "Ultimate on cooldown"}">${art ? `<img src="${A}ults/${slug(p.champ)}.png" alt="">` : "R"}</span>
+      <span class="purse"><b data-f="purse-${key}"></b><i data-f="all-${key}"></i></span><span class="bag">${Array.from({ length: 6 }, (_, j) => `<span>${p.bag[j] ? thing(p.bag[j]) : ""}</span>`).join("")}<span class="ward">${thing(p.ward)}</span></span></div>`;
+  }).join("") + (id === "right" ? `<div class="feed" data-f="feed"></div>` : "");
+}
+const k_gold = (g) => `${(g / 1000).toFixed(1)}k`;
+/** The numbers that change while a moment plays. Only what changed is touched. */
+function r_numbers() {
+  if (!S.open) return;
+  const { m } = S.open, t = S.t, d = detail(m), set = (f, v) => { for (const el of document.querySelectorAll(`[data-f="${f}"]`)) if (el.innerHTML !== v) el.innerHTML = v; };
+  set("clock", mmss(m.start + t));
+  for (const w of ["us", "them"]) { const s = sum(m, w, t); set(`kills-${w}`, `${s.kills}`); set(`gold-${w}`, k_gold(s.gold)); set(`tower-${w}`, `${fallen(m, t, foe(w)).length}`); set(`dragon-${w}`, `${drakes(m, w, t)}`); }
+  if (!S.full) return;
+  for (const key of Object.keys(d.who)) {
+    const n = tally(m, key, t), el = document.querySelector(`[data-p="${key}"]`); set(`kda-${key}`, `${n.k}/${n.d}/${n.a}`); set(`purse-${key}`, `${Math.floor(n.purse / 5) * 5}`); set(`all-${key}`, k_gold(n.gold));
+    el.classList.toggle("dead", m.dead[key] <= t); el.classList.toggle("hot", S.hot === key);
+  }
+  const rows = d.log.filter((e) => e.t <= t).slice(-4).reverse();
+  const id = rows.map((e) => e.t).join(); if ($("right").dataset.feed !== id + m.id + S.real) { $("right").dataset.feed = id + m.id + S.real; set("feed", rows.map((e) => `<div class="${e.t >= 0 ? "new" : ""}"><time>${mmss(m.start + e.t)}</time>${e.what === "Kill" ? `<span class="face ${hue(e.by)}">${face(e.killer)}</span>${I.kill}<span class="face ${hue(foe(e.by))}">${face(e.who)}</span>${e.help.length ? `<i>+${e.help.length}</i>` : ""}` : `${thing(e.what, hue(e.by))}`}</div>`).join("")); }
+}
+let V = [0, 0, 1000], grow = 1, ground = ""; // the part of the map on show: left, top, width
+function r_board() {
+  const o = S.open, pic = $("pic"), k = V[2] / 1000 * grow, view = `${V.join(" ")} ${V[2]}`;
+  $("board").classList.toggle("draw", !o); $("board").classList.toggle("close", V[2] < 999);
+  for (const s of [pic, $("ground")]) if (s.getAttribute("viewBox") !== view) s.setAttribute("viewBox", view);
+  pic.setAttribute("aria-label", o ? "The moment, playing on the map" : "Draw the play here"); $("whole").hidden = V[2] > 999;
+  const b = built(o?.m, S.t, { real: S.real, timers: true }); if (b !== ground) $("built").innerHTML = ground = b;
+  if (o) $("live").innerHTML = moment(o, S.t, k, { watch: true, mine: S.mine, real: S.real, names: S.full, hot: S.hot });
+  else {
+    const at = stroke ? null : over_pin(), x = at ?? (S.routes[S.cur] && !stroke ? S.cur : null), routes = stroke ? { ...S.routes, [stroke.key]: stroke.pts } : S.routes;
+    pic.style.cursor = at ? "pointer" : "";
+    $("live").innerHTML = (Object.keys(routes).length ? "" : HINT) + sketch(routes, k, S.cur, x) + (spot && !stroke && !at ? dot(spot, S.cur, side(S.cur), 21 * k, { more: `opacity=".6"` }) : "");
+  }
+}
+const HINT = `<g class="hint"><path pathLength="1" d="M300 610C380 560 430 610 500 560S610 500 660 520" fill="none" stroke="#f0e6d2" stroke-width="7" stroke-linecap="round"/><circle r="17" fill="#f0e6d2" stroke="#010a13" stroke-width="5"/><text x="490" y="655" font-size="30" fill="#f0e6d2" stroke="#010a13" stroke-width="8" paint-order="stroke">Drag to draw</text></g>`;
+const WHEN = [[0, 9999, "Any time"], [0, 840, "Before 14:00"], [840, 1500, "14:00 to 25:00"], [1500, 9999, "After 25:00"]];
+const range = (a, b) => `<span class="range"><i style="left:${a / 24}%;right:${100 - Math.min(b, 2400) / 24}%"></i></span>`;
+function r_bottom() {
+  if (S.open) {
+    const { m, off } = S.open, good = S.good.has(m.id);
+    fillIn($("bottom"), `<span class="run"><button id="play" class="icon" ${tip("Play or pause", "Space")}></button><button id="before" class="icon quiet" ${tip("Previous event", ",")}>${I.before}</button><button id="after" class="icon quiet" ${tip("Next event", ".")}>${I.after}</button></span>
+      <div class="scrub" id="track"><i style="left:${off / .3}%;width:${S.secs / .3}%"></i>${m.events.map((e) => `<button class="${hue(e.by)}" data-t="${e.t}" style="left:${clamp(e.t / .3, 1.5, 98.5)}%" ${tip(`${e.what === "Kill" ? "Kill" : `${e.what} taken`}, ${mmss(m.start + e.t)}`)}>${thing(e.what, hue(e.by))}</button>`).join("")}<input type="range" id="scrub" aria-label="Time" min="0" max="30" step="0.05" value="${S.t}"></div>
+      <button id="full" class="icon" ${tip(S.full ? "Leave full screen" : "Full screen", "F")}>${S.full ? I.small : I.full}</button><span class="br"></span>
+      <span class="marks"><button id="good" class="good" aria-pressed="${good}" data-tip="Good match" data-key="G">${I.tick}Good match</button><button id="nope" data-tip="Hide it" data-key="B">${I.nope}Bad match</button><button id="like" ${tip("Find similar moments")}>${I.find}<span>Find similar</span></button></span>
+      <span class="how">${m.red ? `<button class="icon toggle" id="real" aria-pressed="${S.real}" ${tip(S.real ? "Turn it to match your drawing" : "Played from red side. Show it that way")}>${I.swap}</button>` : ""}<button class="icon toggle" id="mine" aria-pressed="${S.mine}" ${tip("Your drawing", "D")}>${I.pencil}</button><span class="seg" role="group" aria-label="Speed">${[.5, 1, 2, 4].map((x) => `<button data-speed="${x}" aria-pressed="${S.speed === x}">${x}×</button>`).join("")}</span></span>`);
+    r_play(); return;
+  }
+  const at = WHEN.findIndex(([a, b]) => S.when === `[${a},${b}]`);
+  fillIn($("bottom"), `<label class="field" data-tip="How long the play takes">${I.watch}<input type="range" id="secs" aria-label="How long the play takes, in seconds" min="6" max="30" step="1" value="${S.secs}"><output id="secsout">${S.secs} s</output></label>
+    <div class="pick"><button id="when" aria-haspopup="listbox" aria-expanded="false" aria-controls="whens" aria-label="Game time: ${WHEN[at][2]}">${I.clock}<span>${WHEN[at][2]}</span>${I.down}</button><ul id="whens" role="listbox" aria-label="Game time" hidden>${WHEN.map(([a, b, n], i) => `<li role="option" id="when${i}" data-v="[${a},${b}]" aria-selected="${i === at}">${n}${range(a, b)}</li>`).join("")}</ul></div>
+    <span class="kinds" role="group" aria-label="Must include">${KIND.map((w) => `<button class="icon toggle" data-with="${w}" aria-pressed="${S.with.has(w)}" ${tip(w === "Kill" ? "With a kill" : w === "Tower" ? "With a tower taken" : `With ${w} taken`)}>${plain(w)}</button>`).join("")}</span>`);
+}
+function r_play() { const done = S.t >= 30; $("play").innerHTML = S.playing ? I.pause : done ? I.again : I.play; }
+const pips = (a, b) => `<span class="pips" data-tip="${a} v ${b} around the play">${[["us", a], ["them", b]].map(([w, n]) => `<span class="${w}">${"<i></i>".repeat(n)}</span>`).join("")}</span>`;
+function r_results() {
+  if (!S.found) {
+    $("head").innerHTML = `<h2>Start from a play</h2>`;
+    $("list").innerHTML = `<div class="grid">${Object.entries(PLAYS).map(([k, p]) => { const box = crop(p.p); return `<div class="card"><button class="open" data-play="${k}"><span class="shot">${tile(box, sketch(p.p, box[2] / 480))}</span><strong>${p.name}</strong></button></div>`; }).join("")}</div>`;
+    return;
+  }
+  const all = shown(), list = page(), box = crop(S.routes);
+  $("head").innerHTML = S.said ? `<p class="said">${I.find}<span>${S.said}</span></p>` : "";
+  $("list").innerHTML = !list.length ? `<div class="empty"><p>No matches</p>${S.with.size || S.when !== "[0,9999]" ? `<button id="any">Clear filters</button>` : ""}</div>` : `<div class="grid">${list.map((r, i) => {
+    const got = r.m.events.map((e) => `<span class="${e.by}">${thing(e.what, e.by)}</span>`).join(""), [a, b] = headcount(r);
+    return `<div class="card ${S.open === r ? "now" : ""}" data-id="${r.m.id}"><button class="open" aria-label="Watch result ${i + 1}, ${r.m.us} v ${r.m.them}, ${a} v ${b}"><span class="shot">${tile(box, still(r, box), r)}<span class="got">${got}</span><time>${mmss(r.m.start)}</time></span>
+      <strong>${r.m.us} v ${r.m.them}</strong>${pips(a, b)}</button>
+      <span class="rank">${i + 1}</span><span class="marks"><button class="good" data-mark="good" aria-pressed="${S.good.has(r.m.id)}" ${tip("Good match")}>${I.tick}</button><button data-mark="nope" ${tip("Bad match")}>${I.nope}</button></span></div>`;
+  }).join("")}</div>${all.length > S.limit ? `<button class="more" id="more">Show more</button>` : ""}`;
+}
+
+/* ---------- Marks: kept as feedback only ---------- */
+let gone, takeBack = null;
+function toast(text, undo) {
+  $("toast").hidden = false; $("toast").textContent = text; takeBack = undo ? () => { takeBack = null; $("toast").hidden = true; undo(); } : null;
+  if (undo) { const b = document.createElement("button"); b.innerHTML = `${I.undo}Undo`; b.onclick = takeBack; $("toast").append(b); }
+  clearTimeout(gone); gone = setTimeout(() => { $("toast").hidden = true; takeBack = null; }, 6000);
+}
+function good(id) { if (!S.good.delete(id)) S.good.add(id); r_results(); if (S.open) r_bottom(); }
+function nope(id) {
+  const list = shown(), i = list.findIndex((r) => r.m.id === id), was = S.open === list[i], liked = S.good.delete(id);
+  S.hidden.add(id);
+  if (was) { const next = shown()[Math.min(i, shown().length - 1)]; next ? open(next) : close(); } else r_results();
+  toast("Bad match hidden", () => { S.hidden.delete(id); if (liked) S.good.add(id); if (was) open(list[i]); else r_results(); });
+}
+
+/* ---------- Watching ---------- */
+function open(r) { S.open = r; S.hot = null; S.t = Math.max(0, r.off - 2); S.playing = true; V = [0, 0, 1000]; draw(); tick(); document.querySelector(".card.now")?.scrollIntoView({ block: "nearest" }); if (innerWidth <= 900) document.querySelector(".stage").scrollIntoView(); }
+function close() { if (S.full) fill(false); S.open = null; S.playing = false; S.hot = null; V = [0, 0, 1000]; draw(); }
+/** Full screen, or the whole window where the browser doesn't allow that. */
+function fill(on) {
+  S.full = on; V = [0, 0, 1000]; draw();
+  if (on && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen();
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && S.full) fill(false); });
+function step(d) { const list = page(), r = list[list.indexOf(S.open) + d]; if (r) open(r); }
+function toggle() { S.playing = !S.playing; if (S.playing && S.t >= 30) S.t = Math.max(0, S.open.off - 2); r_play(); tick(); }
+function seek(t) { S.t = clamp(t, 0, 30); paint(); r_play(); }
+function hop(d) { const ts = S.open.m.events.map((e) => e.t - 1.5), t = d > 0 ? ts.find((x) => x > S.t + .1) : ts.findLast((x) => x < S.t - 1); seek(t ?? (d > 0 ? S.t : Math.max(0, S.open.off - 2))); }
+let last = 0, running = false;
+function tick() { if (running || !S.playing) return; running = true; last = performance.now(); requestAnimationFrame(frame); }
+function frame(now) {
+  if (!S.playing || !S.open) { running = false; return; }
+  S.t = Math.min(30, S.t + (now - last) / 1000 * S.speed); last = now;
+  if (S.t >= 30) { S.playing = false; r_play(); } paint(); requestAnimationFrame(frame);
+}
+function paint() { r_board(); r_numbers(); $("scrub").value = S.t; $("scrub").style.setProperty("--at", `${S.t / .3}%`); }
+/* ---------- Drawing on the map ---------- */
+let stroke = null, spot = null, pan = null; // the route being drawn, where the mouse is, and a zoomed map being moved
+const svg = $("pic"), within = (e) => { const b = svg.getBoundingClientRect(); return [clamp((e.clientX - b.left) / b.width, 0, 1), clamp((e.clientY - b.top) / b.height, 0, 1)]; };
+const spotOf = (e) => { const [x, y] = within(e); return [(V[0] + x * V[2]) / 1000, 1 - (V[1] + y * V[2]) / 1000]; };
+const zoom = () => V[2] / 1000 * grow, apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+/** Is the pointer on the small remove button? It belongs to the picked pin, or the one being pointed at. */
+const on_x = (p) => [S.cur, near_pin(p, .06)].find((k) => k && S.routes[k] && apart(p, (([x, y]) => [x / 1000, 1 - y / 1000])(corner(k, zoom()))) < .017 * zoom());
+const near_pin = (p, r = .027) => Object.entries(S.routes).map(([k, path]) => [k, apart(p, path.at(-1))]).filter(([, d]) => d < r * zoom()).sort((a, b) => a[1] - b[1])[0]?.[0];
+const over_pin = () => spot && !S.open ? on_x(spot) ?? near_pin(spot) : null;
+new ResizeObserver(() => { grow = clamp(620 / svg.clientWidth, .9, 1.7); r_board(); }).observe(svg);
+
+svg.addEventListener("wheel", (e) => {
+  if (innerWidth <= 900 && !e.ctrlKey && !S.full) return; // the page itself scrolls there
+  e.preventDefault();
+  const [x, y] = within(e), w = clamp(V[2] * Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0016)), 220, 1000);
+  V = [clamp(V[0] + x * (V[2] - w), 0, 1000 - w), clamp(V[1] + y * (V[2] - w), 0, 1000 - w), w]; r_board();
+}, { passive: false });
+$("whole").onclick = () => { V = [0, 0, 1000]; r_board(); hideTip(); };
+function drop(key) { remember(); const { [key]: _, ...rest } = S.routes; S.routes = rest; S.cur = key; S.auto = false; S.source = S.said = null; spot = null; refresh(); }
+svg.addEventListener("pointerdown", (e) => {
+  if (e.button) return;
+  try { svg.setPointerCapture(e.pointerId); } catch {}
+  hideTip();
+  if (S.open) return (pan = { x: e.clientX, y: e.clientY, V: [...V], moved: false });
+  const p = spotOf(e), x = on_x(p); if (x) return drop(x);
+  const hit = near_pin(p); if (hit) S.cur = hit;
+  stroke = { key: S.cur, hit, pts: hit ? [...S.routes[hit]] : [p], from: p, moved: false }; r_board();
+});
+svg.addEventListener("pointermove", (e) => {
+  if (pan) {
+    const w = svg.clientWidth, dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (Math.hypot(dx, dy) > 5) pan.moved = true;
+    V = [clamp(pan.V[0] - dx / w * V[2], 0, 1000 - V[2]), clamp(pan.V[1] - dy / w * V[2], 0, 1000 - V[2]), V[2]]; return r_board();
+  }
+  const p = spotOf(e);
+  if (S.open) return e.pointerType === "touch" ? null : point_at(p, e);
+  if (e.pointerType !== "touch") spot = p;
+  if (stroke) { if (apart(p, stroke.moved ? stroke.pts.at(-1) : stroke.from) < .008 * zoom()) return; stroke.moved = true; stroke.pts.push(p); }
+  r_board();
+});
+svg.addEventListener("pointerleave", () => { spot = null; if (S.open && S.hot) { S.hot = null; paint(); } hideTip(); if (!stroke) r_board(); });
+svg.addEventListener("pointercancel", () => { stroke = pan = null; r_board(); });
+svg.addEventListener("pointerup", () => {
+  if (pan) { const { moved } = pan; pan = null; if (!moved) toggle(); return; }
+  if (!stroke) return;
+  const { key, hit, moved, pts } = stroke; stroke = null;
+  if (hit && !moved) { S.auto = false; return draw(); } // pressed a pin: pick it
+  remember();
+  const long = pts.slice(1).reduce((a, p, i) => a + apart(p, pts[i]), 0), n = clamp(Math.round(long / .025), 5, 28);
+  S.routes = { ...S.routes, [key]: moved ? Array.from({ length: n + 1 }, (_, i) => along(pts, i / n)) : [pts[0]] }; S.last = key;
+  const order = [1, 2, 3, 4, 0].map((i) => side(key) + i), rest = order.slice(order.indexOf(key)).concat(order).find((k) => !S.routes[k]);
+  S.auto = !!rest; S.cur = rest ?? key; // move on to the next player, so nobody has to go back to the buttons
+  S.source = S.said = null; refresh();
+});
+svg.addEventListener("dblclick", () => S.open && fill(!S.full));
+svg.addEventListener("contextmenu", (e) => { const k = !S.open && near_pin(spotOf(e)); if (k) { e.preventDefault(); drop(k); } });
+/** Watching: pointing at a player or at their path says who and when. */
+function point_at(p, e) {
+  const { m } = S.open, q = turned() ? flip(p) : p, life = clamp(S.secs, 12, 30); let best = null;
+  for (const [key, path] of Object.entries(m.paths)) for (let s = S.t; s >= Math.max(0, S.t - life * .85); s = s === S.t && s % 1 ? Math.floor(s) : s - 1) {
+    const a = at(path, s), d = a && apart(q, a) / (s === S.t ? 2 : 1); if (a && d < .016 * zoom() && (!best || d < best.d)) best = { d, key, s };
+  }
+  const who = best && detail(m).who[best.key]; if (S.hot !== (best?.key ?? null)) { S.hot = best?.key ?? null; paint(); }
+  best ? showTip(best.s === S.t ? `${who.name}, ${who.champ}` : `${who.name} at ${mmss(m.start + best.s)}`, "", e.clientX, e.clientY - 14) : hideTip();
+}
+
+/* ---------- Buttons ---------- */
+function undo() { if (!S.past.length) return; [S.routes, S.secs, S.source, S.said] = JSON.parse(S.past.pop()); refresh(); }
+const like = () => { // the moment itself becomes the drawing, like "Exemplar Search" in football
+  const { m, off } = S.open, took = {};
+  for (const k of Object.keys(S.routes)) { const seen = m.paths[k].slice(Math.floor(off), Math.floor(off + S.secs) + 1).filter(Boolean); if (seen.length) took[k] = seen.filter((_, i) => i % 3 === 0 || i === seen.length - 1); }
+  remember(); S.routes = took; S.source = m.id; S.said = null; S.playing = false; S.auto = false; refresh(); document.querySelector(".results").scrollTop = 0;
+};
+const pressed = {
+  back: () => (S.full ? fill(false) : close()), prev: () => step(-1), next: () => step(1), undo, clear: () => { remember(); S.routes = {}; S.cur = "us1"; S.source = S.said = null; V = [0, 0, 1000]; $("words").value = ""; refresh(); },
+  play: toggle, before: () => hop(-1), after: () => hop(1), full: () => fill(!S.full), good: () => good(S.open.m.id), nope: () => nope(S.open.m.id), like,
+  mine: () => { S.mine = !S.mine; r_bottom(); paint(); }, real: () => { S.real = !S.real; draw(); paint(); }, when: () => menu($("whens").hidden),
+};
+$("top").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b?.dataset.k) choose(b.dataset.k); else pressed[b?.id]?.(); });
+$("bottom").addEventListener("click", (e) => {
+  const o = e.target.closest("[role=option]"), b = e.target.closest("button"); if (o) return pickTime(o.dataset.v);
+  if (!b) return;
+  if (b.dataset.t) seek(+b.dataset.t - 1.5);
+  else if (b.dataset.speed) { S.speed = +b.dataset.speed; r_bottom(); }
+  else if (b.dataset.with) { if (!S.with.delete(b.dataset.with)) S.with.add(b.dataset.with); refresh(); }
+  else pressed[b.id]?.();
+});
+const choose = (k) => { S.cur = k; S.auto = false; r_top(); r_board(); };
+$("bottom").addEventListener("input", (e) => { const v = +e.target.value; if (e.target.id === "scrub") { S.playing = false; seek(v); } else { S.secs = v; $("secsout").textContent = `${v} s`; } });
+$("bottom").addEventListener("change", (e) => { if (e.target.id === "secs") refresh(); });
+/* The game-time list */
+const pickTime = (v) => { S.when = v; refresh(); };
+function menu(on, to) {
+  const list = $("whens"); if (!list) return; const all = [...list.children]; list.hidden = !on; $("when").setAttribute("aria-expanded", on); hideTip();
+  const i = to ?? all.findIndex((o) => o.ariaSelected === "true"); all.forEach((o, j) => o.classList.toggle("at", on && j === i)); on ? $("when").setAttribute("aria-activedescendant", `when${i}`) : $("when").removeAttribute("aria-activedescendant");
+}
+addEventListener("pointerdown", (e) => { if ($("whens") && !$("whens").hidden && !e.target.closest(".pick")) menu(false); });
+$("bottom").addEventListener("pointerover", (e) => { const o = e.target.closest("[role=option]"); if (o) menu(true, [...o.parentNode.children].indexOf(o)); });
+$("bottom").addEventListener("keydown", (e) => {
+  if (e.target.id !== "when") return;
+  const list = $("whens"), i = [...list.children].findIndex((o) => o.classList.contains("at")), go = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (go) { menu(true, list.hidden ? undefined : (i + go + 4) % 4); } else if (!list.hidden && (e.key === "Enter" || e.key === " ")) pickTime(list.children[i].dataset.v); else if (!list.hidden && (e.key === "Escape" || e.key === "Tab")) { menu(false); if (e.key === "Tab") return; } else return;
+  e.preventDefault(); e.stopPropagation();
+});
+$("list").addEventListener("click", (e) => {
+  const b = e.target.closest("button"), id = e.target.closest(".card")?.dataset.id; if (!b) return;
+  if (b.id === "more") { S.limit += 12; r_results(); }
+  else if (b.id === "any") { S.with.clear(); S.when = "[0,9999]"; refresh(); }
+  else if (b.dataset.play) load(PLAYS[b.dataset.play]);
+  else if (b.dataset.mark) (b.dataset.mark === "good" ? good : nope)(id);
+  else { const r = shown().find((x) => x.m.id === id); if (S.open !== r) open(r); }
+});
+$("list").addEventListener("dblclick", (e) => { if (e.target.closest(".open") && S.open) fill(true); });
+for (const id of ["left", "right"]) {
+  $(id).addEventListener("pointerover", (e) => { const k = e.target.closest(".player")?.dataset.p ?? null; if (k !== S.hot) { S.hot = k; paint(); } });
+  $(id).addEventListener("pointerleave", () => { S.hot = null; if (S.open) paint(); });
+}
+/* Pointing at a result plays the matching part in place. */
+let over = null;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+$("list").addEventListener("pointerover", (e) => {
+  const card = e.target.closest(".card[data-id]"), id = card?.dataset.id;
+  if (e.pointerType === "touch" || calm.matches || id === over?.id) return;
+  if (over) { const old = over; over = null; if (old.pic.isConnected) old.pic.innerHTML = still(old.r); }
+  if (!card) return;
+  const mine = (over = { id, r: shown().find((r) => r.m.id === id), pic: card.querySelector(".live"), box: crop(S.routes), from: performance.now() });
+  const go = (now) => { if (over !== mine || !mine.pic.isConnected) return; const s = ((now - mine.from) / 1000 * 5) % (S.secs + 5); mine.pic.innerHTML = moment(mine.r, Math.min(mine.r.off + Math.min(s, S.secs), 30), mine.box[2] / 480); requestAnimationFrame(go); };
+  requestAnimationFrame(go);
+});
+$("list").addEventListener("pointerleave", () => { if (over?.pic.isConnected) over.pic.innerHTML = still(over.r); over = null; });
+
+/* ---------- Labels that appear when you point at something, with its key ---------- */
+let soon;
+function showTip(text, key, x, y) {
+  const t = $("tip"); t.hidden = false; t.textContent = text; if (key) { const k = document.createElement("kbd"); k.textContent = key; t.append(k); }
+  const { width: w, height: h } = t.getBoundingClientRect(); t.style.left = `${clamp(x - w / 2, 6, innerWidth - w - 6)}px`; t.style.top = `${y - h < 6 ? y + 40 : y - h}px`;
+}
+const hideTip = () => { clearTimeout(soon); $("tip").hidden = true; };
+const tipFor = (el) => { if (!el.isConnected) return; const b = el.getBoundingClientRect(); showTip(el.dataset.tip, el.dataset.key ?? "", b.left + b.width / 2, b.top - 7); };
+addEventListener("pointerover", (e) => { if (e.target === svg) return; const el = e.pointerType !== "touch" && e.target.closest?.("[data-tip]"); hideTip(); if (el) soon = setTimeout(tipFor, 280, el); });
+addEventListener("focusin", (e) => { if (e.target.matches("[data-tip]:focus-visible")) tipFor(e.target); });
+addEventListener("focusout", hideTip); addEventListener("scroll", hideTip, true);
+$("bottom").addEventListener("pointermove", (e) => { if (e.target.id !== "scrub" || e.pointerType === "touch") return; const b = e.target.getBoundingClientRect(); showTip(mmss(S.open.m.start + clamp((e.clientX - b.left) / b.width, 0, 1) * 30), "", e.clientX, b.top - 24); });
+$("bottom").addEventListener("pointerout", (e) => { if (e.target.id === "scrub") hideTip(); });
+
+/* ---------- Typing a play, and keys ---------- */
+$("ask").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = $("words").value.toLowerCase(); if (!text.trim()) return;
+  const k = /baron|nash/.test(text) ? "baron" : /herald/.test(text) ? "herald" : /dragon|drake/.test(text) ? "dragon" : /top/.test(text) ? "top" : /mid|gank/.test(text) ? "gank" : /bot|dive/.test(text) ? "dive" : null;
+  if (!k) return toast("This draft only knows a few plays. Try “dive bot” or “dragon”.");
+  load(PLAYS[k], true); $("words").blur();
+});
+addEventListener("keydown", (e) => {
+  const el = e.target;
+  if (el.id === "words") { if (e.key === "Escape") el.blur(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); return takeBack ? takeBack() : S.open ? null : undo(); }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.key === " " || e.key === "Enter") && el.matches("button:focus-visible")) return; // the button in focus takes it
+  if (el.id === "secs" && e.key.startsWith("Arrow")) return;
+  const act = S.open
+    ? { Escape: pressed.back, ArrowUp: pressed.prev, ArrowDown: pressed.next, ArrowLeft: () => seek(S.t - 2), ArrowRight: () => seek(S.t + 2), ",": pressed.before, ".": pressed.after, g: pressed.good, b: pressed.nope, d: pressed.mine, f: pressed.full, " ": toggle }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+    : /^[0-9]$/.test(e.key) ? () => { const n = (+e.key + 9) % 10; choose((n < 5 ? "us" : "them") + (n % 5)); }
+    : e.key === "Delete" || e.key === "Backspace" ? () => { const k = over_pin() ?? (S.routes[S.cur] ? S.cur : S.auto && S.routes[S.last] ? S.last : null); if (k) drop(k); }
+    : e.key === "Escape" && stroke ? () => { stroke = null; r_board(); } : e.key === "/" ? () => $("words").focus() : null;
+  if (act) { e.preventDefault(); act(); }
+});
+
+const begin = () => { drawMaps(); load(PLAYS.dive); S.past = []; draw(); };
+const probe = new Image(); probe.onload = () => { art = true; begin(); }; probe.onerror = begin; probe.src = A + "rift.webp";
+}
+</script>
+</body>
+</html>

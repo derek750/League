@@ -112,14 +112,14 @@ export function holdPositions(scene: Scene): Scene {
 }
 
 /** Make a player follow a drawn line over the whole scene, at a steady speed. */
-export function followLine(scene: Scene, id: string, line: Spot[]): Scene {
+export function followLine(scene: Scene, id: string, line: Spot[], points = LINE_POINTS): Scene {
   const steps = line.slice(1).map((p, i) => Math.hypot(p.u - line[i].u, p.v - line[i].v));
   const total = steps.reduce((a, b) => a + b, 0);
   if (total === 0) return scene;
   let walked = 0;
   const timed: Keyframe[] = line.map((p, i) => ({ t: (walked += i ? steps[i - 1] : 0) / total, ...p, gap: false }));
-  const path = Array.from({ length: LINE_POINTS }, (_, i) => {
-    const share = i / (LINE_POINTS - 1);
+  const path = Array.from({ length: points }, (_, i) => {
+    const share = i / (points - 1);
     return { t: share * scene.seconds, ...clampSpot(positionAt(timed, share)), gap: false };
   });
   return changePlayer(scene, id, (p) => ({ ...p, path }));

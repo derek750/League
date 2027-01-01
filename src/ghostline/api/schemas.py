@@ -258,21 +258,55 @@ class Moment(BaseModel):
     view: Literal[0, 1]
     start: int
     end: int
+    play_start: int = Field(description="Game second at which the part that matches starts, inside start and end")
+    play_end: int
     us: str
     them: str
     contains: list[str]
     coverage: float = Field(description="Share of player-time with a known position")
     score: float | None = Field(description="Lower is closer. None if nothing was drawn")
     steps: list[str] = Field([], description="What happened and when, if the coach searched with a sentence")
+    step_starts: list[int] = Field([], description="Game second at which each of the answer's steps starts here")
+
+
+class ReadStep(BaseModel):
+    """One step of a play as it was read from a sentence, for the coach to check on the map."""
+
+    says: str
+    must: list[str] = Field(description="What has to be true, in words")
+    better: list[str] = Field(description="What only ranks a play higher")
+    seconds: float
+    players: list[ScenePlayer] = Field(description="The first way it was drawn. Empty if the step isn't about where players are")
 
 
 class Answer(BaseModel):
     """What a sentence found."""
 
     understood: str = Field(description="The sentence as it was searched, for the coach to check")
+    steps: list[ReadStep] = Field([], description="The same, step by step. Empty with [ask].search = labels")
     ignored: list[str] = Field(description="Parts of the sentence that can't be searched")
     unchecked_games: int = Field(description="Games where nobody has worked out what teams did at dragon and Baron yet")
     matches: list[Moment] = Field(description="Every step is confirmed. With [ask].search = story, the best fits, whose facts are right")
     possible: list[Moment] = Field(description="Too few positions to confirm what a team did")
     total_matches: int
     total_possible: int
+
+
+class FeedbackDraft(BaseModel):
+    """What a coach thinks of one result, with what was searched. Stored for later. Nothing learns from it by itself."""
+
+    mark: Literal["good", "bad"]
+    game_id: str
+    view: Literal[0, 1]
+    start: int = Field(ge=0, description="Game seconds of the part that matches")
+    end: int = Field(ge=0)
+    rank: int = Field(ge=1)
+    method: Literal["simple", "mixed", "sentence"]
+    scene: SceneDraft | None = Field(None, description="The drawing that found it")
+    sentence: str | None = Field(None, max_length=1000, description="Or the sentence that did")
+
+
+class Feedback(FeedbackDraft):
+    id: str
+    saved_at: str
+    version: str = Field(description="Exactly which search or trained model gave the result, so old marks still mean something later")

@@ -10,10 +10,11 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ghostline import art, demo
+from ghostline.api.feedback import FeedbackStore, UnknownFeedback
 from ghostline.api.finder import Finder, Method
 from ghostline.api.library import Library, UnknownGame, empty_map
 from ghostline.api.scenes import SceneStore, UnknownScene
-from ghostline.api.schemas import Answer, Building, Clip, GameSummary, Moment, Scene, SceneDraft, SceneSummary
+from ghostline.api.schemas import Answer, Building, Clip, Feedback, FeedbackDraft, GameSummary, Moment, Scene, SceneDraft, SceneSummary
 from ghostline.ask import AskError
 from ghostline.windows import folder
 
@@ -25,12 +26,15 @@ class Health(BaseModel):
     demo: bool
     games: int
     methods: list[Method]
+    sentences: bool = Field(description="Whether a play can be described in words, which needs an OpenRouter key")
     art: bool = Field(description="Whether Riot's pictures were fetched with `ghostline art`")
 
 
 class SearchRequest(BaseModel):
     scene: SceneDraft
     other_games: bool = False
+    every_event: bool = Field(False, description="Only find moments with all of the scene's events, instead of any of them")
+    same_sides: bool = Field(False, description="Only find moments where blue does what the scene's us does and red what them does, never the other way round")
     method: Method | None = Field(None, description="Leave out for the best one available")
     k: int = Field(10, ge=1, le=50)
 
@@ -40,9 +44,9 @@ class AskRequest(BaseModel):
     k: int = Field(10, ge=1, le=50, description="How many of each group to send back")
 
 
-def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
+def create_app(library: Library, finder: Finder, scenes: SceneStore, feedback: FeedbackStore | None = None) -> FastAPI:
     app = FastAPI(title="Ghostline viewer")
-    pictures = art.folder() / "map.png"
+    pictures, feedback = art.folder() / "map.png", feedback or FeedbackStore()
     # A web page elsewhere can't reach the data by pointing its own domain name at this computer.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])
 
@@ -54,9 +58,15 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
     def unknown_scene(_: Request, error: UnknownScene) -> JSONResponse:
         return JSONResponse({"detail": "That scene no longer exists"}, 404)
 
+    @app.exception_handler(UnknownFeedback)
+    def unknown_feedback(_: Request, error: UnknownFeedback) -> JSONResponse:
+        return JSONResponse({"detail": "That mark no longer exists"}, 404)
+
     @app.get("/api/health")
     def health() -> Health:
-        return Health(demo=library.n == demo.NAME, games=library.games.height, methods=finder.methods, art=pictures.exists())
+        return Health(
+            demo=library.n == demo.NAME, games=library.games.height, methods=finder.methods, sentences=finder.reads_sentences, art=pictures.exists()
+        )
 
     @app.get("/api/games")
     def games(text: str = "", limit: int = 100) -> list[GameSummary]:
@@ -76,7 +86,7 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
         if method not in finder.methods:
             raise HTTPException(409, "That search needs a trained encoder, and there isn't one here")
         try:
-            return finder.find(request.scene, method, request.k, other_games=request.other_games)
+            return finder.find(request.scene, method, request.k, other_games=request.other_games, every_event=request.every_event, same_sides=request.same_sides)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -108,6 +118,15 @@ def create_app(library: Library, finder: Finder, scenes: SceneStore) -> FastAPI:
     @app.delete("/api/scenes/{scene_id}", status_code=204)
     def delete_scene(scene_id: str) -> None:
         scenes.delete(scene_id)
+
+    @app.post("/api/feedback", status_code=201)
+    def mark(draft: FeedbackDraft) -> Feedback:
+        library.summary(draft.game_id)  # so a mark is always about a real game
+        return feedback.add(draft, finder.version(draft.method))
+
+    @app.delete("/api/feedback/{feedback_id}", status_code=204)
+    def unmark(feedback_id: str) -> None:
+        feedback.delete(feedback_id)
 
     @app.api_route("/api/{rest:path}", include_in_schema=False)
     def no_such_call(rest: str) -> None:

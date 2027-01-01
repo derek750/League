@@ -12,6 +12,7 @@ export type CampKind = "blue" | "red" | "gromp" | "wolves" | "raptors" | "krugs"
 export type Camp = { id: string; kind: CampKind; spot: Spot };
 
 // The middle of each camp's clearing on the map picture, and the scuttles in the river.
+// Krug centres are aligned to the detailed Rift render, inside the alcoves rather than on the adjoining path.
 // In map units, turned into shares of our square frame: (units + 250) / 15350.
 const camp = (id: string, kind: CampKind, x: number, y: number): Camp => ({ id, kind, spot: spot((x + 250) / 15350, (y + 250) / 15350) });
 
@@ -21,13 +22,13 @@ export const CAMPS: Camp[] = [
   camp("blue-wolves", "wolves", 3670, 6460),
   camp("blue-raptors", "raptors", 7020, 5200),
   camp("blue-red", "red", 7730, 3820),
-  camp("blue-krugs", "krugs", 8370, 2420),
+  camp("blue-krugs", "krugs", 7050, 2100),
   camp("red-blue", "blue", 11090, 6830),
   camp("red-gromp", "gromp", 12630, 6370),
   camp("red-wolves", "wolves", 11120, 8400),
   camp("red-raptors", "raptors", 7760, 9660),
   camp("red-red", "red", 7070, 11040),
-  camp("red-krugs", "krugs", 6410, 12410),
+  camp("red-krugs", "krugs", 7950, 12400),
   camp("scuttle-top", "scuttle", 4400, 9600),
   camp("scuttle-bot", "scuttle", 10500, 5170),
 ];

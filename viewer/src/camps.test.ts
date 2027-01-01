@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import type { Clip } from "./api";
 import { campsAt } from "./camps";
 import { CAMPS, mirrorSpot } from "./map/terrain";
+import { projection } from "./map/paint";
 
 const clip = {
   camps: { first: { blue: 90, red: 90, gromp: 102, wolves: 90, raptors: 90, krugs: 102, scuttle: 210 }, again: { blue: 300, red: 300, gromp: 135, wolves: 135, raptors: 135, krugs: 135, scuttle: 150 } },
@@ -27,6 +28,21 @@ function recordedCamp(view: 0 | 1 = 0) {
 }
 
 describe("camp timers", () => {
+  test("Krug markers sit in their clearings on the detailed map", () => {
+    const project = projection(1000, { zoom: 1, x: 0, y: 0 }).toScreen;
+    // Clearing bounds checked against the 1000px Rift render, not the old marker coordinates.
+    for (const [id, left, top, right, bottom] of [
+      ["blue-krugs", 460, 835, 490, 865],
+      ["red-krugs", 520, 165, 545, 185],
+    ] as const) {
+      const [x, y] = project(CAMPS.find((c) => c.id === id)!.spot);
+      expect(x).toBeGreaterThan(left);
+      expect(x).toBeLessThan(right);
+      expect(y).toBeGreaterThan(top);
+      expect(y).toBeLessThan(bottom);
+    }
+  });
+
   test("count down to the first spawn, then assume the camp is up", () => {
     expect(at(30, "blue-blue").left).toBe(60);
     expect(at(120, "blue-blue").left).toBeNull();

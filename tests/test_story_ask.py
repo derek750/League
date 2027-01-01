@@ -97,7 +97,12 @@ def test_the_viewer_gets_stories_it_can_open(follow, model):
     found = follow[0].post("/api/ask", json={"text": SENTENCE, "k": 5}).json()
     assert found["understood"].startswith("we are at dragon → ") and found["ignored"] == ["bait"]
     assert (len(found["matches"]), found["total_matches"], found["possible"]) == (2, 2, [])
+    first, second = found["steps"]
+    assert first["says"] == "we are at dragon" and first["players"] and second["players"] == []
+    assert first["players"][0]["path"][0]["t"] == 0 and any("dragon" in words for words in second["must"] + second["better"])
     moment = found["matches"][0]
+    assert moment["start"] <= moment["play_start"] <= 310 <= moment["play_end"] <= moment["end"]
+    assert len(moment["step_starts"]) == 2 and moment["play_start"] == moment["step_starts"][0] <= moment["step_starts"][1]
     assert moment["view"] == 0 and moment["start"] < 310 < moment["end"] and "5:10 · We took dragon" in moment["steps"]
 
 

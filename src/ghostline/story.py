@@ -170,10 +170,7 @@ def describe(story: Story) -> str:
     """What is searched, in words, for the coach to check."""
     lines = []
     for step in story.steps:
-        must = [_take(t) for t in step.taken if t.needed or t.by == "neither"]
-        must += [_asked(c) for c in step.state] + [_timer(t) for t in step.timers]
-        better = [_take(t) for t in step.taken if not (t.needed or t.by == "neither")] + [_crowd(c) for c in step.crowd]
-        better += [_fighting(f) for f in step.fighting]
+        must, better = wants(step)
         text = step.says
         if must:
             text += f" [must: {', '.join(must)}]"
@@ -185,6 +182,14 @@ def describe(story: Story) -> str:
         until = "the end" if story.to_minute is None else f"{story.to_minute}:00"
         out += f", from {story.from_minute or 0}:00 to {until}"
     return out
+
+
+def wants(step: Step) -> tuple[list[str], list[str]]:
+    """In words, what has to be true in this step, and what only makes a play fit better."""
+    must = [_take(t) for t in step.taken if t.needed or t.by == "neither"]
+    must += [_asked(c) for c in step.state] + [_timer(t) for t in step.timers]
+    better = [_take(t) for t in step.taken if not (t.needed or t.by == "neither")] + [_crowd(c) for c in step.crowd]
+    return must, better + [_fighting(f) for f in step.fighting]
 
 
 def _take(t: Take) -> str:

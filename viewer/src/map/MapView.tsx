@@ -8,6 +8,8 @@ export type Gesture = { spot: Spot; reach: number; start: boolean; end: boolean 
 type Props = {
   picture: Picture;
   art: boolean;
+  detailedMap?: boolean;
+  searchStyle?: boolean;
   panning: boolean;
   cursor: string;
   /** Called through a press, with how far a fingertip reaches as a share of the map. */
@@ -24,7 +26,7 @@ function inBounds(camera: Camera, size: number): Camera {
   return { ...camera, x: Math.min(0, Math.max(spare, camera.x)), y: Math.min(0, Math.max(spare, camera.y)) };
 }
 
-export function MapView({ picture, art, panning, cursor, onGesture, onTap }: Props) {
+export function MapView({ picture, art, detailedMap = false, searchStyle = false, panning, cursor, onGesture, onTap }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState(600);
@@ -53,7 +55,7 @@ export function MapView({ picture, art, panning, cursor, onGesture, onTap }: Pro
     const c = canvas.current!.getContext("2d")!;
     const sharp = window.devicePixelRatio || 1;
     c.setTransform(sharp, 0, 0, sharp, 0, 0);
-    paint(c, size, camera, picture, art, redraw);
+    paint(c, size, camera, picture, art, redraw, detailedMap, searchStyle);
   });
 
   // Text drawn before the font arrives would keep the wrong one until the next change.
@@ -82,7 +84,7 @@ export function MapView({ picture, art, panning, cursor, onGesture, onTap }: Pro
 
   return (
     <div className="map" ref={box}>
-      <canvas
+      <div className="map-frame" style={{ width: size, height: size }}><canvas
         ref={canvas}
         style={{ width: size, height: size, cursor: panning ? "grab" : cursor }}
         role="img"
@@ -111,6 +113,7 @@ export function MapView({ picture, art, panning, cursor, onGesture, onTap }: Pro
         }}
         onPointerCancel={() => (press.current = null)}
       />
+      </div>
     </div>
   );
 }
