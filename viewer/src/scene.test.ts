@@ -154,3 +154,12 @@ describe("otherSide", () => {
     expect(otherSide(turned).players[0].path[0].u).toBeCloseTo(a.u);
   });
 });
+
+test("assigning a role swaps only one player in a saved roster with duplicate roles", () => {
+  const scene = withMid();
+  const [mid] = scene.players;
+  const extra = { ...mid, id: "extra" };
+  const unassigned = { ...mid, id: "unassigned", role: null };
+  const next = setRole({ ...scene, players: [mid, extra, unassigned] }, unassigned.id, "mid");
+  expect(next.players).toEqual([{ ...mid, role: null }, extra, { ...unassigned, role: "mid" }]);
+});

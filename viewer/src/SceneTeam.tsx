@@ -1,4 +1,4 @@
-import type { Scene, Team } from "./api";
+import type { Scene, ScenePlayer, Team } from "./api";
 import { portrait } from "./map/art";
 import { addPlayer, removePlayer, ROLES, setChampion, setHidden, setRole } from "./scene";
 import { I, roleIcon } from "./search/bits";
@@ -13,14 +13,24 @@ export function SceneTeam({ scene, team, change }: Props) {
     const action = `${hidden ? "Show" : "Hide"} ${name}`;
     return <button className="quiet" title={action} aria-label={action} onClick={() => change(setHidden(scene, ids, !hidden))}>{hidden ? "Show" : I.eye}</button>;
   };
+  const slots = ROLES.flatMap((role): (ScenePlayer | typeof role)[] => {
+    const assigned = players.filter((player) => player.role === role);
+    return assigned.length ? assigned : [role];
+  });
+  slots.push(...players.filter((player) => player.role == null));
   return <section className={`squad ${team}`} aria-label={label}>
     <h2>{label}{players.length > 0 && toggle(players.map((p) => p.id), allHidden, label)}</h2>
-    {ROLES.map((role) => {
-      const p = players.find((player) => player.role === role);
-      const icon = <img className="role" alt="" src={roleIcon(role)} />;
-      if (!p) return <button className="add quiet" key={role} onClick={() => change(addPlayer(scene, team, role))}>{icon} + Add {role}</button>;
+    {slots.map((slot) => {
+      if (typeof slot === "string") {
+        return <button className="add quiet" key={`add-${slot}`} onClick={() => change(addPlayer(scene, team, slot))}>
+          <img className="role" alt="" src={roleIcon(slot)} /> + Add {slot}
+        </button>;
+      }
+      const p = slot;
+      const role = p.role ?? "Unassigned";
+      const icon = p.role && <img className="role" alt="" src={roleIcon(p.role)} />;
       const id = `player-${p.id}`;
-      return <div key={p.id} className={`member ${p.hidden ? "muted" : ""}`}>
+      return <div key={id} className={`member ${p.hidden ? "muted" : ""}`}>
         <button className="edit-player" aria-label={`Edit ${label} ${role}`} popoverTarget={id}>
           {icon}
           {p.champion && <img className="champ" key={p.champion} src={portrait(p.champion)} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}

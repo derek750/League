@@ -33,7 +33,7 @@
 .editor.comparing {grid-template-columns:minmax(0,1fr) var(--side)}
 .editor aside {background:#071422ee;min-height:0;min-width:0}
 .roster {padding:8px 14px 12px;border-right:1px solid var(--edge);display:grid;grid-template-rows:1fr 1fr;gap:10px;overflow:auto}
-.studio .squad {--c:var(--us);display:grid;grid-template-rows:36px repeat(5,minmax(36px,1fr))}
+.studio .squad {--c:var(--us);display:grid;grid-template-rows:36px;grid-auto-rows:minmax(40px,1fr)}
 .studio .squad.them {--c:var(--them)}
 .studio .squad h2 {padding:0 6px;color:var(--c);border-bottom:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
 .studio .member {padding:0 3px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 7%,transparent),transparent);border-bottom:1px solid #1b2d3b;gap:3px}
