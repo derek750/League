@@ -9,7 +9,7 @@ import polars as pl
 from ghostline import art, config, stats
 from ghostline.api import rules
 from ghostline.api.schemas import (
-    Bag, Building, CampRules, Clip, ClipEvent, Countdown, GameSummary, HudState, ItemInfo, MinionRules, Outage, Player, PlayerState, Purse, Team, TeamInfo, TeamState, Track, Walk,
+    Bag, Building, CampRules, Clip, ClipEvent, Countdown, GameSummary, HudState, ItemInfo, LibraryGame, MinionRules, Outage, Pick, Player, PlayerState, Purse, Team, TeamInfo, TeamState, Track, Walk,
 )  # fmt: skip
 from ghostline.geometry import mirror_uv, to_uv
 from ghostline.inventory import Inventory
@@ -67,6 +67,22 @@ class Library:
                 if len(found) == limit:
                     break
         return found
+
+    def catalog(self) -> list[LibraryGame]:
+        """All games with picks in role order, without opening any replay tracks."""
+        picks: dict[tuple[str, str], list[Pick]] = {}
+        for game, side, player, champion, role in self.players.select("game_id", "side", "player", "champion", "role").iter_rows():
+            picks.setdefault((game, side), []).append(Pick(player=player, champion=champion, role=role))
+        for lineup in picks.values():
+            lineup.sort(key=lambda pick: ROLES.index(pick.role))
+        return [
+            LibraryGame(
+                **self.summary(game).model_dump(),
+                blue_picks=picks.get((game, "blue"), []),
+                red_picks=picks.get((game, "red"), []),
+            )
+            for game in reversed(self._rows)
+        ]
 
     def summary(self, game_id: str) -> GameSummary:
         g = self._game(game_id)

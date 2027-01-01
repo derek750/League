@@ -7,7 +7,8 @@ It has two pages, built from the same code:
 | Page | For |
 |---|---|
 | `/` (`index.html`, `src/search/`) | **Search.** Draw a play or describe it, look through the results, watch one. This is where a coach starts |
-| `/games.html` (`src/App.tsx`) | **Replay viewer.** Browse whole games, Analyze, scenes, camps, stats |
+| `/games.html` (`src/Dashboard.tsx`) | **Games dashboard.** Search the full catalog and open a replay with `?watch=ID` |
+| `/games.html?viewer` (`src/App.tsx`) | **Analysis workspace.** Scenes, analysis and replay deep links |
 
 The search page's **Open viewer** button shows the shared replay HUD in the current browser window, with compact navy and gold panels. Returning to results keeps the drawing and playback position. **Analyze** opens `games.html#game=…&from=…&to=…&analyze=1` in its own tab for editing. Good/Bad match and Find similar controls are deferred in issue #24.
 

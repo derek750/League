@@ -591,3 +591,9 @@ live translation checks skipped.
 ## Remove map corner decorations across views
 
 - Removed the shared board corner diamonds from the start page and other search views. Kept selection indicators and timeline markers.
+
+## Games dashboard
+
+- Used the library search and filter pattern in [Hudl](https://www.hudl.com/support/club-volleyball/guides/navigate-your-video) and the date and duration columns in [Games of Legends](https://gol.gg/tournament/list/). Compared a full-width draft list with a split lineup preview using invented games. Implemented the list for direct replay access.
+- Added a local catalog endpoint with role-ordered picks. The dashboard filters the complete index and renders 40 rows at a time. Whole games reuse the focused replay viewer. Play, result ranges and analysis links retain their existing behavior.
+- Verified the browser flow on demo games, including responsive widths from 320 to 1440 pixels, winner visibility, filtering, returning from a full replay and opening Analyze. Viewer tests passed (116), Python tests passed (524, 49 skipped) and production build succeeded.

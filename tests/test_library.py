@@ -24,6 +24,16 @@ def test_games_are_newest_first_and_can_be_searched(library):
     assert library.summaries("nobody") == []
 
 
+def test_catalog_includes_both_lineups_in_replay_order(library):
+    games = library.catalog()
+    assert [g.id for g in games] == ["demo-game-1", GAME]
+    for game in games:
+        players = library.clip(game.id, 0, 1).players
+        assert [(p.player, p.champion, p.role) for p in game.blue_picks + game.red_picks] == [
+            (p.name, p.champion, p.role) for p in players
+        ]
+
+
 def test_patch_search_is_exact_across_match_and_riot_names(library):
     assert library.summaries("patch 26.4") == library.summaries("16.4") == library.summaries()
     library._rows[GAME]["patch"] = "16.14"

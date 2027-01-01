@@ -1,0 +1,79 @@
+.catalog {
+  --ground: #010a13; --raised: #091725; --edge: #263c4b; --ink: #f0e6d2;
+  --soft: #abb7c0; --accent: #c8aa6e; --head: Marcellus, Georgia, serif;
+  color: var(--ink); min-height: 100dvh;
+  background: radial-gradient(90% 680px at 35% 0, #102a40, transparent), var(--ground);
+}
+.catalog header, .catalog nav, .catalog-title, .catalog label, .catalog .picks { display: flex; align-items: center; }
+.catalog header { background: linear-gradient(#0a1826,#050e18); padding: 0 3vw; gap: 5vw; border-bottom: 1px solid #785a28; }
+.catalog a { text-decoration: none; color: inherit; }
+.catalog header > a { font: 23px var(--head); text-transform: uppercase; letter-spacing: .09em; color: var(--accent); }
+.catalog nav { gap: 32px; font: 16px var(--head); color: #cdbe91; }
+.catalog nav > * { padding: 21px 4px 18px; border-bottom: 3px solid transparent; }
+.catalog nav a:hover, .catalog nav span { color: var(--ink); border-color: var(--accent); background: linear-gradient(transparent, #c8aa6e16); }
+.catalog main { width: min(94%, 1360px); margin: auto; padding: 36px 0; }
+.catalog-title { gap: 14px; margin-bottom: 20px; color: var(--soft); }
+.catalog h1 { color: var(--ink); font: 36px var(--head); }
+.catalog-title label { margin-left: auto; gap: 8px; cursor: pointer; color: var(--ink); }
+.catalog input[type=checkbox] { margin: 0; accent-color: var(--accent); width: 16px; height: 16px; }
+.catalog .filters { display: grid; grid-template-columns: minmax(280px,1fr) minmax(130px,18%) auto auto; gap: 10px; margin-bottom: 24px; }
+.catalog .filters label { position: relative; }
+.catalog .filters svg { position: absolute; left: 12px; color: var(--accent); width: 21px; pointer-events: none; }
+.catalog .filters input[type=search], .catalog select, .catalog button {
+  border-radius: 0; border-color: #435562; padding: 0 14px; min-width: 0; height: 42px;
+}
+.catalog .filters input[type=search] { width: 100%; padding-left: 42px; }
+.catalog .filters input::placeholder { color: var(--soft); }
+.catalog select, .catalog button { cursor: pointer; color: #e1cfaa; }
+.catalog ol { border-top: 1px solid #785a28; }
+.catalog .match {
+  display: grid; grid-template-columns: 13% 1fr 8% 1fr 9% 42px; align-items: center;
+  padding: 16px 20px; border-bottom: 1px solid var(--edge); gap: 10px;
+  background: linear-gradient(90deg, #06111d 0%, #092031 36%, #081423 50%, #1b1824 65%, #06111d 100%);
+}
+.catalog .match:hover, .catalog .match:focus-visible { background: #11293b; box-shadow: inset 3px 0 var(--accent); }
+.catalog .match > span { min-width: 0; }
+.catalog .competition, .catalog .match-clock { display: grid; gap: 5px; color: var(--soft); }
+.catalog .competition strong { font: 17px var(--head); color: var(--ink); overflow-wrap: anywhere; }
+.catalog .lineup { display: flex; gap: 16px; align-items: center; }
+.catalog .blue { flex-direction: row-reverse; text-align: right; --side: #48ccf2; }
+.catalog .red { --side: #ff7377; }
+.catalog .lineup strong { font: 17px/1.23 var(--head); overflow-wrap: anywhere; color: var(--side); }
+.catalog .lineup b { display: block; color: var(--accent); font: 600 12px/1.6 "Geist Variable", sans-serif; }
+.catalog .picks { gap: 3px; flex: none; }
+.catalog .picks span { position: relative; width: clamp(28px, 2.8vw, 40px); aspect-ratio: 1; display: grid; place-items: center; background: #132535; border: 1px solid color-mix(in srgb,var(--side) 55%,#17222e); }
+.catalog .picks img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.catalog .match-clock, .catalog .version { text-align: center; color: var(--soft); font-size: 12px; }
+.catalog .match-clock time { color: var(--ink); font-size: 16px; font-weight: 550; }
+.catalog .watch-game { display: grid; place-items: center; color: #cdbe91; border: 1px solid #785a28; width: 38px; height: 38px; background: #1e2328; }
+.catalog .watch-game svg { width: 20px; }
+.catalog .match:is(:hover,:focus-visible) .watch-game { background: #0a3d4a; color: #cdfafa; border-color: #0ac8b9; }
+.catalog .more { display: block; margin: 20px auto; }
+.catalog .no-games { text-align: center; padding: 36px 0; }
+.catalog .no-games button { margin-left: 14px; }
+@media (max-width: 1130px) {
+  .catalog .lineup { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .catalog .blue { align-items: flex-end; }
+  .catalog .match { padding: 12px; grid-template-columns: 16% 1fr 9% 1fr 10% 38px; }
+}
+@media (max-width: 780px) {
+  .catalog main { padding-top: 20px; }
+  .catalog header { flex-wrap: wrap; gap: 0 24px; padding-top: 14px; }
+  .catalog nav { gap: 16px; font-size: 14px; }
+  .catalog nav > * { padding: 12px 0; }
+  .catalog .filters { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin-bottom: 16px; }
+  .catalog .filters label { grid-column: 1/-1; }
+  .catalog select { font-size: 12px; padding: 0 3px; }
+  .catalog .match { grid-template-columns: 1fr 52px 1fr; grid-template-areas: "event event patch" "blue clock red"; gap: 10px 5px; padding: 12px 6px; }
+  .catalog .competition { grid-area: event; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .catalog .competition strong { font-size: 14px; }
+  .catalog .version { grid-area: patch; text-align: right; }
+  .catalog .match-clock { grid-area: clock; }
+  .catalog .watch-game { display: none; }
+  .catalog .blue { grid-area: blue; }
+  .catalog .red { grid-area: red; }
+  .catalog .lineup { align-self: end; }
+  .catalog .lineup strong { font-size: 15px; }
+  .catalog .picks { width: min(100%, 185px); gap: 2px; }
+  .catalog .picks span { width: calc((100% - 8px)/5); font-size: 10px; }
+}

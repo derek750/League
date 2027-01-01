@@ -13,17 +13,22 @@ import "./replayViewer.css";
 
 export type Playback = { t: number; playing: boolean };
 
-type Props = { art: boolean; moment: Moment; initial: Playback; close: (playback: Playback) => void };
+type Props = { art: boolean; initial: Playback; close: (playback: Playback) => void } &
+  ({ moment: Moment; gameId?: never } | { gameId: string; moment?: never });
 
-export function ReplayViewer({ art, moment, initial, close }: Props) {
+export function ReplayViewer(props: Props) {
+  const { art, moment, initial, close } = props;
+  const id = moment ? moment.game.id : props.gameId;
+  const back = moment ? "Results" : "Games";
   const pictures = useArt();
   const [clip, setClip] = useState<Clip | null>(null);
+  const game = moment?.game ?? clip?.game;
   const [problem, setProblem] = useState("");
   const [layers, toggleLayer] = useLayers();
   const [vision, setVision] = useState<Team | null>(null);
   const last = useRef(initial);
-  const part = shownPart(moment);
-  const range = useRef({ start: part.from, end: part.to }).current;
+  const part = moment && shownPart(moment);
+  const range = useRef(part ? { start: part.from, end: part.to } : null).current;
   const remember = useCallback((t: number, playing: boolean) => { last.current = { t, playing }; }, []);
   const leave = () => close(last.current);
   useHotkeys((key) => {
@@ -33,16 +38,16 @@ export function ReplayViewer({ art, moment, initial, close }: Props) {
 
   useEffect(() => {
     let active = true;
-    api.game(moment.game.id, 0).then((loaded) => { if (active) setClip(loaded); }, (error: unknown) => {
+    api.game(id, 0).then((loaded) => { if (active) setClip(loaded); }, (error: unknown) => {
       if (active) setProblem(error instanceof Error ? error.message : "The replay could not be loaded.");
     });
     return () => { active = false; };
-  }, [moment.game.id]);
+  }, [id]);
 
   return <section className="replay-viewer" aria-label="Game viewer">
     <header className="viewer-heading">
-      <button onClick={leave} {...tip("Back to results", "Esc")}>{I.back}<span>Results</span></button>
-      <span className="viewer-game">{moment.game.event} · Game {moment.game.game_number} · {moment.game.date}</span>
+      <button onClick={leave} {...tip(`Back to ${back.toLowerCase()}`, "Esc")}>{I.back}<span>{back}</span></button>
+      <span className="viewer-game">{game && `${game.event} · Game ${game.game_number} · ${game.date}`}</span>
       <LayerMenu layers={layers} toggle={toggleLayer} art={art} />
     </header>
     {problem ? <p role="alert">{problem}</p> : !clip ? <p role="status">Loading replay…</p> : <ClipView

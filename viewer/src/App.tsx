@@ -1,3 +1,5 @@
+import "@fontsource-variable/geist";
+import "./style.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Answer, type Building, type Clip, type Health, type Method, type Moment, type Scene, type SceneSummary, type Team } from "./api";
 import { AskBox } from "./AskBox";
