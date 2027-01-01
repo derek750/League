@@ -1,5 +1,3 @@
-import "@fontsource-variable/geist";
-import "./style.css";
 import "./dashboard.css";
 import { useEffect, useMemo, useState } from "react";
 import { api, type LibraryGame } from "./api";
@@ -33,7 +31,7 @@ function Team({ game, side, results, terms }: { game: LibraryGame; side: "blue" 
   </span>;
 }
 
-export function Dashboard() {
+export function Dashboard({ onLocation }: { onLocation: (href: string) => void }) {
   const [games, setGames] = useState<LibraryGame[]>([]);
   const [status, setStatus] = useState<"loading" | "error" | "ready">("loading");
   const [params] = useState(() => new URLSearchParams(location.search));
@@ -62,11 +60,12 @@ export function Dashboard() {
     return url;
   }, [query, league, patch, order, results]);
   useEffect(() => {
+    onLocation(url.href);
     if (url.href !== location.href) {
       window.history.replaceState(null, "", url);
       setLimit(pageSize);
     }
-  }, [url]);
+  }, [url, onLocation]);
 
   useEffect(() => {
     if (status === "ready" && history.state?.scroll != null) window.scrollTo(0, history.state.scroll);
@@ -81,10 +80,6 @@ export function Dashboard() {
   const watchParams = Object.fromEntries(url.searchParams);
   const remember = () => history.replaceState({ scroll: window.scrollY, limit }, "", location.href);
   return <div className="catalog">
-    <header>
-      <a href="/" target="ghostline-search">Ghostline</a>
-      <nav><a href="/" target="ghostline-search">Search</a><span aria-current="page">Games</span><a href="?viewer">Scenes &amp; analysis</a></nav>
-    </header>
     <main>
       <div className="catalog-title">
         <h1>Games</h1>

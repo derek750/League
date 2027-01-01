@@ -602,3 +602,8 @@ live translation checks skipped.
 
 - Chose the full-width draft list. Fixed each role to its own column with sticky role icons, moved team names outside the two drafts, and highlighted matching players and champions. Kept Play and replay styling unchanged.
 - Checked alignment and horizontal overflow on all 45 local games at 13 viewport widths from 320 to 1680 pixels. Demo browser checks covered matching picks, spoiler controls, replay navigation and Analyze. All 116 viewer tests and the production build passed.
+
+## Shared Search and Games navigation
+
+- Kept the Games header across both views. Search and Games switch in the current document with browser history and direct URLs. The query sits above the results on desktop and before the map on mobile.
+- Checked both entry points with demo games, including query and filter retention, Back and Forward, a single connected header and a single tab.

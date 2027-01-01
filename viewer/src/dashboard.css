@@ -4,7 +4,7 @@
   --portrait: clamp(34px, 3.25vw, 46px);
   --columns: 13% minmax(0,1fr) 8% minmax(0,1fr) 7% 46px;
   --gutter: max(3vw, (100vw - 1392px)/2);
-  color: var(--ink); min-height: 100dvh;
+  color: var(--ink); font: 13.5px/1.4 "Geist Variable", system-ui, sans-serif;
   background: linear-gradient(180deg, #0d2033, var(--ground) 610px);
   isolation: isolate; position: relative;
 }
@@ -14,16 +14,13 @@
     linear-gradient(transparent 25%,#071523 100%), url(/art/rift_small.webp) center 44% / cover;
   mix-blend-mode: luminosity; opacity: .29;
 }
-.catalog header, .catalog nav, .catalog-title, .catalog label { display: flex; align-items: center; }
-.catalog header { background: #030e1bef; padding: 0 var(--gutter); gap: 5vw; border-bottom: 1px solid #6e572e; }
+.catalog-title, .catalog label { display: flex; align-items: center; }
 .catalog a { text-decoration: none; color: inherit; }
-.catalog header > a { font: 23px var(--head); text-transform: uppercase; letter-spacing: .09em; color: var(--accent); }
-.catalog nav { gap: 28px; font: 16px var(--head); color: #cfbf9a; }
-.catalog nav > * { padding: 20px 8px 17px; border-bottom: 3px solid transparent; }
-.catalog nav a:hover, .catalog nav span { color: var(--ink); border-color: var(--accent); background: linear-gradient(transparent, #c8aa6e20); }
+.catalog ol { padding: 0; margin: 0; list-style: none; }
+.catalog select, .catalog button, .catalog input { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--edge); }
 .catalog main { padding: 30px var(--gutter) 48px; }
 .catalog-title { gap: 14px; margin-bottom: 20px; color: var(--soft); }
-.catalog h1 { color: var(--ink); font: 40px var(--head); }
+.catalog h1 { color: var(--ink); font: 40px var(--head); text-transform: none; letter-spacing: .02em; }
 .catalog-title [role=status] { border-left: 1px solid #8c7753; padding-left: 14px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .catalog-title label { margin-left: auto; gap: 10px; cursor: pointer; }
 .catalog input[role=switch] {
@@ -101,9 +98,6 @@
 }
 @media (max-width: 780px) {
   .catalog main { padding-top: 20px; }
-  .catalog header { flex-wrap: wrap; gap: 0 24px; padding-top: 14px; }
-  .catalog nav { gap: 16px; font-size: 14px; }
-  .catalog nav > * { padding: 12px 0; }
   .catalog h1 { font-size: 30px; }
   .catalog-title { gap: 8px; font-size: 12px; }
   .catalog-title [role=status] { font-size: 13px; padding-left: 8px; }

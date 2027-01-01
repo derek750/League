@@ -14,7 +14,7 @@ if (!workspace()) window.addEventListener("hashchange", () => {
 const Page = lazy(async () => {
   if (watch) return import("./WatchGame");
   if (workspace()) return { default: (await import("./App")).App };
-  return { default: (await import("./Dashboard")).Dashboard };
+  return import("./Workspace");
 });
 
 createRoot(document.getElementById("root")!).render(
