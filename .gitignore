@@ -32,3 +32,6 @@ __pycache__/
 # Viewer
 node_modules/
 viewer/dist/
+
+# Data
+*.zip
