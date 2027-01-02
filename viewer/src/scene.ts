@@ -85,10 +85,12 @@ export const setChampion = (scene: Scene, id: string, champion: string): Scene =
 /** Give a player another role. Whoever had it takes theirs. */
 export function setRole(scene: Scene, id: string, role: Role): Scene {
   const chosen = scene.players.find((p) => p.id === id)!;
+  if (chosen.role === role) return scene;
+  const occupant = scene.players.find((p) => p.team === chosen.team && p.role === role);
   return {
     ...scene,
     players: scene.players.map((p) =>
-      p.id === id ? { ...p, role } : p.team === chosen.team && p.role === role ? { ...p, role: chosen.role } : p,
+      p.id === id ? { ...p, role } : p === occupant ? { ...p, role: chosen.role } : p,
     ),
   };
 }

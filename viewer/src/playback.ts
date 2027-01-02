@@ -73,6 +73,15 @@ export function recordingGaps(clip: Pick<Clip, "start" | "end" | "tracks" | "wal
   return gaps;
 }
 
+/** Clip stripes to the visible window while retaining the duration of each original cut. */
+export function timelineGaps(clip: Parameters<typeof recordingGaps>[0], from: number, to: number) {
+  const gaps = recordingGaps(clip);
+  if (to > clip.end) gaps.push({ start: clip.end, end: to });
+  return gaps.filter((g) => g.end > from && g.start < to).map(({ start, end }) => ({
+    left: Math.max(start, from), right: Math.min(end, to), duration: end - start,
+  }));
+}
+
 export type TrailLine = { from: Spot; to: Spot; observed: boolean };
 
 /** The lines walked in the last few seconds. Gaps, deaths and recalls stay empty. */

@@ -1,12 +1,22 @@
-/** The replay viewer: every game, and Analyze. The search screen opens it at a moment. */
-import { StrictMode } from "react";
+import { StrictMode, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
-import "@fontsource-variable/geist";
-import "./style.css";
+import "@fontsource/marcellus/400.css";
+
+const params = new URLSearchParams(location.search);
+const watch = params.get("watch");
+const workspace = () => params.has("viewer") || new URLSearchParams(location.hash.slice(1)).has("game");
+// A hash-only replay link needs the viewer entry point.
+if (!workspace()) window.addEventListener("hashchange", () => {
+  if (workspace()) location.reload();
+});
+
+// Keep the search player's stylesheet separate from the analysis workspace.
+const Page = lazy(async () => {
+  if (watch) return import("./WatchGame");
+  if (workspace()) return { default: (await import("./App")).App };
+  return import("./Workspace");
+});
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+  <StrictMode><Suspense><Page /></Suspense></StrictMode>,
 );

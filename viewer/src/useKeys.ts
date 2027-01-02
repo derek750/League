@@ -9,6 +9,7 @@ export function useKeys(player: Player | null, others?: (e: KeyboardEvent) => bo
     if (!player) return;
     const press = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest?.(TYPING)) return;
+      if (e.key === " " && (e.target as HTMLElement).closest?.(".sync-toggle, .track-caption")) return;
       if (others?.(e)) return e.preventDefault();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === " ") player.toggle();

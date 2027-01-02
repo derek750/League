@@ -31,7 +31,7 @@ export type Watching = {
   onBack: () => void; onStep: (by: number) => void;
 };
 type Props = {
-  buildings: Building[]; scene: Scene; said: Said | null; step: number; watching: Watching | null; active: boolean; resume: Playback | null; onViewer: (at: Playback) => void;
+  buildings: Building[]; scene: Scene; said: Said | null; step: number; watching: Watching | null; active: boolean; resume: Playback | null; onViewer: (at: Playback, whole?: boolean) => void;
   change: (scene: Scene) => void; canUndo: boolean; onUndo: () => void; onClear: () => void;
 };
 
@@ -51,7 +51,11 @@ export function Stage({ buildings, scene, said, step, watching, active, resume, 
 
   // A result plays as soon as it is here, from just before the part that matches.
   const shown = clip && moment && `${momentId(moment)}/${watching!.part.from}`;
+  // Activity reconnects effects when returning from Games.
+  const previousPlay = useRef<string | null>(null);
   useEffect(() => {
+    if (shown === previousPlay.current) return;
+    previousPlay.current = shown;
     if (!shown) return;
     run.play(first);
   }, [shown]);
@@ -83,8 +87,10 @@ export function Stage({ buildings, scene, said, step, watching, active, resume, 
   const back = () => watching?.onBack();
   const openViewer = () => onViewer({ t: run.t, playing: run.playing });
   useEffect(() => { if (!active && run.playing) run.toggle(); }, [active, run.playing]);
+  const appliedResume = useRef<Playback | null>(null);
   useEffect(() => {
-    if (!resume) return;
+    if (!resume || appliedResume.current === resume) return;
+    appliedResume.current = resume;
     if (resume.playing) run.play(resume.t);
     else { run.seek(resume.t); if (run.playing) run.toggle(); }
   }, [resume]);
@@ -150,7 +156,7 @@ export function Stage({ buildings, scene, said, step, watching, active, resume, 
             <button id="full" className="icon" {...tip("Open viewer", "F")} onClick={openViewer}>{I.full}</button>
             <span className="br" />
             <span className="how">
-              <a className="button icon toggle" href={gameLink(watching.moment, range)} target="ghostline-games" {...tip("Watch the whole game")}>{I.out}</a>
+              <button className="icon toggle" onClick={() => onViewer({ t: run.t, playing: run.playing }, true)} {...tip("Watch the whole game")}>{I.out}</button>
               <button className="icon toggle" aria-pressed={mine} {...tip("Your drawing", "D")} onClick={() => setMine(!mine)}>{I.pencil}</button>
               <span className="seg" role="group" aria-label="Speed">{SPEEDS.map((x) => <button key={x} aria-pressed={run.speed === x} onClick={() => run.setSpeed(x)}>{x}×</button>)}</span>
             </span>
@@ -173,9 +179,6 @@ export function Stage({ buildings, scene, said, step, watching, active, resume, 
     </section>
   );
 }
-
-/** The team's own replay viewer, at this moment. */
-const gameLink = (m: Moment, { from, to }: { from: number; to: number }): string => `/games.html#${new URLSearchParams({ game: m.game.id, from: String(from), to: String(to) })}`;
 
 /** An event without a side, for the filters. */
 function Kind({ kind }: { kind: string }) {

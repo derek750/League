@@ -35,6 +35,7 @@ export function SearchPage() {
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<Moment | null>(null);
   const [full, setFull] = useState(false);
+  const [whole, setWhole] = useState(false);
   const [viewerStart, setViewerStart] = useState<Playback | null>(null);
   const [resume, setResume] = useState<Playback | null>(null);
   const [note, setNote] = useState<Note | null>(null);
@@ -50,13 +51,21 @@ export function SearchPage() {
     api.map().then(setBuildings, onProblem);
   }, [onProblem]);
 
-  useEffect(() => setText(said?.text ?? ""), [said]); // the box shows the sentence on screen, and nothing once a drawing takes over
+  // React reconnects effects when returning from Games. Only a different
+  // answer or a new drawing should replace a query that is still being typed.
+  const previousAnswer = useRef(said);
+  useEffect(() => {
+    if (previousAnswer.current !== said) setText(said?.text ?? "");
+    previousAnswer.current = said;
+  }, [said]);
 
   /* Searching. The drawing is searched whenever it changes; a sentence only when it is sent. */
   const wanted = said || !scene.players.length ? null : forSearch({ ...scene, name: "Drawing", notes: "" });
   const key = wanted && JSON.stringify(wanted);
+  const previousKey = useRef(key);
   useEffect(() => {
-    setLimit(PAGE);
+    if (previousKey.current !== key) setLimit(PAGE);
+    previousKey.current = key;
     if (!key) return setFound(null);
     const again = kept.get(key);
     if (again) return setFound(again);
@@ -116,7 +125,38 @@ export function SearchPage() {
     });
   };
   // The viewer fills this page while keeping the browser window and its controls intact.
-  const go = (at?: Playback) => { setViewerStart(at ?? (part ? { t: part.from, playing: true } : null)); setFull(true); };
+  const go = (at?: Playback, wholeGame = false) => {
+    if (!open || !part) return;
+    const start = at ?? { t: part.from, playing: true };
+    setViewerStart(start);
+    setWhole(wholeGame);
+    setFull(true);
+    if (wholeGame) window.history.pushState({ wholeGame: momentId(open) }, "");
+  };
+
+  // Keep the workspace mounted so Back restores the drawing and selected result.
+  useEffect(() => {
+    if (!open) return;
+    const restore = (event: PopStateEvent) => {
+      if (event.state?.wholeGame === momentId(open)) {
+        setWhole(true);
+        setFull(true);
+      } else if (whole) {
+        setFull(false);
+      }
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [open, whole]);
+
+  const leaveViewer = (at: Playback) => {
+    if (whole) {
+      window.history.back();
+      return;
+    }
+    setResume(at);
+    setFull(false);
+  };
   function close() {
     setOpen(null);
     setFull(false);
@@ -146,9 +186,9 @@ export function SearchPage() {
     <ArtProvider value={art}>
       <Shapes />
       <div className={`app ${full ? "viewer-open" : ""} ${open ? "watching" : ""}`}>
-        <header>
-          <h1>Ghostline</h1>
-          <form id="ask" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+        <main>
+          <form id="ask" role="search" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+            {health?.demo && <span className="tag">Demo</span>}
             <input
               ref={words} id="words" type="search" aria-label="Describe a play" autoComplete="off" maxLength={LONGEST} value={text}
               placeholder={health && !health.sentences ? "Describe a play (needs an OpenRouter key)" : "Describe a play"}
@@ -156,9 +196,6 @@ export function SearchPage() {
             />
             <button className="main" aria-label="Find" data-tip="Find. Only your words are sent, to Claude through OpenRouter" data-key="Enter" disabled={busy === "reading"}>{I.find}</button>
           </form>
-          <nav>{health?.demo && <span className="tag">Made-up games</span>}<a href="/games.html" target="ghostline-games">Games</a></nav>
-        </header>
-        <main>
           <Stage
             buildings={buildings} scene={scene} said={said} step={step} active={!full} resume={resume} onViewer={go}
             change={(next) => change({ scene: next, said: null, step: 0 })} canUndo={canUndo} onUndo={back}
@@ -177,7 +214,7 @@ export function SearchPage() {
           />
         </main>
         {full && open && viewerStart && <ReplayViewer key={momentId(open)} moment={open} initial={viewerStart} art={health?.art ?? false}
-          close={(at) => { setResume(at); setFull(false); }} />}
+          wholeGame={whole} close={leaveViewer} />}
       </div>
       {note && <Toast note={note} onGone={() => setNote(null)} />}
       <Tips />

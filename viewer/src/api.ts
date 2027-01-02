@@ -8,6 +8,7 @@ export type HudState = Schemas["HudState"];
 export type TeamState = Schemas["TeamState"];
 export type Building = Schemas["Building"];
 export type MinionRules = Schemas["MinionRules"];
+export type LibraryGame = Schemas["LibraryGame"];
 export type GameSummary = Schemas["GameSummary"];
 export type Moment = Schemas["Moment"];
 export type Answer = Schemas["Answer"];
@@ -47,6 +48,7 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
 export const api = {
   health: () => call<Health>("/health"),
   map: () => call<Building[]>("/map"),
+  catalog: () => call<LibraryGame[]>("/catalog"),
   games: (text: string) => call<GameSummary[]>(`/games?text=${encodeURIComponent(text)}`),
   game: (id: string, view: View = 0) => call<Clip>(`/games/${encodeURIComponent(id)}/clip?view=${view}`),
   search: (scene: Scene, method: Method, otherGames: boolean) => call<Moment[]>("/search", "POST", { scene, method, other_games: otherGames }),

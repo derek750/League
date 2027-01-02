@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["catalog_api_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games": {
         parameters: {
             query?: never;
@@ -570,6 +587,33 @@ export interface components {
              */
             gap: boolean;
         };
+        /** LibraryGame */
+        LibraryGame: {
+            /** Id */
+            id: string;
+            /** Event */
+            event: string;
+            /** League */
+            league: string;
+            /** Date */
+            date: string;
+            /** Patch */
+            patch: string | null;
+            /** Game Number */
+            game_number: number;
+            /** Duration S */
+            duration_s: number;
+            /** Blue */
+            blue: string;
+            /** Red */
+            red: string;
+            /** Winner Side */
+            winner_side: ("blue" | "red") | null;
+            /** Blue Picks */
+            blue_picks: components["schemas"]["Pick"][];
+            /** Red Picks */
+            red_picks: components["schemas"]["Pick"][];
+        };
         /**
          * Mark
          * @description Coaching ink. Never searched.
@@ -695,6 +739,18 @@ export interface components {
             start: number;
             /** End */
             end: number | null;
+        };
+        /** Pick */
+        Pick: {
+            /** Player */
+            player: string;
+            /** Champion */
+            champion: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "top" | "jungle" | "mid" | "bot" | "support";
         };
         /** Player */
         Player: {
@@ -1150,6 +1206,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    catalog_api_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryGame"][];
                 };
             };
         };

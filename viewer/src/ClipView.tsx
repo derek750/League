@@ -17,6 +17,7 @@ export type Range = { start: number; end: number } | null;
 
 type Props = {
   detailedMap?: boolean;
+  initialWhole?: boolean;
   searchStyle?: boolean;
   splitFeed?: boolean; initialTime?: number; autoplay?: boolean; onPlayback?: (t: number, playing: boolean) => void;
   clip: Clip; range: Range; layers: Layers; art: boolean; active: boolean; onAnalyze: (t: number, range: Range) => void;
@@ -27,8 +28,8 @@ type Props = {
   controls: ReactNode;
 };
 
-export function ClipView({ searchStyle = false, detailedMap = false, splitFeed = false, initialTime, autoplay = false, onPlayback, clip, range, layers, art, compare, vision, controls, active, onAnalyze }: Props) {
-  const [whole, setWhole] = useState(false);
+export function ClipView({ initialWhole = false, searchStyle = false, detailedMap = false, splitFeed = false, initialTime, autoplay = false, onPlayback, clip, range, layers, art, compare, vision, controls, active, onAnalyze }: Props) {
+  const [whole, setWhole] = useState(initialWhole);
   const [feedSeek, setFeedSeek] = useState<number | null>(null);
   const part = whole || !range ? clip : range;
   const player = usePlayer(part.start, part.end);
@@ -41,12 +42,12 @@ export function ClipView({ searchStyle = false, detailedMap = false, splitFeed =
   }, [active, player]);
 
   useEffect(() => {
-    setWhole(false);
+    setWhole(initialWhole);
     setHidden(new Set());
     if (autoplay) player.play(initialTime ?? range?.start ?? clip.start);
     else player.seek(initialTime ?? range?.start ?? clip.start);
     // Only when another moment is opened, not every time the clock moves.
-  }, [clip, range]);
+  }, [clip, range, initialWhole]);
 
   useEffect(() => { onPlayback?.(player.t, player.playing); }, [player.t, player.playing, onPlayback]);
 

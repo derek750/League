@@ -1,7 +1,7 @@
 /** Draws a Picture onto a canvas. Positions are shares of the map, with (0, 0) at our base, bottom-left. */
 import type { Mark, Role, Team } from "../api";
 import { clock, TIMER_NAME, type Spot } from "../playback";
-import type { CampState } from "../camps";
+import { campCountdown, campVisible, type CampState } from "../camps";
 import { drake, icon, picture, portrait } from "./art";
 import { MAP_SHADE, PIT_SPOTS, STRUCTURE_SIZE, TEAM_COLOURS, structureIcon } from "./appearance";
 import type { Body, Picture } from "./picture";
@@ -222,12 +222,14 @@ const CAMP_COLOUR: Partial<Record<CampState["kind"], string>> = { blue: "#6fb4ff
 
 /** A countdown in a dark pill. Approximate times are marked with a tilde and yellow text. */
 function campMark(pen: Pen, camp: CampState): void {
+  if (!campVisible(camp)) return;
   const { c, at, r } = pen;
   const [x, y] = at(camp.spot);
-  if (camp.left !== null) return pill(pen, (camp.estimated ? "~" : "") + clock(camp.left), x, y, camp.estimated ? INK : undefined);
+  const countdown = campCountdown(camp);
+  if (countdown !== null) return pill(pen, (camp.estimated ? "~" : "") + clock(countdown), x, y, camp.estimated ? INK : undefined);
   c.beginPath();
   c.arc(x, y, r * 0.24, 0, 2 * Math.PI);
-  c.fillStyle = CAMP_COLOUR[camp.kind] ?? "#e3d7a8";
+  c.fillStyle = camp.left != null ? "#59616b" : CAMP_COLOUR[camp.kind] ?? "#e3d7a8";
   c.fill();
   c.strokeStyle = "rgba(8,8,9,.85)";
   c.lineWidth = 2;

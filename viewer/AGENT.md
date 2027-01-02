@@ -6,10 +6,11 @@ It has two pages, built from the same code:
 
 | Page | For |
 |---|---|
-| `/` (`index.html`, `src/search/`) | **Search.** Draw a play or describe it, look through the results, watch one. This is where a coach starts |
-| `/games.html` (`src/App.tsx`) | **Replay viewer.** Browse whole games, Analyze, scenes, camps, stats |
+| `/?search` (`index.html`, `src/search/`) | **Search.** Draw a play or describe it, look through the results, watch one. |
+| `/` and `/games.html` (`src/Dashboard.tsx`) | **Games dashboard.** Search the full catalog and open a replay with `?watch=ID` |
+| `/games.html?viewer` (`src/App.tsx`) | **Analysis workspace.** Scenes, analysis and replay deep links |
 
-The search page's **Open viewer** button shows the shared replay HUD in the current browser window, with compact navy and gold panels. Returning to results keeps the drawing and playback position. **Analyze** opens `games.html#game=…&from=…&to=…&analyze=1` in its own tab for editing. Good/Bad match and Find similar controls are deferred in issue #24.
+The search page's **Open viewer** button shows the shared replay HUD in the current browser window, with compact navy and gold panels. Returning to results keeps the drawing and playback position. **Analyze** opens `games.html#game=…&from=…&to=…&analyze=1` in the current tab for editing. Keep all app navigation in the same tab. Good/Bad match and Find similar controls are deferred in issue #24.
 
 Read the root `AGENT.md` first. Its data rules apply here too. This file is both the plan and the guide to what is built.
 
@@ -50,7 +51,7 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 | `viewer/src/search/figures.tsx`, `scenery.tsx` | Players and trails, and the map with its buildings, as SVG |
 | `viewer/src/search/play.ts`, `clips.ts`, `happened.ts` | The drawing, a result's movement and its events, as plain functions |
 | `viewer/src/search/plays.ts` | The six starter plays, drawn by hand |
-| `viewer/src/AskBox.tsx`, `MomentList.tsx` | Sentence search inside the replay viewer. See `docs/how_story_search_works.md` |
+| `viewer/src/search/SearchPage.tsx`, `MomentList.tsx` | Sentence search on Search and similar moments in Analysis. See `docs/how_story_search_works.md` |
 | `src/ghostline/api/scenes.py` | Saved scenes, and turning one into a sketch |
 | `src/ghostline/api/rules.toml` | Spawn times and minion waves by patch |
 | `viewer/src/playback.ts` | What a clip shows at one moment. The honesty rules live here |
@@ -70,6 +71,8 @@ While working on the viewer, run `npm run dev` next to `serve`. After changing `
 The user is a busy pro coach. Draw, search and watch must be fast and obvious. Everything else can be switched off.
 
 ## UI design preferences
+
+- Search and Games share the header in `src/Workspace.tsx`. Keep navigation in the same document. Use the custom `Picker` from `src/search/bits.tsx` for dropdowns in these views.
 
 - Use the `frontend-design` skill when available for future interface work, while following these project preferences.
 - Keep visible copy minimal. Add text only when it helps the coach make a decision or understand a state; avoid explanatory captions that repeat what controls already communicate.
@@ -95,7 +98,7 @@ Only about half of player-time is known. Replay glides a champion across a gap o
 
 **Vision** (Blue, Red, All, on the playback bar; All means no fog) counts champions, standing towers and nexus, and wards placed in a scene, blocked by walls. Bushes are left out for now. Clips have no wards or minions, so it shows the least a team saw: players outside it are faded, never hidden. Walls are read from the black parts of Riot's map picture, so without the art nothing blocks sight.
 
-**Camps:** the feed records scuttle kills. Blue Buff, Red Buff and Gromp can also show an estimated countdown from nearby gold gains during a covered window. Estimates use a tilde. A recording gap leaves existing countdowns running on the game clock. A camp without a countdown is treated as up after its first spawn.
+**Camps:** the feed records scuttle kills. Blue Buff, Red Buff, Gromp, Wolves, Raptors and Krugs can also show an estimated countdown from nearby gold gains during a covered window. For kited clears, the extended sighting radius excludes lane wave paths. Assign a reward to one compatible camp using group progress and recent approach distance. Multi-monster camps use full-group reward evidence. From patch 25.19 onward, a definite large-monster kill plus an observed departure and ten seconds without further observed fighting can also infer that leftover monsters despawned. A large-monster kill alone is insufficient. Estimates use a tilde. A recording gap leaves existing countdowns running. For delayed jungle gold, the previous observed position can support a complete unambiguous payout only with live observations at both ends of the window and no intervening respawn. Confirm at reward time. A bounded interpolated position is usable only when its confirming observation arrives; passive-income updates do not erase partial groups. Numeric camp timers appear only during the last 15 seconds before spawning, including first spawns. A detected clear hides the camp marker until the final countdown; at respawn the dot returns. Disabling numeric timers still keeps cleared camps hidden. Spawn and respawn durations come from the game's patch rules for standard Summoner's Rift, not Swiftplay. Every map uses Riot's primary monster spawn locators in `map/terrain.ts`, shared by rendering and clear detection; do not add visual offsets or move camps by eye.
 
 **Analyze:** Scenes copied from games use the original replay clock for camps, objectives, kill and action feed, and event ticks. Camp estimates follow the original game clock. A saved scene reloads the original game's events from its origin. Blank scenes have no original game.
 
@@ -147,7 +150,7 @@ The kill and objective feed starts with recent events. **Show history** expands 
 
 Each can be switched on or off, and the choice is remembered: champions, names, trails, last-seen markers, structures, objectives, minions (SIM), jungle camps (SIM), timers, ranges, grid, wards (user-placed), coaching marks, HUD panels, and each player or team.
 
-Choose **Analyze** at the right end of the replay bar to edit the next 30 seconds or the selected search window. **Macro plan** lets a coach draw yellow notes over dotted player paths. **Search games** compares visible players across matches and can exclude the source game. Open a result to watch it with the plan overlaid, then choose **Resume analysis** to keep editing.
+Choose **Analyze** at the right end of the replay bar to edit the next 30 seconds or the selected search window. **Plan** shows the editable roster, map and original replay events. **Similar plays** searches visible players across matches and can exclude the source game. Selecting a result places the matched replay beside the scene with a shared clock offset and camera. The roster moves behind **Players**. Open the matched replay for the full HUD and choose **Analysis** to return. Each timeline marks its own recording gaps and events. By default, scrubbing either one seeks both maps. Click **Synced** to play or seek each track independently. The highlighted track receives playback shortcuts and speed changes. Click **Unsynced** to align the match to the scene again. **Notes** opens the same overlay in both views. Save scene persists its text with the plan.
 
 ## Editing
 
