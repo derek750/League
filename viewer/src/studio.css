@@ -105,7 +105,10 @@
 .studio .timeline .tray [aria-pressed=true],.studio .play {background:#2b2519;color:#ffda87;border-color:#a8894e}
 .studio .timeline .event {min-height:0}
 .studio .rail {background:linear-gradient(to right,var(--accent) var(--done),#304153 var(--done))}
-.studio .synced {color:#59e8d6}
+.studio .timeline .sync-toggle {flex:0 0 92px;font-size:13px;background:#0b1a28;color:var(--ink);border-color:#526373}
+.studio .timeline .sync-toggle[aria-pressed=true] {color:#89f5e2;background:#09343c;border-color:#19bcae}
+.studio .timeline time {min-width:12ch;font-variant-numeric:tabular-nums}
+.studio .timeline:has(.sync-toggle) {justify-content:flex-start}
 @media(max-width:1060px) {
   .studio .editor {grid-template-columns:minmax(0,1fr) var(--side)}
   .studio .players-button,.studio .roster-close {display:flex}
@@ -144,12 +147,14 @@
 .replay-viewer .layers {padding:0;border:0}
 .replay-viewer button,.replay-viewer .timeline,.replay-viewer .tray {border-radius:0}
 .replay-viewer button.main {background:#0a3d4a;color:#cdfafa;border-color:#0ac8b9}
-.studio .track:has(.track-caption) {margin-left:52px;flex-basis:calc(100% - 52px)}
-.studio .track-caption {position:absolute;left:-52px;bottom:0;color:var(--soft);font-size:12px}
+.studio .track:has(.track-caption) {margin-left:82px;flex-basis:calc(100% - 82px)}
+.studio .track-caption {position:absolute;left:-82px;bottom:-5px;width:76px;line-height:30px;color:var(--soft);font-size:12px}
+.studio button.track-caption {padding:0 4px;gap:3px;background:#0b1a28;border-color:var(--edge)}
+.studio .track-caption[data-active=true] {color:#ffda87;border-color:var(--accent)}
 .studio .track+.track .rail {background:linear-gradient(to right,#59e8d6 var(--done),#304153 var(--done))}
 .studio .timeline .event.kill {border-radius:50%}
 .replay-viewer .us {--c:var(--us)}
 .replay-viewer .them {--c:var(--them)}
 .replay-viewer :is(.map canvas,.timers,.feed button) {border-radius:0}
-.studio .track+.track {margin-top:18px}
+.studio .track+.track {margin-top:18px;margin-bottom:8px}
 .studio .track:has(.track-caption) .gap-label {bottom:14px;font-size:11px;padding:1px 6px}

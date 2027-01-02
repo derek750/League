@@ -56,9 +56,32 @@ export function SceneView({ comparison, onClose, onReplay, layerMenu, searchPane
   const loaded = comparison === match?.moment ? match : null;
   const player = usePlayer(0, scene.seconds);
   const [drawing, setDrawing] = useState(true);
+  const matchPlayer = usePlayer(0, scene.seconds);
+  const [independent, setIndependent] = useState<Moment | null>(null);
+  const [matchActive, setMatchActive] = useState(false);
+  const synced = !comparison || independent !== comparison;
+  const selectMatch = !synced && matchActive;
+
+  useEffect(() => {
+    if (synced && matchPlayer.playing) matchPlayer.toggle();
+    if (synced && independent) setIndependent(null);
+  }, [synced, independent, matchPlayer]);
+
+  const toggleSync = () => {
+    if (synced) {
+      matchPlayer.setSpeed(player.speed);
+      if (player.playing) matchPlayer.play(player.t);
+      else matchPlayer.seek(player.t);
+      setMatchActive(false);
+      setIndependent(comparison);
+    } else {
+      setIndependent(null);
+    }
+  };
+
   const stroke = useRef<{ before: Scene; points: Mark["points"] } | null>(null);
 
-  useKeys(player, useCallback((e: KeyboardEvent) => {
+  useKeys(selectMatch ? matchPlayer : player, useCallback((e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       (e.shiftKey ? onRedo : onUndo)();
       return true;
@@ -130,7 +153,7 @@ export function SceneView({ comparison, onClose, onReplay, layerMenu, searchPane
             </h2>}
             <MapView searchStyle detailedMap picture={picture} art={art} panning={!pen} cursor="crosshair" onGesture={onGesture} linkedCamera={camera} />
           </section>
-          {comparison && <MatchedMap clip={loaded?.clip ?? null} error={loaded?.error ?? ""} moment={comparison} elapsed={player.t} scene={scene}
+          {comparison && <MatchedMap clip={loaded?.clip ?? null} error={loaded?.error ?? ""} moment={comparison} elapsed={synced ? player.t : matchPlayer.t} scene={scene}
             layers={layers} vision={vision} art={art} linkedCamera={camera} onReplay={() => onReplay(comparison)} />}
         </div>
       </div>
@@ -153,8 +176,11 @@ export function SceneView({ comparison, onClose, onReplay, layerMenu, searchPane
         </div>
       </aside>
       <Timeline player={player} clip={source} offset={start} whole
-        match={loaded?.clip && { clip: loaded.clip, start: loaded.moment.start }}
-        controls={<>{comparison && <span className="synced">Synced</span>}{controls}</>} />
+        match={loaded?.clip && {
+          clip: loaded.clip, start: loaded.moment.start, player: synced ? player : matchPlayer,
+          synced, toggleSync, active: selectMatch, select: setMatchActive,
+        }}
+        controls={controls} />
     </main>
   );
 }

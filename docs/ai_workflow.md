@@ -632,3 +632,7 @@ live translation checks skipped.
 - Verified with a mocked scene API that a delayed save cannot overwrite a different scene or clear subsequent edits. Opened, edited and reloaded a synthetic roster with duplicate and unassigned roles.
 - Checked stale and valid dashboard filters against the demo catalog. Kept the drawing, all 24 expanded results, selected card and paused timestamp through Games, whole-game replay, Results and browser Back/Forward in Chromium.
 - Production build passed. All 119 viewer tests passed. Python had 524 passes and 49 skips.
+
+## Comparison playback
+
+- Added independent playback to the two analysis timelines. Rejoining follows the scene clock and speed. Checked paused and playing transitions in Chromium with demo recordings and verified the toggle stays in place from 320 to 1440 px. The viewer build and all 119 tests passed.

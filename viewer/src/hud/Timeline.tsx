@@ -9,14 +9,20 @@ const SHAPES = {
 };
 const Icon = ({ shape }: { shape: keyof typeof SHAPES }) => <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><path d={SHAPES[shape]} fill="currentColor" /></svg>;
 
-type Props = { player: Player; clip: Clip | null; offset?: number; match?: { clip: Clip; start: number }; whole: boolean; onWhole?: (whole: boolean) => void; onAnalyze?: () => void; controls?: ReactNode };
+type Comparison = {
+  clip: Clip; start: number; player: Player;
+  synced: boolean; toggleSync: () => void;
+  active: boolean; select: (match: boolean) => void;
+};
+
+type Props = { player: Player; clip: Clip | null; offset?: number; match?: Comparison; whole: boolean; onWhole?: (whole: boolean) => void; onAnalyze?: () => void; controls?: ReactNode };
 
 function eventsIn(clip: Clip | null, start: number, from: number, to: number) {
   return clip?.events.filter((e) => IN_FEED(e) && e.kind !== "plate" && e.t >= start + from && e.t <= start + to) ?? [];
 }
 
-function Track({ player, clip, start, events, label, caption }: {
-  player: Player; clip: Clip | null; start: number; events: ReturnType<typeof eventsIn>; label: string; caption?: string;
+function Track({ player, clip, start, events, label, caption, select, selected }: {
+  player: Player; clip: Clip | null; start: number; events: ReturnType<typeof eventsIn>; label: string; caption?: string; select?: () => void; selected?: boolean;
 }) {
   const { t, from, to } = player;
   const percent = (seconds: number) => `${(100 * seconds) / (to - from || 1)}%`;
@@ -27,8 +33,13 @@ function Track({ player, clip, start, events, label, caption }: {
   const current = gapAt(start + t);
   const cut = (hover === null ? null : gapAt(start + hover)) ?? current;
   return (
-    <div className="track">
-      {caption && <span className="track-caption">{caption}</span>}
+    <div className="track" onFocus={select} onPointerDown={select}>
+      {caption && (select ? (
+        <button className="track-caption" data-active={selected} onClick={() => { select(); player.toggle(); }}
+          aria-label={`${player.playing ? "Pause" : "Play"} ${caption.toLowerCase()}`}>
+          <Icon shape={player.playing ? "pause" : "play"} />{caption}
+        </button>
+      ) : <span className="track-caption">{caption}</span>)}
       {events.map((e, i) => (
         <button
           key={i} className={`event ${e.kind} ${e.team ?? ""}`} style={{ left: share(e.t - start) }} tabIndex={-1}
@@ -60,20 +71,27 @@ function Track({ player, clip, start, events, label, caption }: {
   );
 }
 
-export function Timeline({ player, clip, offset, match, whole, onWhole, onAnalyze, controls }: Props) {
+export function Timeline({ player: scenePlayer, clip, offset, match, whole, onWhole, onAnalyze, controls }: Props) {
+  const player = match?.active ? match.player : scenePlayer;
   const { t, from, to, playing, speed } = player;
   const replay = clip && offset === undefined;
   const start = offset ?? 0;
   const events = eventsIn(clip, start, from, to);
   const matched = match ? eventsIn(match.clip, match.start, from, to) : [];
   const jump = (direction: 1 | -1) => {
-    const times = events.map((e) => e.t - start);
-    if (match) times.push(...matched.map((e) => e.t - match.start));
+    const times = match?.active ? [] : events.map((e) => e.t - start);
+    if (match && (match.synced || match.active)) times.push(...matched.map((e) => e.t - match.start));
     const at = jumpTo(times.sort((a, b) => a - b), t, direction);
     player.seek(at ?? (direction > 0 ? to : from));
   };
   return (
     <footer className="timeline">
+      {match && (
+        <button className="sync-toggle" aria-pressed={match.synced} onClick={match.toggleSync}
+          title={match.synced ? "Control each timeline separately" : "Align match playback to the scene"}>
+          {match.synced ? "Synced" : "Unsynced"}
+        </button>
+      )}
       <button className="play" onClick={player.toggle} aria-label={playing ? "Pause" : "Play"} title="Space"><Icon shape={playing ? "pause" : "play"} /></button>
       {(clip || match) && (
         <>
@@ -87,8 +105,10 @@ export function Timeline({ player, clip, offset, match, whole, onWhole, onAnalyz
           <button className="quiet" onClick={() => player.step(1)} title="Right arrow. Hold Shift for 10 s">+1s</button>
         </>
       )}
-      <Track player={player} clip={clip} start={start} events={events} label="Time" caption={match && "Scene"} />
-      {match && <Track player={player} clip={match.clip} start={match.start} events={matched} label="Match time" caption="Match" />}
+      <Track player={scenePlayer} clip={clip} start={start} events={events} label="Time" caption={match && "Scene"}
+        select={match && !match.synced ? () => match.select(false) : undefined} selected={!match?.active} />
+      {match && <Track player={match.player} clip={match.clip} start={match.start} events={matched} label="Match time" caption="Match"
+        select={!match.synced ? () => match.select(true) : undefined} selected={match.active} />}
       <time>{replay ? clock(t) : `${t.toFixed(1)}s`} <span>/ {replay ? clock(to) : `${to}s`}</span></time>
       {controls}
       <div className="tray" role="group" aria-label="Speed">
